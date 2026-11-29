@@ -1814,3 +1814,12 @@ Corretto il percorso server quando il client interrompe la connessione: la cance
 - Test aggiunti: readiness positiva solo con provider gratuito configurato e archivio idempotenza pronto; readiness negativa quando il provider è disponibile ma manca il segreto di idempotenza.
 - Commit codice: `65822a334550032ecc63abc21e0049be6ff7f339`; commit test: `c03420d5a4f42d0502cb2c58a7c8192802ad2819`. CI backend da verificare.
 - Nessun provider reale è stato attivato; nessun servizio esterno è stato creato; nessun APK è stato generato.
+
+
+
+## Sicurezza configurazione — modalità gratuita predefinita (30 novembre 2026)
+- Corretto `render.yaml`: lo staging predisposto non deve impostare `SUPERIA_FREE_ONLY=false`; ora il valore predefinito è `true`.
+- Corretto anche `services/api/.env.example`: i nuovi ambienti locali partono in modalità gratuita. Ogni provider resta comunque disabilitato finché non sono presenti tutte le attestazioni, la chiave e il modello esplicitamente ammesso.
+- La modalità gratuita non abilita automaticamente provider né crea account o credenziali. Il router continua a rifiutare configurazioni incomplete o non approvate.
+- Commit configurazione Render: `c13e9c39405e5d963dd8a3391b127f08b16e0c7f`; commit template ambiente: `bfa420c707bccbc74b7897a46666bbf6d0d4c990`. Test CI da verificare.
+- Nessun deploy o APK eseguito.
