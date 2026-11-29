@@ -752,9 +752,9 @@ class OnlineAssistantClientTest {
         val chunk = "x".repeat(32 * 1024)
         val stream = buildString {
             repeat(4) {
-                append("event: delta\\ndata: {\\"text\\":\\"$chunk\\"}\\n\\n")
+                append("event: delta\ndata: {\"text\":\"$chunk\"}\n\n")
             }
-            append("event: done\\ndata: {}\\n\\n")
+            append("event: done\ndata: {}\n\n")
         }
         val answer = runBlocking {
             OnlineAssistantClient.consumeSseEvents(stream.reader().buffered()) {}
@@ -769,9 +769,9 @@ class OnlineAssistantClientTest {
         assertTrue(chunk.toByteArray(Charsets.UTF_8).size * 2 > 128 * 1024)
         val stream = buildString {
             repeat(2) {
-                append("event: delta\\ndata: {\\"text\\":\\"$chunk\\"}\\n\\n")
+                append("event: delta\ndata: {\"text\":\"$chunk\"}\n\n")
             }
-            append("event: done\\ndata: {}\\n\\n")
+            append("event: done\ndata: {}\n\n")
         }
         assertThrows(IllegalStateException::class.java) {
             runBlocking {
