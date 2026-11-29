@@ -777,7 +777,7 @@ def test_admin_readiness_is_ready_only_with_configured_free_provider(tmp_path, m
         "process": "ok",
         "database": "ok",
         "device_auth": "ok",
-        "provider_configuration": "configured",
+        "provider_configuration": "available",
     }
     assert "test-provider-key" not in response.text
     assert "test-account" not in response.text
@@ -879,3 +879,43 @@ def test_stream_cancellation_releases_lease_and_cancels_provider(auth_environmen
         os.environ["SUPERIA_CHAT_IDEMPOTENCY_KEY"],
     )
     assert retry["state"] == "claimed"
+
+
+def test_admin_readiness_is_degraded_when_all_configured_providers_are_disabled(tmp_path, monkeypatch):
+    import app.main as api_module
+
+    database = str(tmp_path / "readiness-disabled.sqlite3")
+    issue_device_token(database, "readiness-disabled-device")
+    monkeypatch.setenv("SUPERIA_ENVIRONMENT", "development")
+    monkeypatch.setenv("SUPERIA_AUTH_DB", database)
+    monkeypatch.setenv("SUPERIA_ROUTER_STATE_DB", str(tmp_path / "router-state-disabled.sqlite3"))
+    monkeypatch.setenv("SUPERIA_ADMIN_TOKEN", "readiness-admin-secret")
+    monkeypatch.setenv("SUPERIA_FREE_ONLY", "true")
+    monkeypatch.setenv("SUPERIA_PROVIDER_CLOUDFLARE_APPROVED_FREE", "true")
+    monkeypatch.setenv("SUPERIA_PROVIDER_CLOUDFLARE_NO_PAYMENT_METHOD", "true")
+    monkeypatch.setenv("SUPERIA_PROVIDER_CLOUDFLARE_HARD_STOP", "true")
+    monkeypatch.setenv("SUPERIA_PROVIDER_CLOUDFLARE_NO_FIAT_BILLING", "true")
+    monkeypatch.setenv("SUPERIA_PROVIDER_CLOUDFLARE_DATA_POLICY_APPROVED", "true")
+    monkeypatch.setenv("SUPERIA_PROVIDER_CLOUDFLARE_API_KEY", "test-provider-key")
+    monkeypatch.setenv("SUPERIA_PROVIDER_CLOUDFLARE_ACCOUNT_ID", "test-account")
+    monkeypatch.setenv("SUPERIA_PROVIDER_CLOUDFLARE_MODEL", "@cf/zai-org/glm-4.7-flash")
+    monkeypatch.setenv("SUPERIA_PROVIDER_CLOUDFLARE_FREE_MODEL_IDS", "@cf/zai-org/glm-4.7-flash")
+    monkeypatch.delenv("SUPERIA_DATABASE_URL", raising=False)
+    get_provider.cache_clear()
+    try:
+        get_provider()._disable("cloudflare")
+        response = TestClient(app).get(
+            "/api/v1/readiness",
+            headers={"Authorization": "Bearer readiness-admin-secret"},
+        )
+    finally:
+        get_provider.cache_clear()
+
+    assert response.status_code == 503
+    assert response.json() == {
+        "status": "degraded",
+        "process": "ok",
+        "database": "ok",
+        "device_auth": "ok",
+        "provider_configuration": "configured_but_unavailable",
+    }
