@@ -421,7 +421,7 @@ class OnlineAssistantClientTest {
 
     @Test
     fun sseParserRejectsAnOversizedLineBeforeAllocatingItFully() {
-        val stream = "x".repeat(it.superiaprivata.app.chat.MAX_SSE_LINE_CHARACTERS + 1)
+        val stream = "x".repeat(128 * 1024 + 1)
         val error = assertThrows(IllegalStateException::class.java) {
             runBlocking {
                 OnlineAssistantClient.consumeSseEvents(stream.reader().buffered()) {}
