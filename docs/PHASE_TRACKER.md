@@ -1839,3 +1839,11 @@ Corretto il percorso server quando il client interrompe la connessione: la cance
 - Audit del codice: `/api/v1/readiness` usa `provider_status()` e il campo `available`, che in `free_router.py` significa soltanto provider configurato, non disabilitato e fuori cooldown locale. Non esegue una richiesta di prova al servizio upstream. Quindi non equivale a verifica di connettività, credenziali ancora valide, quota gratuita residua o disponibilità effettiva del modello.
 - Conseguenza: la readiness attuale è un controllo di configurazione, database e stato locale; non va presentata come prova che la chat online sia operativa. Prima del gate finale occorre un controllo upstream esplicito, deliberato e documentato, da eseguire soltanto dopo configurazione autorizzata di un provider gratuito reale, evitando probe automatici che consumino quota.
 - Nessun provider contattato, nessun segreto modificato, nessun servizio esterno attivato e nessun APK creato durante questo audit.
+
+
+## Probe upstream esplicita e readiness fail-closed — 30 novembre 2026
+- Aggiunto endpoint amministrativo `POST /api/v1/admin/provider-probe`: invia una sola richiesta breve al provider attualmente selezionato. È intenzionale e può consumare quota gratuita; richiede token amministratore. Risposte ed errori sono minimizzati e non espongono credenziali.
+- `/api/v1/readiness` non interpreta più lo stato locale `ready` del router come prova che il provider upstream funzioni. Espone `provider_configuration=configured_not_probed` e resta `503 degraded` finché non è stata eseguita e confermata manualmente una prova upstream tramite `SUPERIA_UPSTREAM_PROVIDER_PROBE_CONFIRMED=true` dopo aver verificato il risultato dell'endpoint di probe.
+- Test aggiunti: probe amministrativa autorizzata, rifiuto senza token admin, readiness che non confonde configurazione/cooldown con connettività upstream; il test della probe verifica una sola chiamata non-streaming.
+- Commit codice: `49a04df242d6a49d7268559076cb608129d93a9d`; test: `63932f416a4bb1314ba7f03b266c1c0e7239abf3`, rifinitura test: `ca0adf2b31bf1df6f539e0a49812a2393bfa92e3`.
+- La probe non è stata eseguita su provider reale: nessun provider o account esterno è configurato/attivato da questo intervento. CI per questi commit non ancora verificata.
