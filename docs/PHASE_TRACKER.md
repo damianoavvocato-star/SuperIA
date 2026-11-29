@@ -1823,3 +1823,12 @@ Corretto il percorso server quando il client interrompe la connessione: la cance
 - La modalità gratuita non abilita automaticamente provider né crea account o credenziali. Il router continua a rifiutare configurazioni incomplete o non approvate.
 - Commit configurazione Render: `c13e9c39405e5d963dd8a3391b127f08b16e0c7f`; commit template ambiente: `bfa420c707bccbc74b7897a46666bbf6d0d4c990`. Test CI da verificare.
 - Nessun deploy o APK eseguito.
+
+
+
+## Correzione modalità gratuita predefinita — 30 novembre 2026
+- Il manifest di staging `render.yaml` ora imposta `SUPERIA_FREE_ONLY=true`; il template `services/api/.env.example` adotta lo stesso default.
+- Aggiunto test di regressione: se vengono configurate credenziali provider con `SUPERIA_FREE_ONLY=false`, il router rifiuta l'avvio/configurazione. Questo impedisce che una futura configurazione staging disattivi accidentalmente il vincolo gratuito.
+- Commit Render: `c13e9c39405e5d963dd8a3391b127f08b16e0c7f`; template: `bfa420c707bccbc74b7897a46666bbf6d0d4c990`; test: `f4341f0ecc7a0ffbc5f6a907fcd1890ade40ae34`.
+- Verificato sul branch `main`: entrambi i file di configurazione contengono il valore `true` e il test di regressione è presente. Il connettore GitHub non ha restituito status CI per il commit più recente: esito dei test ancora da confermare.
+- Nessun provider abilitato, nessun deploy, nessun account/chiave creati e nessun APK generato.
