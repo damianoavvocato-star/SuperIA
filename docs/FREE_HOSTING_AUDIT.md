@@ -184,3 +184,28 @@ La pagina ufficiale aggiornata il 24 novembre 2026 conferma PostgreSQL 17, 2 GB,
 - Rate limiting Hobby (una regola per progetto): https://vercel.com/academy/optimize-your-vercel-account/firewall-rules
 - Traffico WAF bloccato/limitato escluso dai costi CDN: https://vercel.com/changelog/web-application-firewall-mitigated-traffic-is-free-on-vercel
 - Prisma Postgres Free e hard-stop: https://www.prisma.io/postgres/free-postgresql-hosting
+
+## Aggiornamento database PostgreSQL gratuito — 29 novembre 2026
+
+### Prisma Postgres Free — candidato prioritario per il database
+- Documentazione ufficiale aggiornata consultata: https://www.prisma.io/pricing
+- Piano Free dichiarato a costo zero senza carta; include 200.000 operazioni PostgreSQL/mese, 2 GB di storage e fino a 50 database.
+- Il piano Free ha spesa fissa a zero e nessuna fatturazione a consumo. La documentazione specifica che il Free non è disponibile oltre i limiti mensili: le richieste/operazioni non vengono fatturate; non va effettuato alcun passaggio al piano Starter/Pro.
+- Nessun backup incluso nel piano Free secondo la tabella ufficiale: prima di un uso reale occorre definire un'esportazione/backup indipendente senza introdurre servizi a pagamento.
+- Valutazione: **candidato prioritario per PostgreSQL**, soggetto a verifica pratica di registrazione senza carta, connessione dall'hosting scelto, comportamento al limite e policy di conservazione/backup. Nessun account o database creato.
+
+### Aiven PostgreSQL Free — alternativa
+- Documentazione ufficiale: https://aiven.io/docs/products/postgresql/concepts/pg-free-tier
+- Confermati: nessuna carta, uso gratuito senza limite temporale, singolo nodo, 1 CPU, 1 GB RAM, 1 GB storage e backup.
+- Limiti importanti: massimo 20 connessioni, nessun connection pooling, nessuna SLA 99,99%; il servizio può essere spento dopo inattività e riattivato manualmente. Aiven dichiara che l'upgrade richiede l'aggiunta di un metodo di pagamento: SuperIA non deve aggiungerlo né richiedere upgrade.
+- Valutazione: **alternativa valida per test/staging e possibile piccolo carico**, ma meno adatta come database primario per un'app che deve restare sempre disponibile. Nessun account o database creato.
+
+### Vercel Hobby — aggiornamento hosting
+- Documentazione ufficiale: https://vercel.com/docs/plans/hobby (aggiornata 12 novembre 2026).
+- Hobby include 1 milione di invocazioni Function, 4 CPU-ore attive, 360 GB-ore memoria, 10 GB trasferimento origin e 100 GB trasferimento veloce. Superati molti limiti, la funzione resta in pausa fino al reset; il passaggio a Pro richiede inserimento carta e conferma esplicita.
+- Il piano include WAF, ma la documentazione Hobby limita le regole personalizzate (fino a 3 IP blocking rules e 3 custom rules). Non è ancora dimostrato che il rate limiting condiviso richiesto per il pairing possa essere configurato e collaudato con il solo piano Hobby.
+- Valutazione: resta **candidato per hosting personale/staging**, non approvato per produzione. Va verificata la compatibilità FastAPI/SSE, il limite effettivo delle funzioni durante stream lunghi, la protezione anti-abuso prima del pairing e la registrazione senza carta; non avviare Pro trial né inserire carte.
+
+### Decisione aggiornata
+- Per il database si preferisce proseguire con una verifica controllata di **Prisma Postgres Free**; Aiven resta alternativa di riserva.
+- Nessuna delle opzioni è stata provisionata o collegata al repository. Micro-fasi 14, 15 e 17 restano bloccate fino a una scelta e attivazione esplicitamente autorizzate, con prove reali di hard-stop, HTTPS, PostgreSQL persistente e segreti.
