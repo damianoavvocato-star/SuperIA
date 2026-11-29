@@ -421,7 +421,7 @@ class OnlineAssistantClientTest {
 
     @Test
     fun sseParserRejectsAnOversizedEventBeforeDispatch() {
-        val oversizedText = "x".repeat(MAX_SSE_EVENT_CHARACTERS)
+        val oversizedText = "x".repeat(64 * 1024)
         val stream = "event: delta\ndata: {\"text\":\"$oversizedText\"}\n\nevent: done\ndata: {}\n\n"
         val error = assertThrows(IllegalStateException::class.java) {
             runBlocking {
