@@ -1082,3 +1082,52 @@ def test_stream_counts_utf8_bytes_not_python_characters(auth_environment):
     assert "event: error" in response.text
     assert "event: delta" not in response.text
     assert '"error_type": "ValueError"' in response.text
+
+
+def test_admin_provider_probe_sends_one_explicit_request(auth_environment):
+    _, token_data = auth_environment
+    fake = FakeProvider()
+    app.dependency_overrides[get_provider] = lambda: fake
+    try:
+        client = TestClient(app, headers={"Authorization": "Bearer admin-secret-token-123456"})
+        response = client.post("/api/v1/admin/provider-probe")
+        assert response.status_code == 200
+        assert response.json()["probe"] == "passed"
+        assert response.json()["status"] == "responding"
+        assert fake.stream_calls == 0
+    finally:
+        app.dependency_overrides[get_provider] = lambda: FakeProvider()
+
+
+def test_admin_provider_probe_requires_admin_token(auth_environment):
+    response = TestClient(app).post("/api/v1/admin/provider-probe")
+    assert response.status_code == 401
+
+
+def test_readiness_does_not_confuse_local_provider_state_with_upstream_probe(auth_environment, monkeypatch):
+    from app.providers.free_router import FreeOnlyRouter
+
+    _, token_data = auth_environment
+    monkeypatch.setenv("SUPERIA_ADMIN_TOKEN", "admin-secret-token-123456")
+    monkeypatch.delenv("SUPERIA_UPSTREAM_PROVIDER_PROBE_CONFIRMED", raising=False)
+    env = {
+        "SUPERIA_FREE_ONLY": "true",
+        "SUPERIA_PROVIDER_GROQ_APPROVED_FREE": "true",
+        "SUPERIA_PROVIDER_GROQ_NO_PAYMENT_METHOD": "true",
+        "SUPERIA_PROVIDER_GROQ_HARD_STOP": "true",
+        "SUPERIA_PROVIDER_GROQ_NO_FIAT_BILLING": "true",
+        "SUPERIA_PROVIDER_GROQ_DATA_POLICY_APPROVED": "true",
+        "SUPERIA_PROVIDER_GROQ_API_KEY": "test-key-not-returned",
+        "SUPERIA_PROVIDER_GROQ_MODEL": "openai/gpt-oss-120b",
+        "SUPERIA_PROVIDER_GROQ_FREE_MODEL_IDS": "openai/gpt-oss-120b",
+    }
+    router = FreeOnlyRouter(environ=env, state_db_path=str(__import__("pathlib").Path(auth_environment[0]).with_name("readiness-router.sqlite3")))
+    app.dependency_overrides[get_provider] = lambda: router
+    try:
+        client = TestClient(app, headers={"Authorization": "Bearer admin-secret-token-123456"})
+        response = client.get("/api/v1/readiness")
+        assert response.status_code == 503
+        assert response.json()["provider_configuration"] == "configured_not_probed"
+        assert response.json()["upstream_provider_probe"] == "not_confirmed"
+    finally:
+        app.dependency_overrides[get_provider] = lambda: FakeProvider()
