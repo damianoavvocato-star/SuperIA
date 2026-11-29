@@ -1832,3 +1832,10 @@ Corretto il percorso server quando il client interrompe la connessione: la cance
 - Commit Render: `c13e9c39405e5d963dd8a3391b127f08b16e0c7f`; template: `bfa420c707bccbc74b7897a46666bbf6d0d4c990`; test: `f4341f0ecc7a0ffbc5f6a907fcd1890ade40ae34`.
 - Verificato sul branch `main`: entrambi i file di configurazione contengono il valore `true` e il test di regressione è presente. Il connettore GitHub non ha restituito status CI per il commit più recente: esito dei test ancora da confermare.
 - Nessun provider abilitato, nessun deploy, nessun account/chiave creati e nessun APK generato.
+
+
+## Audit readiness provider — 30 novembre 2026
+- Verificato il commit di testa `7b68ef815f92cc0eb79df56625c17241a2458ae7`; il controllo combinato CI restituisce nessuno status pubblicato per questo commit. La ricerca delle run collegate non restituisce run: non dichiarare quindi CI superata.
+- Audit del codice: `/api/v1/readiness` usa `provider_status()` e il campo `available`, che in `free_router.py` significa soltanto provider configurato, non disabilitato e fuori cooldown locale. Non esegue una richiesta di prova al servizio upstream. Quindi non equivale a verifica di connettività, credenziali ancora valide, quota gratuita residua o disponibilità effettiva del modello.
+- Conseguenza: la readiness attuale è un controllo di configurazione, database e stato locale; non va presentata come prova che la chat online sia operativa. Prima del gate finale occorre un controllo upstream esplicito, deliberato e documentato, da eseguire soltanto dopo configurazione autorizzata di un provider gratuito reale, evitando probe automatici che consumino quota.
+- Nessun provider contattato, nessun segreto modificato, nessun servizio esterno attivato e nessun APK creato durante questo audit.
