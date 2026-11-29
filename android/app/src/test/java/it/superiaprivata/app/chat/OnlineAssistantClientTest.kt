@@ -93,6 +93,38 @@ class OnlineAssistantClientTest {
     }
 
     @Test
+    fun readinessRejectsBackendThatDoesNotDeclareFreeOnlyMode() {
+        val raw = """{"mode":"standard","paid_fallback":false,"providers":[]}"""
+        assertThrows(IllegalArgumentException::class.java) {
+            OnlineAssistantClient.parseProviderReadiness(raw)
+        }
+    }
+
+    @Test
+    fun readinessRejectsAnyPaidFallbackConfiguration() {
+        val raw = """{"mode":"free-only","paid_fallback":true,"providers":[]}"""
+        assertThrows(IllegalArgumentException::class.java) {
+            OnlineAssistantClient.parseProviderReadiness(raw)
+        }
+    }
+
+    @Test
+    fun readinessRejectsMissingProviderList() {
+        val raw = """{"mode":"free-only","paid_fallback":false}"""
+        assertThrows(IllegalStateException::class.java) {
+            OnlineAssistantClient.parseProviderReadiness(raw)
+        }
+    }
+
+    @Test
+    fun readinessAcceptsFreeOnlyBackendAndReportsAvailableProvider() {
+        val raw = """{"mode":"free-only","paid_fallback":false,"providers":[{"id":"groq","enabled":true,"available":true,"state":"ready"}]}"""
+        val result = OnlineAssistantClient.parseProviderReadiness(raw)
+        assertTrue(result.contains("groq"))
+        assertTrue(result.contains("quota gratuita effettiva"))
+    }
+
+    @Test
     fun authenticatedReadinessRequiresDeviceToken() {
         assertThrows(IllegalArgumentException::class.java) {
             runBlocking {
