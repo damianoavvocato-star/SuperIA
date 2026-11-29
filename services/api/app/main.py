@@ -16,6 +16,7 @@ from app.schemas import ChatRequest
 from app.database import connect_database, validate_deployment_database_url
 
 MAX_API_BODY_BYTES = 2 * 1024 * 1024
+MAX_CHAT_RESPONSE_BYTES = 128 * 1024
 SSE_HEARTBEAT_SECONDS = 15
 
 
@@ -311,6 +312,7 @@ async def chat_stream(
 
     async def events():
         accumulated = []
+        accumulated_bytes = 0
         final_model = request.model or "unknown"
         final_provider = "free-only-router"
         completed = False
@@ -343,7 +345,11 @@ async def chat_stream(
                     if event not in {"delta", "done"}:
                         raise ValueError("Il provider ha restituito un tipo di evento non supportato.")
                     if event == "delta":
-                        accumulated.append(str(item.get("text", "")))
+                        delta_text = str(item.get("text", ""))
+                        accumulated_bytes += len(delta_text.encode("utf-8"))
+                        if accumulated_bytes > MAX_CHAT_RESPONSE_BYTES:
+                            raise ValueError("La risposta del provider supera il limite massimo di 128 KiB.")
+                        accumulated.append(delta_text)
                         if request_id and not refresh_chat_request_lease(database_url, device_id, request_id, lease_token or ""):
                             raise RuntimeError("Lease della richiesta non più attivo.")
                     if item.get("model"):
