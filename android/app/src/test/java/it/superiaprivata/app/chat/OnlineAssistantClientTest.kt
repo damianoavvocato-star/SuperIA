@@ -598,7 +598,7 @@ class OnlineAssistantClientTest {
         var requestedMethod = ""
         var authorization = ""
         var accept = ""
-        val response = "event: delta\\ndata: {\\"text\\":\\"Risposta online\\"}\\n\\nevent: done\\ndata: {}\\n\\n"
+        val response = listOf("event: delta", "data: {\"text\":\"Risposta online\"}", "", "event: done", "data: {}", "", "").joinToString("\n")
         val fakeConnection = object : HttpURLConnection(URL("https://example.test/api/v1/chat/stream")) {
             override fun connect() {}
             override fun usingProxy(): Boolean = false
@@ -635,9 +635,9 @@ class OnlineAssistantClientTest {
         assertEquals("POST", requestedMethod)
         assertEquals("Bearer device-secret", authorization)
         assertEquals("text/event-stream", accept)
-        assertTrue(body.contains("\\"request_id\\":\\"$requestId\\""))
-        assertTrue(body.contains("\\"role\\":\\"system\\""))
-        assertTrue(body.contains("\\"content\\":\\"Ciao\\""))
+        assertTrue(body.contains("\"request_id\":\"$requestId\""))
+        assertTrue(body.contains("\"role\":\"system\""))
+        assertTrue(body.contains("\"content\":\"Ciao\""))
         assertEquals("Risposta online", answer)
         assertEquals(listOf("Risposta online"), deltas)
     }
