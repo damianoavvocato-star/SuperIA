@@ -9,6 +9,7 @@ import kotlinx.coroutines.withTimeout
 import java.net.HttpURLConnection
 import java.net.URL
 import java.io.ByteArrayOutputStream
+import java.io.ByteArrayInputStream
 import java.io.InputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -586,6 +587,59 @@ class OnlineAssistantClientTest {
         assertTrue("La cancellazione deve sbloccare subito la lettura SSE", disconnectSignal.await(2, TimeUnit.SECONDS))
         task.cancelAndJoin()
         assertTrue("La connessione deve risultare disconnessa", disconnected.get())
+    }
+
+
+    @Test
+    fun streamingPostsAuthenticatedConversationAndConsumesServerSentEvents() = runBlocking {
+        val requestId = java.util.UUID.randomUUID().toString()
+        val output = ByteArrayOutputStream()
+        var requestedUrl: URL? = null
+        var requestedMethod = ""
+        var authorization = ""
+        var accept = ""
+        val response = "event: delta\\ndata: {\\"text\\":\\"Risposta online\\"}\\n\\nevent: done\\ndata: {}\\n\\n"
+        val fakeConnection = object : HttpURLConnection(URL("https://example.test/api/v1/chat/stream")) {
+            override fun connect() {}
+            override fun usingProxy(): Boolean = false
+            override fun disconnect() {}
+            override fun getOutputStream() = output
+            override fun getInputStream() = ByteArrayInputStream(response.toByteArray(Charsets.UTF_8))
+            override fun getResponseCode(): Int = 200
+            override fun setRequestMethod(method: String) {
+                requestedMethod = method
+                super.setRequestMethod(method)
+            }
+            override fun setRequestProperty(key: String, value: String) {
+                when (key.lowercase()) {
+                    "authorization" -> authorization = value
+                    "accept" -> accept = value
+                }
+                super.setRequestProperty(key, value)
+            }
+        }
+
+        val deltas = mutableListOf<String>()
+        val answer = OnlineAssistantClient.streamInternal(
+            OnlineConnectionConfig("https://example.test", "device-secret"),
+            listOf(
+                ChatPromptMessage("system", "Sei SuperIA."),
+                ChatPromptMessage("user", "Ciao")
+            ),
+            requestId,
+            { url -> requestedUrl = url; fakeConnection }
+        ) { deltas += it }
+
+        val body = output.toString(Charsets.UTF_8.name())
+        assertEquals("https://example.test/api/v1/chat/stream", requestedUrl.toString())
+        assertEquals("POST", requestedMethod)
+        assertEquals("Bearer device-secret", authorization)
+        assertEquals("text/event-stream", accept)
+        assertTrue(body.contains("\\"request_id\\":\\"$requestId\\""))
+        assertTrue(body.contains("\\"role\\":\\"system\\""))
+        assertTrue(body.contains("\\"content\\":\\"Ciao\\""))
+        assertEquals("Risposta online", answer)
+        assertEquals(listOf("Risposta online"), deltas)
     }
 
 }
