@@ -35,7 +35,7 @@ jobs:
           gradle-version: "8.11.1"
       - name: Run Android unit tests
         working-directory: android
-        run: gradle --no-daemon testDebugUnitTest
+        run: gradle --no-daemon testDebugUnitTest compileDebugAndroidTestKotlin
 
   android-instrumented-tests:
     if: github.event_name == 'workflow_dispatch' && inputs.run_instrumented
