@@ -563,6 +563,7 @@ def test_admin_readiness_distinguishes_database_auth_and_provider_state(tmp_path
         "process": "ok",
         "database": "ok",
         "device_auth": "ok",
+        "chat_idempotency": "not_configured",
         "provider_configuration": "none_configured",
     }
     assert "readiness-admin-secret" not in response.text
@@ -751,6 +752,7 @@ def test_admin_readiness_is_ready_only_with_configured_free_provider(tmp_path, m
     monkeypatch.setenv("SUPERIA_AUTH_DB", database)
     monkeypatch.setenv("SUPERIA_ROUTER_STATE_DB", str(tmp_path / "router-state-provider.sqlite3"))
     monkeypatch.setenv("SUPERIA_ADMIN_TOKEN", "readiness-admin-secret")
+    monkeypatch.setenv("SUPERIA_CHAT_IDEMPOTENCY_KEY", "readiness-idempotency-secret-32chars")
     monkeypatch.setenv("SUPERIA_FREE_ONLY", "true")
     monkeypatch.setenv("SUPERIA_PROVIDER_CLOUDFLARE_APPROVED_FREE", "true")
     monkeypatch.setenv("SUPERIA_PROVIDER_CLOUDFLARE_NO_PAYMENT_METHOD", "true")
@@ -777,6 +779,7 @@ def test_admin_readiness_is_ready_only_with_configured_free_provider(tmp_path, m
         "process": "ok",
         "database": "ok",
         "device_auth": "ok",
+        "chat_idempotency": "ok",
         "provider_configuration": "available",
     }
     assert "test-provider-key" not in response.text
@@ -917,6 +920,7 @@ def test_admin_readiness_is_degraded_when_all_configured_providers_are_disabled(
         "process": "ok",
         "database": "ok",
         "device_auth": "ok",
+        "chat_idempotency": "not_configured",
         "provider_configuration": "configured_but_unavailable",
     }
 
@@ -945,6 +949,7 @@ def test_admin_readiness_is_degraded_when_no_free_provider_is_configured(tmp_pat
         "process": "ok",
         "database": "ok",
         "device_auth": "ok",
+        "chat_idempotency": "not_configured",
         "provider_configuration": "none_configured",
     }
 
