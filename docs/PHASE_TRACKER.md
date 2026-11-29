@@ -1778,3 +1778,11 @@ Corretto il percorso server quando il client interrompe la connessione: la cance
 - Audit hosting aggiornato nel commit `e8db17cd2a8d60ddcdd041947fee85c0bb61ad3b`; relativa CI backend [run 46310469290](https://github.com/damianoavvocato-star/SuperIA/actions/runs/46310469290) **SUCCESS**.
 - Prisma Postgres Free resta il candidato prioritario da verificare per staging; Aiven PostgreSQL Free è alternativa con limiti di inattività/connessioni; Vercel Hobby non è approvato per produzione finché il rate limiting condiviso richiesto non è dimostrato. Nessun account o database è stato creato, nessun servizio è stato attivato.
 - Queste evidenze confermano test automatici e documentazione, non deploy, provider reale o chat end-to-end. Micro-fasi 31–36 e gate chat online restano aperti; nessun APK generato.
+
+
+## Verifica CI — 29 novembre 2026
+- Commit `cf223c0c2e76bfd4149c549eddbf99ea6556eebe`: test unitari Android **success** (GitHub Actions run `46311603403`); test backend **success** (run `46311603309`).
+- I test Android confermano anche il rifiuto di una riga SSE oltre 128 KiB prima di accumularla interamente; restano i limiti esistenti su evento SSE e risposta complessiva.
+- Il primo tentativo del test Android aveva fallito per un riferimento Kotlin non risolto alla costante; il test è stato corretto usando il limite esplicito e la nuova esecuzione è riuscita.
+- I test strumentali sono stati intenzionalmente saltati. Nessun APK è stato generato o distribuito.
+- Questa verifica CI non chiude i gate di deploy HTTPS, PostgreSQL persistente, rate limiting edge, provider reale e collaudo end-to-end su telefono.
