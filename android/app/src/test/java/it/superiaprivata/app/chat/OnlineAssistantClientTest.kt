@@ -6,6 +6,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
 import java.net.HttpURLConnection
 import java.net.URL
 import java.io.ByteArrayOutputStream
@@ -592,7 +594,7 @@ class OnlineAssistantClientTest {
 
     @Test
     fun streamingPostsAuthenticatedConversationAndConsumesServerSentEvents() = runBlocking {
-        kotlinx.coroutines.Dispatchers.setMain(kotlinx.coroutines.Dispatchers.Unconfined)
+        Dispatchers.setMain(Dispatchers.Unconfined)
         try {
         val requestId = java.util.UUID.randomUUID().toString()
         val output = ByteArrayOutputStream()
@@ -643,7 +645,7 @@ class OnlineAssistantClientTest {
         assertEquals("Risposta online", answer)
         assertEquals(listOf("Risposta online"), deltas)
         } finally {
-            kotlinx.coroutines.Dispatchers.resetMain()
+            Dispatchers.resetMain()
         }
     }
 
