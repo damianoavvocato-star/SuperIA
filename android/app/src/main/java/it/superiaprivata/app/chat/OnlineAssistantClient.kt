@@ -496,6 +496,7 @@ internal suspend fun consumeSseEvents(
                 val message = payload.opt("message") as? String
                 throw IllegalStateException(message?.takeIf { it.isNotBlank() } ?: "Il flusso online si è interrotto.")
             }
+            else -> throw IllegalStateException("Il backend ha inviato un evento SSE non supportato.")
         }
         eventName = ""
         eventData.clear()
