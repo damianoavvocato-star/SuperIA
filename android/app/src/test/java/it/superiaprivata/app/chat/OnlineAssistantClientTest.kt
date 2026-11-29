@@ -125,6 +125,22 @@ class OnlineAssistantClientTest {
     }
 
     @Test
+    fun readinessReportsCooldownWithoutClaimingProviderAvailable() {
+        val raw = """{"mode":"free-only","paid_fallback":false,"providers":[{"id":"groq","enabled":true,"available":false,"state":"cooldown","cooldown_seconds":45}]}"""
+        val result = OnlineAssistantClient.parseProviderReadiness(raw)
+        assertTrue(result.contains("temporaneamente in pausa"))
+        assertTrue(result.contains("groq"))
+        assertTrue(result.contains("45 s"))
+    }
+
+    @Test
+    fun readinessReportsWhenNoFreeProviderIsConfigured() {
+        val raw = """{"mode":"free-only","paid_fallback":false,"providers":[{"id":"groq","enabled":false,"available":false,"state":"not_configured","cooldown_seconds":0}]}"""
+        val result = OnlineAssistantClient.parseProviderReadiness(raw)
+        assertTrue(result.contains("nessun provider gratuito è configurato"))
+    }
+
+    @Test
     fun authenticatedReadinessRequiresDeviceToken() {
         assertThrows(IllegalArgumentException::class.java) {
             runBlocking {
