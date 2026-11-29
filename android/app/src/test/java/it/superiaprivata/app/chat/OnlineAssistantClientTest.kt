@@ -420,6 +420,31 @@ class OnlineAssistantClientTest {
     }
 
     @Test
+    fun sseParserRejectsAnOversizedEventBeforeDispatch() {
+        val oversizedText = "x".repeat(MAX_SSE_EVENT_CHARACTERS)
+        val stream = "event: delta\\ndata: {\\"text\\":\\"$oversizedText\\"}\\n\\nevent: done\\ndata: {}\\n\\n"
+        val error = assertThrows(IllegalStateException::class.java) {
+            runBlocking {
+                OnlineAssistantClient.consumeSseEvents(stream.reader().buffered()) {}
+            }
+        }
+        assertEquals("Il backend ha inviato un evento SSE troppo grande.", error.message)
+    }
+
+    @Test
+    fun sseParserRejectsAResponseLargerThanTheConfiguredLimit() = runBlocking {
+        val piece = "x".repeat(40 * 1024)
+        val event = "event: delta\\ndata: {\\"text\\":\\"$piece\\"}\\n\\n"
+        val stream = event + event + event + event + "event: done\\ndata: {}\\n\\n"
+        val error = assertThrows(IllegalStateException::class.java) {
+            runBlocking {
+                OnlineAssistantClient.consumeSseEvents(stream.reader().buffered()) {}
+            }
+        }
+        assertEquals("La risposta online supera il limite di sicurezza di 128 KB.", error.message)
+    }
+
+    @Test
     fun sseParserRejectsUnsupportedEventTypes() {
         val stream = "event: telemetry\ndata: {\"status\":\"working\"}\n\nevent: delta\ndata: {\"text\":\"ok\"}\n\nevent: done\ndata: {}\n\n"
         val error = assertThrows(IllegalStateException::class.java) {
