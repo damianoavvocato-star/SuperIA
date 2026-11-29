@@ -402,6 +402,47 @@ def test_stream_chat_never_switches_provider_after_emitting_partial_answer(tmp_p
     asyncio.run(run())
 
 
+def test_stream_chat_rejects_clean_eof_without_done_after_partial_answer(tmp_path):
+    async def run():
+        env = free_env("groq")
+        env.update(free_env("openrouter", "example/free-model:free"))
+        calls = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            calls.append(request.url.host)
+            if request.url.host == "api.groq.com":
+                # A clean TCP EOF is not proof that the provider completed its answer.
+                return httpx.Response(
+                    200,
+                    headers={"content-type": "text/event-stream"},
+                    content=b'data: {"choices":[{"delta":{"content":"Risposta incompleta"}}]}\\n\\n',
+                )
+            return httpx.Response(
+                200,
+                headers={"content-type": "text/event-stream"},
+                content=b'data: {"choices":[{"delta":{"content":"FALLBACK NON CONSENTITO"}}]}\\n\\ndata: [DONE]\\n\\n',
+            )
+
+        transport = httpx.MockTransport(handler)
+
+        def client_factory(**kwargs):
+            return httpx.AsyncClient(transport=transport, **kwargs)
+
+        router = FreeOnlyRouter(
+            environ=env,
+            client_factory=client_factory,
+            state_db_path=str(tmp_path / "router-stream-truncated.sqlite3"),
+        )
+        received = []
+        with pytest.raises(RuntimeError, match="terminatore \\[DONE\\]"):
+            async for item in router.stream_chat([{"role": "user", "content": "Ciao"}]):
+                received.append(item)
+        assert [item["text"] for item in received] == ["Risposta incompleta"]
+        assert calls == ["api.groq.com"]
+
+    asyncio.run(run())
+
+
 def test_provider_config_rejects_invalid_global_free_only_value(tmp_path):
     with pytest.raises(ValueError, match="SUPERIA_FREE_ONLY"):
         FreeOnlyRouter(
