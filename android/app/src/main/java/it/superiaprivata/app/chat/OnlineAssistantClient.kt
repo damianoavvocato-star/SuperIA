@@ -456,7 +456,7 @@ internal fun extractJsonStringField(payload: String, field: String): String? {
 }
 
 internal const val MAX_SSE_EVENT_CHARACTERS = 64 * 1024
-internal const val MAX_SSE_RESPONSE_CHARACTERS = 128 * 1024
+internal const val MAX_SSE_RESPONSE_BYTES = 128 * 1024
 internal const val MAX_SSE_LINE_CHARACTERS = 128 * 1024
 
 internal fun readBoundedSseLine(reader: java.io.PushbackReader, maxCharacters: Int): String? {
@@ -486,6 +486,7 @@ internal suspend fun consumeSseEvents(
     onDelta: suspend (String) -> Unit,
 ): String {
     val answer = StringBuilder()
+    var answerBytes = 0
     var eventName = ""
     val eventData = StringBuilder()
     var hasEventData = false
@@ -505,8 +506,9 @@ internal suspend fun consumeSseEvents(
                 val piece = payload.opt("text") as? String
                     ?: throw IllegalStateException("Il backend ha inviato un frammento SSE senza testo valido.")
                 if (piece.isNotEmpty()) {
-                    if (answer.length + piece.length > MAX_SSE_RESPONSE_CHARACTERS) {
-                        throw IllegalStateException("La risposta online supera il limite di sicurezza di 128 KB.")
+                    answerBytes += piece.toByteArray(Charsets.UTF_8).size
+                    if (answerBytes > MAX_SSE_RESPONSE_BYTES) {
+                        throw IllegalStateException("La risposta online supera il limite di sicurezza di 128 KiB.")
                     }
                     answer.append(piece)
                     onDelta(piece)
