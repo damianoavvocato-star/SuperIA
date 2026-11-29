@@ -1797,3 +1797,10 @@ Corretto il percorso server quando il client interrompe la connessione: la cance
 - Android fast checks run `46318833003`: **completed / success**; job unitari verde. Il job strumentale è stato **skipped** intenzionalmente: nessun APK o test su emulatore/telefono.
 - Questo controllo verifica i limiti di memoria del flusso, non dimostra ancora la disponibilità di un provider reale né il completamento end-to-end della chat online.
 
+## Ulteriore protezione — stream SSE in ingresso dai provider (29 novembre 2026)
+- Il router backend rifiuta le righe SSE dei provider superiori a 64 KiB prima di tentare il parsing JSON; in assenza di testo già inviato può proseguire verso un altro provider gratuito approvato, senza mai ricorrere a provider a pagamento.
+- Test di regressione: una riga SSE upstream oltre il limite viene rifiutata e non viene interpretata come JSON.
+- Commit verificato: `de027ef7060c8dacaae968603c31cf3d60f8248d`.
+- Backend CI run `46319038387`: **completed / success**.
+- Nota tecnica: il limite protegge la fase di parsing/interpretazione; il decoder HTTPX costruisce la singola riga prima che il router possa misurarla. Non va descritto come limite assoluto della memoria di rete.
+
