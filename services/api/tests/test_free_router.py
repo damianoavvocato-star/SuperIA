@@ -497,6 +497,13 @@ def test_provider_config_rejects_invalid_global_free_only_value(tmp_path):
         )
 
 
+def test_provider_config_rejects_credentials_when_global_free_only_is_false(tmp_path):
+    env = free_env("groq")
+    env["SUPERIA_FREE_ONLY"] = "false"
+    with pytest.raises(ValueError, match="requires SUPERIA_FREE_ONLY=true"):
+        FreeOnlyRouter(environ=env, state_db_path=str(tmp_path / "paid-mode-provider.sqlite3"))
+
+
 def test_provider_config_rejects_credentials_without_global_free_only(tmp_path):
     env = free_env("groq")
     env.pop("SUPERIA_FREE_ONLY")
