@@ -919,3 +919,31 @@ def test_admin_readiness_is_degraded_when_all_configured_providers_are_disabled(
         "device_auth": "ok",
         "provider_configuration": "configured_but_unavailable",
     }
+
+
+def test_admin_readiness_is_degraded_when_no_free_provider_is_configured(tmp_path, monkeypatch):
+    database = str(tmp_path / "readiness-no-provider.sqlite3")
+    issue_device_token(database, "readiness-no-provider-device")
+    monkeypatch.setenv("SUPERIA_ENVIRONMENT", "development")
+    monkeypatch.setenv("SUPERIA_AUTH_DB", database)
+    monkeypatch.setenv("SUPERIA_ROUTER_STATE_DB", str(tmp_path / "router-state-no-provider.sqlite3"))
+    monkeypatch.setenv("SUPERIA_ADMIN_TOKEN", "readiness-admin-secret")
+    monkeypatch.setenv("SUPERIA_FREE_ONLY", "false")
+    monkeypatch.delenv("SUPERIA_DATABASE_URL", raising=False)
+    get_provider.cache_clear()
+    try:
+        response = TestClient(app).get(
+            "/api/v1/readiness",
+            headers={"Authorization": "Bearer readiness-admin-secret"},
+        )
+    finally:
+        get_provider.cache_clear()
+
+    assert response.status_code == 503
+    assert response.json() == {
+        "status": "degraded",
+        "process": "ok",
+        "database": "ok",
+        "device_auth": "ok",
+        "provider_configuration": "none_configured",
+    }
