@@ -1804,3 +1804,13 @@ Corretto il percorso server quando il client interrompe la connessione: la cance
 - Backend CI run `46319038387`: **completed / success**.
 - Nota tecnica: il limite protegge la fase di parsing/interpretazione; il decoder HTTPX costruisce la singola riga prima che il router possa misurarla. Non va descritto come limite assoluto della memoria di rete.
 
+
+
+
+## Aggiornamento — readiness completa per la chat idempotente (30 novembre 2026)
+- Il controllo amministrativo `/api/v1/readiness` ora verifica anche il segreto `SUPERIA_CHAT_IDEMPOTENCY_KEY` (minimo 32 caratteri) e inizializza/verifica la tabella persistente `chat_requests`.
+- La readiness resta **degraded / HTTP 503** se il segreto manca o è troppo corto, oppure se la tabella non è disponibile; non basta più avere un database raggiungibile, un dispositivo registrato e un provider configurato.
+- Il nuovo campo operativo `chat_idempotency` distingue `ok`, `not_configured` e `unavailable`. Non espone segreti né contenuti delle conversazioni.
+- Test aggiunti: readiness positiva solo con provider gratuito configurato e archivio idempotenza pronto; readiness negativa quando il provider è disponibile ma manca il segreto di idempotenza.
+- Commit codice: `65822a334550032ecc63abc21e0049be6ff7f339`; commit test: `c03420d5a4f42d0502cb2c58a7c8192802ad2819`. CI backend da verificare.
+- Nessun provider reale è stato attivato; nessun servizio esterno è stato creato; nessun APK è stato generato.
