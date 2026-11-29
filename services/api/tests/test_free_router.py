@@ -415,12 +415,12 @@ def test_stream_chat_rejects_clean_eof_without_done_after_partial_answer(tmp_pat
                 return httpx.Response(
                     200,
                     headers={"content-type": "text/event-stream"},
-                    content=b'data: {"choices":[{"delta":{"content":"Risposta incompleta"}}]}\\n\\n',
+                    content=b'data: {"choices":[{"delta":{"content":"Risposta incompleta"}}]}\n\n',
                 )
             return httpx.Response(
                 200,
                 headers={"content-type": "text/event-stream"},
-                content=b'data: {"choices":[{"delta":{"content":"FALLBACK NON CONSENTITO"}}]}\\n\\ndata: [DONE]\\n\\n',
+                content=b'data: {"choices":[{"delta":{"content":"FALLBACK NON CONSENTITO"}}]}\n\ndata: [DONE]\n\n',
             )
 
         transport = httpx.MockTransport(handler)
