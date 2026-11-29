@@ -411,6 +411,7 @@ class FreeOnlyRouter:
                             last_error = f"{provider.provider_id}: errore HTTP {response.status_code}."
                             continue
 
+                        provider_done = False
                         async for line in response.aiter_lines():
                             if not line.startswith("data:"):
                                 continue
@@ -418,6 +419,7 @@ class FreeOnlyRouter:
                             if not data:
                                 continue
                             if data == "[DONE]":
+                                provider_done = True
                                 break
                             try:
                                 payload = json.loads(data)
@@ -442,6 +444,10 @@ class FreeOnlyRouter:
                                 yield {"event": "delta", "text": piece, "provider": provider.provider_id, "model": provider.model}
 
                 if emitted:
+                    if not provider_done:
+                        raise RuntimeError(
+                            "Flusso interrotto dopo l'inizio della risposta: il provider non ha inviato il terminatore [DONE]."
+                        )
                     yield {"event": "done", "provider": provider.provider_id, "model": provider.model}
                     return
                 last_error = f"{provider.provider_id}: il flusso non ha prodotto testo."
