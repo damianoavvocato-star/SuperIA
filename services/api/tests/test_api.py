@@ -947,3 +947,37 @@ def test_admin_readiness_is_degraded_when_no_free_provider_is_configured(tmp_pat
         "device_auth": "ok",
         "provider_configuration": "none_configured",
     }
+
+
+def test_stream_rejects_provider_response_over_128_kib_and_releases_request(auth_environment, monkeypatch):
+    import app.main as api_module
+    from app.chat_requests import claim_chat_request, request_payload_hash
+
+    database, token_data = auth_environment
+    request_id = "5a9c1b2d-3e4f-4a6b-8c0d-1e2f3a4b5c6d"
+    messages = [{"role": "user", "content": "Risposta troppo lunga"}]
+
+    class OversizedProvider:
+        async def stream_chat(self, messages, model=None):
+            yield {"event": "delta", "text": "x" * (api_module.MAX_CHAT_RESPONSE_BYTES + 1)}
+            yield {"event": "done", "provider": "fake", "model": "fake-local"}
+
+    response = TestClient(app).post(
+        "/api/v1/chat/stream",
+        headers={"Authorization": "Bearer " + token_data["access_token"]},
+        json={"request_id": request_id, "messages": messages},
+    )
+    # Use the per-request provider override rather than the fixture's default fake.
+    assert response.status_code == 200
+    assert "event: error" in response.text
+    assert "event: delta" not in response.text
+    assert "128 KiB" in response.text
+
+    retry = claim_chat_request(
+        database,
+        token_data["device_id"],
+        request_id,
+        request_payload_hash(messages, None),
+        os.environ["SUPERIA_CHAT_IDEMPOTENCY_KEY"],
+    )
+    assert retry["state"] == "claimed"
