@@ -1737,3 +1737,13 @@ Corretto il percorso server quando il client interrompe la connessione: la cance
 - Il percorso strumentale usa `connectedDebugAndroidTest` e installa i pacchetti debug/app-test. Questo comporta la generazione di APK temporanei di test. In base al vincolo corrente di non generare APK intermedi, il workflow non è stato avviato.
 - Il test esistente verifica il ripristino dello storage dopo force-stop, ma non dimostra il riavvio completo dell'interfaccia, il retry automatico/manuale fino al backend, né una connessione SSE reale. La ripresa resta esplicitamente manuale e richiede una verifica end-to-end separata.
 - Esito: audit statico completato; prova strumentale non eseguita per rispettare il blocco APK. Micro-fase 28 resta **In attesa di verifica pratica**; nessun APK, deploy, provider o servizio esterno creato.
+
+
+## Verifica CI — hardening risposta readiness free-only — 29 novembre 2026
+
+- Commit applicativo `6bb830b7bb181cde6b6ec091dfd967635b97578e`: il client Android ora rifiuta una risposta `/api/v1/providers` che non dichiari esplicitamente `mode=free-only`, `paid_fallback=false` e un elenco provider valido.
+- Commit test `fb252c84bd9357828ddf46dd05ce6e2b6d86cec2`: aggiunti test unitari per rifiuto di modalità non gratuita, fallback a pagamento, elenco provider mancante e accettazione del contratto free-only.
+- Backend CI [run 46309203639](https://github.com/damianoavvocato-star/SuperIA/actions/runs/46309203639): SUCCESS sul commit `fb252c84bd9357828ddf46dd05ce6e2b6d86cec2`.
+- Android unit CI [run 46309203601](https://github.com/damianoavvocato-star/SuperIA/actions/runs/46309203601): SUCCESS sul medesimo commit; job strumentale saltato, quindi nessuna prova su emulatore o telefono.
+- Test router Cloudflare con corpo 429 in streaming: [run 46309048805](https://github.com/damianoavvocato-star/SuperIA/actions/runs/46309048805) SUCCESS sul commit `63ee0f7e77ed2b12944263a7657228103b337783`.
+- Nessun APK creato. Nessun backend pubblicato, database persistente provisionato o provider reale attivato. Il gate chat online resta non superato fino a deploy HTTPS, PostgreSQL persistente, rate limiting reale, provider gratuito autorizzato e collaudo E2E su dispositivo.
