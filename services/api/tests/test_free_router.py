@@ -1119,3 +1119,55 @@ def test_openrouter_rejects_router_aliases_and_non_free_ids(tmp_path, model):
             state_db_path=str(tmp_path / "openrouter-alias.sqlite3"),
         )
 
+
+
+
+def test_cloudflare_streamed_429_body_is_read_before_daily_quota_detection(tmp_path):
+    class StreamedQuotaBody(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield (
+                b'{"success":false,"errors":[{"code":3036,'
+                b'"message":"You have used up your daily free allocation of 10,000 neurons."}]}'
+            )
+
+        async def aclose(self):
+            return None
+
+    async def run():
+        env = free_env("cloudflare", "@cf/zai-org/glm-4.7-flash")
+        env["SUPERIA_PROVIDER_CLOUDFLARE_ACCOUNT_ID"] = "test-account"
+        calls = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            calls.append(request.url.host)
+            return httpx.Response(
+                429,
+                headers={"content-type": "application/json"},
+                stream=StreamedQuotaBody(),
+            )
+
+        transport = httpx.MockTransport(handler)
+
+        def client_factory(**kwargs):
+            return httpx.AsyncClient(transport=transport, **kwargs)
+
+        router = FreeOnlyRouter(
+            environ=env,
+            client_factory=client_factory,
+            state_db_path=str(tmp_path / "cloudflare-streamed-quota.sqlite3"),
+        )
+        with pytest.raises(
+            NoFreeProviderAvailable,
+            match="quota gratuita giornaliera esaurita",
+        ):
+            _ = [
+                item async for item in router.stream_chat(
+                    [{"role": "user", "content": "Ciao"}]
+                )
+            ]
+
+        status = {item["id"]: item for item in router.provider_status()}
+        assert status["cloudflare"]["state"] == "disabled"
+        assert calls == ["api.cloudflare.com"]
+
+    asyncio.run(run())
