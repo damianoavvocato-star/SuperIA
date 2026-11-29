@@ -413,6 +413,12 @@ class FreeOnlyRouter:
 
                         provider_done = False
                         async for line in response.aiter_lines():
+                            # Cohere v2 uses named SSE events (not OpenAI's [DONE]
+                            # sentinel). Its message-end event marks successful completion.
+                            if provider.provider_id == "cohere" and line.startswith("event:"):
+                                if line[6:].strip() == "message-end":
+                                    provider_done = True
+                                continue
                             if not line.startswith("data:"):
                                 continue
                             data = line[5:].strip()
