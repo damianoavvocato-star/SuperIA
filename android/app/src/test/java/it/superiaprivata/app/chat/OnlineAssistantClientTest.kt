@@ -395,12 +395,23 @@ class OnlineAssistantClientTest {
     }
 
     @Test
-    fun sseParserIgnoresUnknownFieldsAndEventTypes() = runBlocking {
-        val stream = "id: 42\nretry: 1500\nx-custom: ignored\nevent: telemetry\ndata: {\"status\":\"working\"}\n\nevent: delta\ndata: {\"text\":\"ok\"}\n\nevent: done\ndata: {}\n\n"
+    fun sseParserIgnoresUnknownSseFields() = runBlocking {
+        val stream = "id: 42\nretry: 1500\nx-custom: ignored\nevent: delta\ndata: {\"text\":\"ok\"}\n\nevent: done\ndata: {}\n\n"
         val deltas = mutableListOf<String>()
         val answer = OnlineAssistantClient.consumeSseEvents(stream.reader().buffered()) { deltas += it }
         assertEquals("ok", answer)
         assertEquals(listOf("ok"), deltas)
+    }
+
+    @Test
+    fun sseParserRejectsUnsupportedEventTypes() {
+        val stream = "event: telemetry\ndata: {\"status\":\"working\"}\n\nevent: delta\ndata: {\"text\":\"ok\"}\n\nevent: done\ndata: {}\n\n"
+        val error = assertThrows(IllegalStateException::class.java) {
+            runBlocking {
+                OnlineAssistantClient.consumeSseEvents(stream.reader().buffered()) {}
+            }
+        }
+        assertEquals("Il backend ha inviato un evento SSE non supportato.", error.message)
     }
 
     @Test
