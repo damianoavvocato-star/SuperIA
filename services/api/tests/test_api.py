@@ -10,8 +10,10 @@ from app.main import MAX_API_BODY_BYTES, app, get_provider
 class FakeProvider:
     def __init__(self):
         self.stream_calls = 0
+        self.chat_calls = 0
 
     async def chat(self, messages, model=None):
+        self.chat_calls += 1
         return {"content": "Risposta di prova", "model": model or "fake-local"}
 
     async def list_models(self):
@@ -1094,6 +1096,7 @@ def test_admin_provider_probe_sends_one_explicit_request(auth_environment):
         assert response.status_code == 200
         assert response.json()["probe"] == "passed"
         assert response.json()["status"] == "responding"
+        assert fake.chat_calls == 1
         assert fake.stream_calls == 0
     finally:
         app.dependency_overrides[get_provider] = lambda: FakeProvider()
