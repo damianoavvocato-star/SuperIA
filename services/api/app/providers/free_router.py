@@ -412,12 +412,16 @@ class FreeOnlyRouter:
                             continue
 
                         provider_done = False
+                        provider_stream_error: str | None = None
                         async for line in response.aiter_lines():
                             # Cohere v2 uses named SSE events (not OpenAI's [DONE]
                             # sentinel). Its message-end event marks successful completion.
-                            if provider.provider_id == "cohere" and line.startswith("event:"):
-                                if line[6:].strip() == "message-end":
+                            if line.startswith("event:"):
+                                event_name = line[6:].strip()
+                                if provider.provider_id == "cohere" and event_name == "message-end":
                                     provider_done = True
+                                elif event_name == "error":
+                                    provider_stream_error = "il provider ha segnalato un errore durante lo streaming."
                                 continue
                             if not line.startswith("data:"):
                                 continue
@@ -429,6 +433,12 @@ class FreeOnlyRouter:
                                 break
                             try:
                                 payload = json.loads(data)
+                                provider_error = payload.get("error")
+                                if provider_error:
+                                    if isinstance(provider_error, dict):
+                                        provider_error = provider_error.get("message") or "errore non specificato"
+                                    provider_stream_error = str(provider_error)[:300]
+                                    continue
                                 if provider.provider_id == "cohere":
                                     delta = payload.get("delta", {})
                                     message_delta = delta.get("message", {}) if isinstance(delta, dict) else {}
@@ -448,6 +458,14 @@ class FreeOnlyRouter:
                             if isinstance(piece, str) and piece:
                                 emitted = True
                                 yield {"event": "delta", "text": piece, "provider": provider.provider_id, "model": provider.model}
+
+                if provider_stream_error:
+                    if emitted:
+                        raise RuntimeError(
+                            "Flusso interrotto dopo l'inizio della risposta: " + provider_stream_error
+                        )
+                    last_error = f"{provider.provider_id}: {provider_stream_error}"
+                    continue
 
                 if emitted:
                     if not provider_done:
