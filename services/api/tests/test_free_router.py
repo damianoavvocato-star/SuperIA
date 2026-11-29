@@ -1182,7 +1182,7 @@ def test_stream_chat_rejects_oversized_upstream_sse_line_before_json_parse(tmp_p
             return httpx.Response(
                 200,
                 headers={"content-type": "text/event-stream"},
-                content=oversized_line + "\\n\\n",
+                content=oversized_line + "\n\n",
             )
 
         transport = httpx.MockTransport(handler)
