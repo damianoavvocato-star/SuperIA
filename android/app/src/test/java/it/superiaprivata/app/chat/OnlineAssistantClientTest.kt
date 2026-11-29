@@ -452,7 +452,7 @@ class OnlineAssistantClientTest {
                 OnlineAssistantClient.consumeSseEvents(stream.reader().buffered()) {}
             }
         }
-        assertEquals("La risposta online supera il limite di sicurezza di 128 KB.", error.message)
+        assertEquals("La risposta online supera il limite di sicurezza di 128 KiB.", error.message)
     }
 
     @Test
@@ -744,8 +744,6 @@ class OnlineAssistantClientTest {
         }
     }
 
-}
-
 
     @Test
     fun sseParserAcceptsExactly128KiBUtf8AcrossMultipleEvents() {
@@ -783,3 +781,4 @@ class OnlineAssistantClientTest {
             }
         }
     }
+}
