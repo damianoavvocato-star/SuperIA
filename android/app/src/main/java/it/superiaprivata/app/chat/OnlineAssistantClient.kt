@@ -457,6 +457,29 @@ internal fun extractJsonStringField(payload: String, field: String): String? {
 
 internal const val MAX_SSE_EVENT_CHARACTERS = 64 * 1024
 internal const val MAX_SSE_RESPONSE_CHARACTERS = 128 * 1024
+internal const val MAX_SSE_LINE_CHARACTERS = 128 * 1024
+
+internal fun readBoundedSseLine(reader: java.io.PushbackReader, maxCharacters: Int): String? {
+    val line = StringBuilder()
+    while (true) {
+        val next = reader.read()
+        if (next == -1) return if (line.isEmpty()) null else line.toString()
+        when (next.toChar()) {
+            '\\n' -> return line.toString()
+            '\\r' -> {
+                val following = reader.read()
+                if (following != -1 && following != '\\n'.code) reader.unread(following)
+                return line.toString()
+            }
+            else -> {
+                if (line.length >= maxCharacters) {
+                    throw IllegalStateException("Il backend ha inviato una riga SSE troppo lunga.")
+                }
+                line.append(next.toChar())
+            }
+        }
+    }
+}
 
 internal suspend fun consumeSseEvents(
     reader: java.io.BufferedReader,
@@ -509,8 +532,9 @@ internal suspend fun consumeSseEvents(
         hasEventData = false
     }
 
+    val boundedReader = java.io.PushbackReader(reader, 1)
     while (true) {
-        val line = reader.readLine() ?: break
+        val line = readBoundedSseLine(boundedReader, MAX_SSE_LINE_CHARACTERS) ?: break
         when {
             line.isEmpty() -> {
                 dispatchEvent()
