@@ -1763,3 +1763,10 @@ Corretto il percorso server quando il client interrompe la connessione: la cance
 - La run [46309899807](https://github.com/damianoavvocato-star/SuperIA/actions/runs/46309899807), partita sul commit intermedio tra modifica e test, ha fallito unicamente perché si aspettava il vecchio valore `configured` invece del nuovo `available`; il successivo commit di test ha aggiornato il contratto e la run finale è verde.
 - Limite importante: `available` indica che un provider è configurato e non risulta disabilitato/in cooldown nel router; non verifica la validità live della chiave, la raggiungibilità del provider o il completamento di una risposta. Non equivale a test E2E né a produzione pronta.
 - Nessun APK, deploy, account provider o servizio esterno creato. Gate chat online ancora aperto.
+
+### Regressione readiness senza provider gratuiti — 29 novembre 2026
+- Commit test `87f38986399233e90d2312a5ef47438ed068e92b`: aggiunto il caso in cui nessun provider free è configurato; il readiness amministrativo deve rispondere 503/degraded con `provider_configuration=none_configured`.
+- Backend CI [run 46310139701](https://github.com/damianoavvocato-star/SuperIA/actions/runs/46310139701): **SUCCESS — 182 passed, 1 warning**.
+- La run di documentazione [46310049425](https://github.com/damianoavvocato-star/SuperIA/actions/runs/46310049425) è anch'essa SUCCESS.
+- Copertura readiness ora include provider disponibile, provider configurato ma disabilitato e nessun provider configurato. La prova non valida credenziali/endpoint reali; deployment e collaudo E2E restano bloccati.
+- Nessun APK o servizio esterno creato.
