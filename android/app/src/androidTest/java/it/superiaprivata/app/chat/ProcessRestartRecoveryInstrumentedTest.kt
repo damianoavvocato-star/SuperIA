@@ -22,9 +22,13 @@ class ProcessRestartRecoveryInstrumentedTest {
     private val context: Context
         get() = ApplicationProvider.getApplicationContext()
 
+    // Match the workspace selected by a fresh SuperIA install and used by AssistantChatPanel.
+    private val historyStore: ChatHistoryStore
+        get() = ChatHistoryStore(context, LEGACY_WORKSPACE_ID)
+
     @Test
     fun writePendingStateForProcessRestart() {
-        val store = ChatHistoryStore(context)
+        val store = historyStore
         store.clear()
         store.clearProjectMemory()
 
@@ -48,7 +52,7 @@ class ProcessRestartRecoveryInstrumentedTest {
 
     @Test
     fun verifyPendingStateAfterProcessRestart() {
-        val store = ChatHistoryStore(context)
+        val store = historyStore
         val restored = store.load().single()
 
         assertTrue("La richiesta deve restare pendente dopo il riavvio", restored.pending)
