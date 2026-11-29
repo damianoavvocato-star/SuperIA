@@ -145,6 +145,7 @@ async def readiness(_: None = Depends(require_admin_token)) -> JSONResponse:
     database_status = "unavailable"
     device_auth_status = "not_checked"
     provider_configuration = "not_checked"
+    upstream_provider_probe = "not_confirmed"
     chat_idempotency = "not_configured"
 
     try:
@@ -175,11 +176,16 @@ async def readiness(_: None = Depends(require_admin_token)) -> JSONResponse:
             has_configured_provider = any(item.get("enabled") is True for item in provider_states)
             has_available_provider = any(item.get("available") is True for item in provider_states)
             if has_available_provider:
-                provider_configuration = "available"
+                # Local configuration/cooldown state is not proof that the upstream
+                # provider accepts credentials or still has free quota.
+                provider_configuration = "configured_not_probed"
             elif has_configured_provider:
                 provider_configuration = "configured_but_unavailable"
             else:
                 provider_configuration = "none_configured"
+            if os.environ.get("SUPERIA_UPSTREAM_PROVIDER_PROBE_CONFIRMED", "").strip().lower() == "true":
+                upstream_provider_probe = "operator_confirmed"
+
         except Exception:
             provider_configuration = "invalid_or_unavailable"
 
@@ -187,7 +193,8 @@ async def readiness(_: None = Depends(require_admin_token)) -> JSONResponse:
         database_status == "ok"
         and device_auth_status == "ok"
         and chat_idempotency == "ok"
-        and provider_configuration == "available"
+        and provider_configuration == "configured_not_probed"
+        and upstream_provider_probe == "operator_confirmed"
     )
     return JSONResponse(
         status_code=200 if ready else 503,
@@ -198,8 +205,44 @@ async def readiness(_: None = Depends(require_admin_token)) -> JSONResponse:
             "device_auth": device_auth_status,
             "chat_idempotency": chat_idempotency,
             "provider_configuration": provider_configuration,
+            "upstream_provider_probe": upstream_provider_probe,
         },
     )
+
+
+
+@app.post("/api/v1/admin/provider-probe", tags=["system"])
+async def provider_probe(
+    _: None = Depends(require_admin_token),
+    provider: FreeOnlyRouter = Depends(get_provider),
+) -> JSONResponse:
+    """Explicitly send one minimal upstream request; this consumes provider quota."""
+    try:
+        result = await provider.chat([{
+            "role": "user",
+            "content": "Rispondi esclusivamente con: OK",
+        }])
+        content = result.get("content") if isinstance(result, dict) else None
+        if not isinstance(content, str) or not content.strip():
+            raise ValueError("Il provider ha restituito una risposta vuota.")
+        return JSONResponse(status_code=200, content={
+            "status": "responding",
+            "probe": "passed",
+            "quota_note": "Una richiesta di prova è stata inviata al provider configurato.",
+        })
+    except NoFreeProviderAvailable:
+        return JSONResponse(status_code=503, content={
+            "status": "unavailable",
+            "probe": "failed",
+            "detail": "Nessun provider gratuito disponibile per la prova.",
+        })
+    except Exception:
+        return JSONResponse(status_code=503, content={
+            "status": "unavailable",
+            "probe": "failed",
+            "detail": "La prova del provider non è riuscita.",
+        })
+
 
 @app.post("/api/v1/device/pair", tags=["devices"])
 async def pair_device(request: PairDeviceRequest) -> dict[str, object]:
