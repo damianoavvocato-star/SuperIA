@@ -9,6 +9,8 @@ import httpx
 
 from app.database import connect_database, validate_deployment_database_url
 
+MAX_PROVIDER_SSE_LINE_CHARACTERS = 64 * 1024
+
 
 def _cloudflare_daily_free_quota_exhausted(response: httpx.Response) -> bool:
     """Identify Cloudflare's exhausted 10,000-Neuron free allocation (error 3036)."""
@@ -419,6 +421,9 @@ class FreeOnlyRouter:
                         provider_done = False
                         provider_stream_error: str | None = None
                         async for line in response.aiter_lines():
+                            if len(line) > MAX_PROVIDER_SSE_LINE_CHARACTERS:
+                                provider_stream_error = "il provider ha inviato una riga SSE troppo grande."
+                                break
                             # Cohere v2 uses named SSE events (not OpenAI's [DONE]
                             # sentinel). Its message-end event marks successful completion.
                             if line.startswith("event:"):
