@@ -13,7 +13,7 @@ services:
       - key: SUPERIA_ENVIRONMENT
         value: staging
       - key: SUPERIA_FREE_ONLY
-        value: "false"
+        value: "true"
       - key: SUPERIA_PAIRING_EDGE_RATE_LIMIT_CONFIRMED
         value: "false"
       - key: SUPERIA_DATABASE_URL
