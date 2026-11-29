@@ -161,15 +161,22 @@ async def readiness(_: None = Depends(require_admin_token)) -> JSONResponse:
 
     if database_status == "ok":
         try:
-            configured_models = await get_provider().list_models()
-            provider_configuration = "configured" if configured_models else "none_configured"
+            provider_states = get_provider().provider_status()
+            has_configured_provider = any(item.get("enabled") is True for item in provider_states)
+            has_available_provider = any(item.get("available") is True for item in provider_states)
+            if has_available_provider:
+                provider_configuration = "available"
+            elif has_configured_provider:
+                provider_configuration = "configured_but_unavailable"
+            else:
+                provider_configuration = "none_configured"
         except Exception:
             provider_configuration = "invalid_or_unavailable"
 
     ready = (
         database_status == "ok"
         and device_auth_status == "ok"
-        and provider_configuration == "configured"
+        and provider_configuration == "available"
     )
     return JSONResponse(
         status_code=200 if ready else 503,
