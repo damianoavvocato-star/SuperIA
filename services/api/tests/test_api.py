@@ -962,12 +962,18 @@ def test_stream_rejects_provider_response_over_128_kib_and_releases_request(auth
             yield {"event": "delta", "text": "x" * (api_module.MAX_CHAT_RESPONSE_BYTES + 1)}
             yield {"event": "done", "provider": "fake", "model": "fake-local"}
 
-    response = TestClient(app).post(
-        "/api/v1/chat/stream",
-        headers={"Authorization": "Bearer " + token_data["access_token"]},
-        json={"request_id": request_id, "messages": messages},
-    )
-    # Use the per-request provider override rather than the fixture's default fake.
+    app.dependency_overrides[api_module.get_provider] = lambda: OversizedProvider()
+    try:
+        response = TestClient(app).post(
+            "/api/v1/chat/stream",
+            headers={"Authorization": "Bearer " + token_data["access_token"]},
+            json={"request_id": request_id, "messages": messages},
+        )
+    finally:
+        app.dependency_overrides[api_module.get_provider] = lambda: api_module.FreeOnlyRouter(
+            environ={"SUPERIA_FREE_ONLY": "false", "SUPERIA_AUTH_DB": database},
+            state_db_path=database,
+        )
     assert response.status_code == 200
     assert "event: error" in response.text
     assert "event: delta" not in response.text
