@@ -1786,3 +1786,14 @@ Corretto il percorso server quando il client interrompe la connessione: la cance
 - Il primo tentativo del test Android aveva fallito per un riferimento Kotlin non risolto alla costante; il test è stato corretto usando il limite esplicito e la nuova esecuzione è riuscita.
 - I test strumentali sono stati intenzionalmente saltati. Nessun APK è stato generato o distribuito.
 - Questa verifica CI non chiude i gate di deploy HTTPS, PostgreSQL persistente, rate limiting edge, provider reale e collaudo end-to-end su telefono.
+
+## Aggiornamento — limite risposta SSE in byte UTF-8 (29 novembre 2026)
+- Backend: limite cumulativo di 128 KiB misurato sui byte UTF-8; il frammento che supera il limite non viene aggiunto alla risposta accumulata.
+- Android: il parser SSE applica lo stesso limite sui byte UTF-8, mantenendo i limiti separati su riga ed evento.
+- Test backend: rifiuto oltre limite, rilascio del claim dopo errore, accettazione al limite esatto e superamento tramite caratteri multibyte.
+- Test Android: accettazione di 128 KiB esatti e rifiuto del testo Unicode che supera 128 KiB in byte pur avendo meno caratteri.
+- Commit Android/backend: `c45b536569156e0453b4e30511d48551b8541b3d`.
+- Backend CI run `46318832733`: **completed / success**.
+- Android fast checks run `46318833003`: **completed / success**; job unitari verde. Il job strumentale è stato **skipped** intenzionalmente: nessun APK o test su emulatore/telefono.
+- Questo controllo verifica i limiti di memoria del flusso, non dimostra ancora la disponibilità di un provider reale né il completamento end-to-end della chat online.
+
