@@ -985,3 +985,61 @@ def test_stream_rejects_provider_response_over_128_kib_and_releases_request(auth
         os.environ["SUPERIA_CHAT_IDEMPOTENCY_KEY"],
     )
     assert retry["state"] == "claimed"
+
+
+def test_stream_accepts_response_at_exact_128_kib_limit(auth_environment):
+    import app.main as api_module
+
+    _database, token_data = auth_environment
+    expected = "x" * api_module.MAX_CHAT_RESPONSE_BYTES
+
+    class BoundaryProvider:
+        async def stream_chat(self, messages, model=None):
+            yield {"event": "delta", "text": expected, "provider": "fake", "model": "fake-local"}
+            yield {"event": "done", "provider": "fake", "model": "fake-local"}
+
+    original_provider_override = app.dependency_overrides[api_module.get_provider]
+    app.dependency_overrides[api_module.get_provider] = lambda: BoundaryProvider()
+    try:
+        response = TestClient(app).post(
+            "/api/v1/chat/stream",
+            headers={"Authorization": "Bearer " + token_data["access_token"]},
+            json={"messages": [{"role": "user", "content": "Limite esatto"}]},
+        )
+    finally:
+        app.dependency_overrides[api_module.get_provider] = original_provider_override
+
+    assert response.status_code == 200
+    assert "event: delta" in response.text
+    assert "event: done" in response.text
+    assert "event: error" not in response.text
+
+
+def test_stream_counts_utf8_bytes_not_python_characters(auth_environment):
+    import app.main as api_module
+
+    _database, token_data = auth_environment
+    oversized_utf8_text = "€" * (api_module.MAX_CHAT_RESPONSE_BYTES // 3 + 1)
+    assert len(oversized_utf8_text) < api_module.MAX_CHAT_RESPONSE_BYTES
+    assert len(oversized_utf8_text.encode("utf-8")) > api_module.MAX_CHAT_RESPONSE_BYTES
+
+    class Utf8OversizedProvider:
+        async def stream_chat(self, messages, model=None):
+            yield {"event": "delta", "text": oversized_utf8_text, "provider": "fake", "model": "fake-local"}
+            yield {"event": "done", "provider": "fake", "model": "fake-local"}
+
+    original_provider_override = app.dependency_overrides[api_module.get_provider]
+    app.dependency_overrides[api_module.get_provider] = lambda: Utf8OversizedProvider()
+    try:
+        response = TestClient(app).post(
+            "/api/v1/chat/stream",
+            headers={"Authorization": "Bearer " + token_data["access_token"]},
+            json={"messages": [{"role": "user", "content": "Limite UTF-8"}]},
+        )
+    finally:
+        app.dependency_overrides[api_module.get_provider] = original_provider_override
+
+    assert response.status_code == 200
+    assert "event: error" in response.text
+    assert "event: delta" not in response.text
+    assert '"error_type": "ValueError"' in response.text
