@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from app.device_auth import device_id_for_token, issue_device_token, revoke_device_token, rotate_device_token
 from app.providers.free_router import FreeOnlyRouter, NoFreeProviderAvailable
-from app.chat_requests import claim_chat_request, complete_chat_request, fail_chat_request, refresh_chat_request_lease, request_payload_hash
+from app.chat_requests import claim_chat_request, complete_chat_request, fail_chat_request, initialize_chat_request_store, refresh_chat_request_lease, request_payload_hash
 from app.schemas import ChatRequest
 from app.database import connect_database, validate_deployment_database_url
 
@@ -145,6 +145,7 @@ async def readiness(_: None = Depends(require_admin_token)) -> JSONResponse:
     database_status = "unavailable"
     device_auth_status = "not_checked"
     provider_configuration = "not_checked"
+    chat_idempotency = "not_configured"
 
     try:
         database_url = _auth_database_path()
@@ -161,6 +162,14 @@ async def readiness(_: None = Depends(require_admin_token)) -> JSONResponse:
         device_auth_status = "not_checked"
 
     if database_status == "ok":
+        idempotency_secret = os.environ.get("SUPERIA_CHAT_IDEMPOTENCY_KEY", "").strip()
+        if len(idempotency_secret) >= 32:
+            try:
+                initialize_chat_request_store(database_url)
+                chat_idempotency = "ok"
+            except Exception:
+                chat_idempotency = "unavailable"
+
         try:
             provider_states = get_provider().provider_status()
             has_configured_provider = any(item.get("enabled") is True for item in provider_states)
@@ -177,6 +186,7 @@ async def readiness(_: None = Depends(require_admin_token)) -> JSONResponse:
     ready = (
         database_status == "ok"
         and device_auth_status == "ok"
+        and chat_idempotency == "ok"
         and provider_configuration == "available"
     )
     return JSONResponse(
@@ -186,6 +196,7 @@ async def readiness(_: None = Depends(require_admin_token)) -> JSONResponse:
             "process": "ok",
             "database": database_status,
             "device_auth": device_auth_status,
+            "chat_idempotency": chat_idempotency,
             "provider_configuration": provider_configuration,
         },
     )
