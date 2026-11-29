@@ -260,32 +260,43 @@ object OnlineAssistantClient {
             }
             if (status == 401) throw IllegalStateException("Token dispositivo non valido o scaduto: associa nuovamente il dispositivo.")
             if (status !in 200..299) throw IllegalStateException("Verifica online non riuscita (HTTP $status).")
-            val payload = JSONObject(raw)
-            val providers = payload.optJSONArray("providers") ?: JSONArray()
-            val configured = mutableListOf<String>()
-            val available = mutableListOf<String>()
-            val waiting = mutableListOf<String>()
-            for (index in 0 until providers.length()) {
-                val item = providers.optJSONObject(index) ?: continue
-                val id = item.optString("id").takeIf { it.isNotBlank() } ?: continue
-                if (item.optBoolean("enabled", false)) configured += id
-                if (item.optBoolean("available", false)) available += id
-                if (item.optString("state") == "cooldown") {
-                    waiting += "$id (${item.optInt("cooldown_seconds")} s)"
-                }
-            }
-            when {
-                available.isNotEmpty() ->
-                    "Backend autenticato. Provider configurati senza blocchi locali: ${available.joinToString(", ")}. Configurati: ${configured.joinToString(", ")}. La quota gratuita effettiva viene verificata solo al primo invio."
-                configured.isEmpty() ->
-                    "Backend raggiungibile e token valido, ma nessun provider gratuito è configurato."
-                waiting.isNotEmpty() ->
-                    "Backend autenticato, ma i provider gratuiti sono temporaneamente in pausa: ${waiting.joinToString(", ")}."
-                else ->
-                    "Backend autenticato, ma i provider configurati risultano disabilitati. Nessun fallback a pagamento verrà usato."
-            }
+            parseProviderReadiness(raw)
         } finally {
             connection.disconnect()
+        }
+    }
+
+    internal fun parseProviderReadiness(raw: String): String {
+        val payload = JSONObject(raw)
+        require(payload.optString("mode") == "free-only") {
+            "Configurazione backend non sicura: è richiesto il router esclusivamente gratuito."
+        }
+        require(payload.has("paid_fallback") && !payload.optBoolean("paid_fallback", true)) {
+            "Configurazione backend non sicura: il fallback a pagamento deve essere disattivato."
+        }
+        val providers = payload.optJSONArray("providers")
+            ?: throw IllegalStateException("Risposta backend non valida: elenco provider mancante.")
+        val configured = mutableListOf<String>()
+        val available = mutableListOf<String>()
+        val waiting = mutableListOf<String>()
+        for (index in 0 until providers.length()) {
+            val item = providers.optJSONObject(index) ?: continue
+            val id = item.optString("id").takeIf { it.isNotBlank() } ?: continue
+            if (item.optBoolean("enabled", false)) configured += id
+            if (item.optBoolean("available", false)) available += id
+            if (item.optString("state") == "cooldown") {
+                waiting += "$id (${item.optInt("cooldown_seconds")} s)"
+            }
+        }
+        return when {
+            available.isNotEmpty() ->
+                "Backend autenticato. Provider configurati senza blocchi locali: ${available.joinToString(", ")}. Configurati: ${configured.joinToString(", ")}. La quota gratuita effettiva viene verificata solo al primo invio."
+            configured.isEmpty() ->
+                "Backend raggiungibile e token valido, ma nessun provider gratuito è configurato."
+            waiting.isNotEmpty() ->
+                "Backend autenticato, ma i provider gratuiti sono temporaneamente in pausa: ${waiting.joinToString(", ")}."
+            else ->
+                "Backend autenticato, ma i provider configurati risultano disabilitati. Nessun fallback a pagamento verrà usato."
         }
     }
 
