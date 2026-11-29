@@ -592,6 +592,8 @@ class OnlineAssistantClientTest {
 
     @Test
     fun streamingPostsAuthenticatedConversationAndConsumesServerSentEvents() = runBlocking {
+        kotlinx.coroutines.Dispatchers.setMain(kotlinx.coroutines.Dispatchers.Unconfined)
+        try {
         val requestId = java.util.UUID.randomUUID().toString()
         val output = ByteArrayOutputStream()
         var requestedUrl: URL? = null
@@ -640,6 +642,9 @@ class OnlineAssistantClientTest {
         assertTrue(body.contains("\"content\":\"Ciao\""))
         assertEquals("Risposta online", answer)
         assertEquals(listOf("Risposta online"), deltas)
+        } finally {
+            kotlinx.coroutines.Dispatchers.resetMain()
+        }
     }
 
 }
