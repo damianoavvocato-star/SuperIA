@@ -962,6 +962,7 @@ def test_stream_rejects_provider_response_over_128_kib_and_releases_request(auth
             yield {"event": "delta", "text": "x" * (api_module.MAX_CHAT_RESPONSE_BYTES + 1)}
             yield {"event": "done", "provider": "fake", "model": "fake-local"}
 
+    original_provider_override = app.dependency_overrides[api_module.get_provider]
     app.dependency_overrides[api_module.get_provider] = lambda: OversizedProvider()
     try:
         response = TestClient(app).post(
@@ -970,10 +971,7 @@ def test_stream_rejects_provider_response_over_128_kib_and_releases_request(auth
             json={"request_id": request_id, "messages": messages},
         )
     finally:
-        app.dependency_overrides[api_module.get_provider] = lambda: api_module.FreeOnlyRouter(
-            environ={"SUPERIA_FREE_ONLY": "false", "SUPERIA_AUTH_DB": database},
-            state_db_path=database,
-        )
+        app.dependency_overrides[api_module.get_provider] = original_provider_override
     assert response.status_code == 200
     assert "event: error" in response.text
     assert "event: delta" not in response.text
