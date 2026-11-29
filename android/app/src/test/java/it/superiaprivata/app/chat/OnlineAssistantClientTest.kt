@@ -420,6 +420,17 @@ class OnlineAssistantClientTest {
     }
 
     @Test
+    fun sseParserRejectsAnOversizedLineBeforeAllocatingItFully() {
+        val stream = "x".repeat(MAX_SSE_LINE_CHARACTERS + 1)
+        val error = assertThrows(IllegalStateException::class.java) {
+            runBlocking {
+                OnlineAssistantClient.consumeSseEvents(stream.reader().buffered()) {}
+            }
+        }
+        assertEquals("Il backend ha inviato una riga SSE troppo lunga.", error.message)
+    }
+
+    @Test
     fun sseParserRejectsAnOversizedEventBeforeDispatch() {
         val oversizedText = "x".repeat(64 * 1024)
         val stream = "event: delta\ndata: {\"text\":\"$oversizedText\"}\n\nevent: done\ndata: {}\n\n"
