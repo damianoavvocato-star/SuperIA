@@ -1747,3 +1747,11 @@ Corretto il percorso server quando il client interrompe la connessione: la cance
 - Android unit CI [run 46309203601](https://github.com/damianoavvocato-star/SuperIA/actions/runs/46309203601): SUCCESS sul medesimo commit; job strumentale saltato, quindi nessuna prova su emulatore o telefono.
 - Test router Cloudflare con corpo 429 in streaming: [run 46309048805](https://github.com/damianoavvocato-star/SuperIA/actions/runs/46309048805) SUCCESS sul commit `63ee0f7e77ed2b12944263a7657228103b337783`.
 - Nessun APK creato. Nessun backend pubblicato, database persistente provisionato o provider reale attivato. Il gate chat online resta non superato fino a deploy HTTPS, PostgreSQL persistente, rate limiting reale, provider gratuito autorizzato e collaudo E2E su dispositivo.
+
+## Verifica CI — hardening eventi SSE Android — 29 novembre 2026
+- Commit verificato: `31efa66dec0eee06518f7421f9ec79335e2628c2` (test per il rifiuto degli eventi SSE non supportati; modifica client introdotta nel commit precedente `f1cc1551bbaa36e6a2d0407052edc3e0f0b777c9`).
+- Backend GitHub Actions run `46309461924`: SUCCESS; job `test` completato, suite `services/api/tests` superata.
+- Android GitHub Actions run `46309461911`: SUCCESS; job `android-unit-tests` completato, inclusi i test del parser SSE aggiornati.
+- Job `android-instrumented-tests`: SKIPPED intenzionalmente. Nessun APK generato in questa verifica.
+- La suite ora verifica che campi SSE sconosciuti non-evento (ad es. `id`, `retry`, campi custom) siano ignorati, mentre un tipo evento non previsto venga rifiutato. Il protocollo applicativo resta limitato a `delta`, `done` ed `error`.
+- Limite: CI unitario non dimostra il funzionamento su backend pubblicato, provider reale o telefono fisico. Micro-fasi 31–36 restano aperte/bloccate secondo le dipendenze già elencate; non dichiarare pronta la chat online.
