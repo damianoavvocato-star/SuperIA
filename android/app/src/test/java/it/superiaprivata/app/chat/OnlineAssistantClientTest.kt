@@ -422,7 +422,7 @@ class OnlineAssistantClientTest {
     @Test
     fun sseParserRejectsAnOversizedEventBeforeDispatch() {
         val oversizedText = "x".repeat(MAX_SSE_EVENT_CHARACTERS)
-        val stream = "event: delta\\ndata: {\\"text\\":\\"$oversizedText\\"}\\n\\nevent: done\\ndata: {}\\n\\n"
+        val stream = "event: delta\ndata: {\"text\":\"$oversizedText\"}\n\nevent: done\ndata: {}\n\n"
         val error = assertThrows(IllegalStateException::class.java) {
             runBlocking {
                 OnlineAssistantClient.consumeSseEvents(stream.reader().buffered()) {}
@@ -434,8 +434,8 @@ class OnlineAssistantClientTest {
     @Test
     fun sseParserRejectsAResponseLargerThanTheConfiguredLimit() = runBlocking {
         val piece = "x".repeat(40 * 1024)
-        val event = "event: delta\\ndata: {\\"text\\":\\"$piece\\"}\\n\\n"
-        val stream = event + event + event + event + "event: done\\ndata: {}\\n\\n"
+        val event = "event: delta\ndata: {\"text\":\"$piece\"}\n\n"
+        val stream = event + event + event + event + "event: done\ndata: {}\n\n"
         val error = assertThrows(IllegalStateException::class.java) {
             runBlocking {
                 OnlineAssistantClient.consumeSseEvents(stream.reader().buffered()) {}
