@@ -444,3 +444,24 @@ Questa sezione prevale sulle decisioni provvisorie precedenti del documento quan
 Fonti ufficiali da consultare prima dell'attivazione: https://cloud.sambanova.ai/plans e https://docs.sambanova.ai/docs/rate-limits ; per Gemini: https://ai.google.dev/gemini-api/docs/pricing.
 
 La lista provider e le condizioni economiche devono essere considerate valide solo dopo verifica documentale e account-level aggiornata. Le condizioni dei piani gratuiti possono cambiare.
+
+
+
+## Aggiornamento ricognizione provider — 29 novembre 2026
+
+Verifica documentale aggiuntiva delle fonti ufficiali. Nessun account, chiave o richiesta API è stato creato.
+
+### Synap / Linkrra — non approvato per gateway multiutente senza consenso scritto
+La pagina Free conferma accesso senza carta al solo modello `qwen3-coder-30b`, con 100.000 token/giorno e 50 richieste/giorno per i primi sette giorni, poi 50.000 token/giorno e 10 richieste/giorno. I limiti sono condivisi per account Google/email e indirizzo di rete; esiste anche un limite aggregato di capacità Free. Le richieste oltre il free allowance possono usare crediti, quindi SuperIA deve fermarsi in modo netto e non tentare modelli/crediti a pagamento. I termini impongono una persona/un account e vietano di condividere le API key; non abbiamo una conferma scritta che un singolo account/key server-side possa essere usato come gateway per più utenti SuperIA. **Non approvato finché Linkrra non autorizza per iscritto questo specifico utilizzo multiutente.** Non creare account o chiavi per conto dell'utente.
+Fonti ufficiali: https://www.synap402.com/free.html ; https://www.synap402.com/terms.html ; https://www.synap402.com/account.html
+
+### Typhoon / OpenTyphoon — escluso per vincolo esplicito sugli utenti terzi
+L'API è pubblicizzata come gratuita per uso leggero/ricerca e supporta streaming OpenAI-compatible. I termini vietano però di consentire a terzi l'uso del servizio tramite l'account del richiedente o con altri mezzi senza autorizzazione scritta preventiva; vietano anche la cessione dei token API senza consenso. I termini concedono inoltre diritti molto ampi sull'Input, incluso sviluppo e training dei modelli, e vietano di inviare dati personali/sensibili. La documentazione indirizza l'uso produttivo verso il partner infrastrutturale a pagamento. **Escluso dalla rotazione SuperIA**, salvo autorizzazione scritta esplicita e condizioni compatibili; non basta che l'API sia gratuita.
+Fonti ufficiali: https://opentyphoon.ai/tac ; https://docs.opentyphoon.ai/en/faq/ ; https://docs.opentyphoon.ai/en/rate-limits/
+
+### SenseNova / SenseTime — piano Free confermato, ma integrazione chat ancora sospesa
+La pagina ufficiale Token Plan attuale descrive una beta pubblica Free a $0/mese e nomina i modelli SenseNova 6.8 Flash e U1.6 Lite; la documentazione FAQ ufficiale consultata continua a riportare 1.500 chiamate per modello ogni 5 ore per il piano beta. Un annuncio ufficiale precedente conferma API key e quota beta, ma descrive un endpoint/modello specifico per generazione immagini, non una prova sufficiente del contratto chat streaming da usare nel router SuperIA. Mancano ancora conferme complete per registrazione dall'Italia, assenza di carta/metodo di pagamento, hard-stop economico, endpoint chat esatto e termini che autorizzino il gateway multiutente. **Resta candidato da approfondire, non approvato e non integrato.**
+Fonti ufficiali: https://www.sensenova.ai/token-plan ; https://www.sensetime.com/en/faq ; https://sensetime.com/en/news/sensenova-u1-5-lite-token-plan-20260911-1741
+
+### Decisione
+Nessun nuovo provider viene aggiunto al router in questa ricognizione. Synap e Typhoon non possono essere usati come gateway multiutente senza autorizzazione scritta; SenseNova resta sospeso per mancanza di prove sufficienti sul percorso chat e sulle condizioni account. Le attestazioni runtime restano false fino alla verifica del singolo account e del modello esatto. Non sono stati effettuati deploy, attivazioni, pagamenti, registrazioni o test con prompt reali.
