@@ -455,6 +455,9 @@ internal fun extractJsonStringField(payload: String, field: String): String? {
     return null
 }
 
+internal const val MAX_SSE_EVENT_CHARACTERS = 64 * 1024
+internal const val MAX_SSE_RESPONSE_CHARACTERS = 128 * 1024
+
 internal suspend fun consumeSseEvents(
     reader: java.io.BufferedReader,
     onDelta: suspend (String) -> Unit,
@@ -479,6 +482,9 @@ internal suspend fun consumeSseEvents(
                 val piece = payload.opt("text") as? String
                     ?: throw IllegalStateException("Il backend ha inviato un frammento SSE senza testo valido.")
                 if (piece.isNotEmpty()) {
+                    if (answer.length + piece.length > MAX_SSE_RESPONSE_CHARACTERS) {
+                        throw IllegalStateException("La risposta online supera il limite di sicurezza di 128 KB.")
+                    }
                     answer.append(piece)
                     onDelta(piece)
                 }
@@ -516,6 +522,9 @@ internal suspend fun consumeSseEvents(
                 if (hasEventData) eventData.append('\n')
                 val value = line.substringAfter("data:")
                 eventData.append(if (value.startsWith(" ")) value.drop(1) else value)
+                if (eventData.length > MAX_SSE_EVENT_CHARACTERS) {
+                    throw IllegalStateException("Il backend ha inviato un evento SSE troppo grande.")
+                }
                 hasEventData = true
             }
         }
