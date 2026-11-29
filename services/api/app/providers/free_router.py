@@ -389,6 +389,11 @@ class FreeOnlyRouter:
                         json={"model": provider.model, "messages": messages, "stream": True},
                     ) as response:
                         if response.status_code == 429:
+                            # Read the streaming response body before inspecting Cloudflare's
+                            # structured quota error; httpx does not expose response.json()
+                            # until a streamed response has been consumed.
+                            if provider.provider_id == "cloudflare":
+                                await response.aread()
                             # Free-only safety: provider APIs may use 429 for RPM,
                             # daily request, token, or account quota exhaustion. Without
                             # a provider-specific, trustworthy reset signal, do not retry
