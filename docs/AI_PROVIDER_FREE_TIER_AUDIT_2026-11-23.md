@@ -465,3 +465,32 @@ Fonti ufficiali: https://www.sensenova.ai/token-plan ; https://www.sensetime.com
 
 ### Decisione
 Nessun nuovo provider viene aggiunto al router in questa ricognizione. Synap e Typhoon non possono essere usati come gateway multiutente senza autorizzazione scritta; SenseNova resta sospeso per mancanza di prove sufficienti sul percorso chat e sulle condizioni account. Le attestazioni runtime restano false fino alla verifica del singolo account e del modello esatto. Non sono stati effettuati deploy, attivazioni, pagamenti, registrazioni o test con prompt reali.
+
+
+## Verifica SenseTime TokenPlan aggiornata — 29 novembre 2026
+
+La documentazione ufficiale TokenPlan pubblicata sul dominio `token.sensetime.com` chiarisce meglio il percorso tecnico rispetto alla precedente ricognizione:
+
+- Endpoint Chat Completions documentato: `POST https://token.sensetime.com/api/v1/chat/completions`; base URL OpenAI-compatible: `https://token.sensetime.com/api/v1`.
+- Modello di esempio della guida ufficiale: `sensenova-6.8-flash`. Il catalogo attuale elenca anche `sensenova-6.8-flash-lite`, ma disponibilità e protocollo dipendono dai permessi del singolo account.
+- La documentazione non conferma che lo streaming SSE sia abilitato per tutti gli account/modelli: specifica che supporto streaming, campi e limiti devono essere verificati nell'area di lavoro dell'account.
+- L'annuncio ufficiale di SenseTime del 5 novembre 2026 dichiara fino a 1.500 richieste API gratuite ogni cinque ore per SenseNova 6.8 Flash durante il free trial. Non dimostra che la quota sia permanente, cumulabile tra utenti o disponibile senza carta per un account italiano.
+- I termini vietano di condividere le credenziali con persone non autorizzate e attribuiscono al titolare la responsabilità delle operazioni dell'account. Non abbiamo trovato un'autorizzazione esplicita né un divieto esplicito sufficientemente specifico per un gateway backend multiutente come SuperIA: serve conferma scritta di SenseTime prima di usare una chiave condivisa dal backend.
+- La policy privacy descrive l'elaborazione dei prompt e dei log necessari al servizio, ma non chiarisce in modo sufficiente se gli input API siano usati per training/miglioramento. Il trattamento resta da dichiarare come non determinato, non come escluso.
+- Le pagine statiche di billing e TokenPlan rimandano a prezzi, abbonamenti e quote effettivi mostrati nell'account; non attestano un hard-stop gratuito automatico né l'assenza di carta/metodo di pagamento.
+
+Fonti ufficiali aggiornate:
+- Chat API: https://token.sensetime.com/docs/api-reference/endpoint/llm/chat
+- Quick access e API key: https://token.sensetime.com/docs/guides/account/quick-access
+- Modelli: https://token.sensetime.com/docs/guides/account/model-list
+- User agreement: https://token.sensetime.com/docs/guides/agreement/user
+- Privacy: https://token.sensetime.com/docs/guides/agreement/policy
+- Billing: https://token.sensetime.com/docs/guides/account/billing
+- TokenPlan subscriptions: https://token.sensetime.com/docs/guides/account/token-plan
+- Free API announcement: https://www.sensetime.com/en/news/sensenova-6-8-flash-release-20261103-1421
+
+**Decisione SuperIA:** SenseNova passa da candidato senza endpoint chat verificato a candidato con endpoint chat documentato, ma resta **NON APPROVATO e NON INTEGRATO**. Mancano ancora verifica account-level no-card per l'Italia, hard-stop prima di qualsiasi costo, abilitazione streaming SSE per il modello, policy dati completa e autorizzazione scritta all'uso multiutente del backend. Non creare account, chiavi o chiamate reali e non impostare attestazioni runtime. L'adapter non va aggiunto finché queste condizioni non sono dimostrate.
+
+### Controllo ulteriori candidati
+
+La ricognizione pubblica aggiornata non giustifica l'aggiunta di nuovi provider oltre a quelli già presenti/valutati nel registro. Gli elenchi indipendenti di API gratuite sono utili per individuare nomi, ma non sostituiscono termini ufficiali, permesso gateway, quota API effettiva e hard-stop. Typhoon e Synap restano sospesi/esclusi per i vincoli sui terzi e sulla condivisione delle chiavi; Requesty richiede consenso scritto contro il divieto di rivendita/sublicenza; SEA-LION è per POC e non produzione. Nessuna nuova integrazione runtime è autorizzata da questa ricognizione.
