@@ -465,10 +465,10 @@ internal fun readBoundedSseLine(reader: java.io.PushbackReader, maxCharacters: I
         val next = reader.read()
         if (next == -1) return if (line.isEmpty()) null else line.toString()
         when (next.toChar()) {
-            '\\n' -> return line.toString()
-            '\\r' -> {
+            '\n' -> return line.toString()
+            '\r' -> {
                 val following = reader.read()
-                if (following != -1 && following != '\\n'.code) reader.unread(following)
+                if (following != -1 && following != '\n'.code) reader.unread(following)
                 return line.toString()
             }
             else -> {
