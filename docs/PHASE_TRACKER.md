@@ -1770,3 +1770,11 @@ Corretto il percorso server quando il client interrompe la connessione: la cance
 - La run di documentazione [46310049425](https://github.com/damianoavvocato-star/SuperIA/actions/runs/46310049425) è anch'essa SUCCESS.
 - Copertura readiness ora include provider disponibile, provider configurato ma disabilitato e nessun provider configurato. La prova non valida credenziali/endpoint reali; deployment e collaudo E2E restano bloccati.
 - Nessun APK o servizio esterno creato.
+
+
+## Verifica CI e audit hosting — 29 novembre 2026
+- Android readiness-state tests: workflow [run 46310415759](https://github.com/damianoavvocato-star/SuperIA/actions/runs/46310415759) **SUCCESS**; job `android-unit-tests` completato con successo. Il job `android-instrumented-tests` è stato saltato intenzionalmente: non è stato avviato alcun test che produca APK.
+- Backend: workflow [run 46310415721](https://github.com/damianoavvocato-star/SuperIA/actions/runs/46310415721) **SUCCESS**.
+- Audit hosting aggiornato nel commit `e8db17cd2a8d60ddcdd041947fee85c0bb61ad3b`; relativa CI backend [run 46310469290](https://github.com/damianoavvocato-star/SuperIA/actions/runs/46310469290) **SUCCESS**.
+- Prisma Postgres Free resta il candidato prioritario da verificare per staging; Aiven PostgreSQL Free è alternativa con limiti di inattività/connessioni; Vercel Hobby non è approvato per produzione finché il rate limiting condiviso richiesto non è dimostrato. Nessun account o database è stato creato, nessun servizio è stato attivato.
+- Queste evidenze confermano test automatici e documentazione, non deploy, provider reale o chat end-to-end. Micro-fasi 31–36 e gate chat online restano aperti; nessun APK generato.
