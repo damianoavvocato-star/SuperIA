@@ -1171,3 +1171,38 @@ def test_cloudflare_streamed_429_body_is_read_before_daily_quota_detection(tmp_p
         assert calls == ["api.cloudflare.com"]
 
     asyncio.run(run())
+
+
+def test_stream_chat_rejects_oversized_upstream_sse_line_before_json_parse(tmp_path):
+    async def run():
+        env = free_env("groq")
+        oversized_line = "data: " + ("x" * (64 * 1024 + 1))
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(
+                200,
+                headers={"content-type": "text/event-stream"},
+                content=oversized_line + "\\n\\n",
+            )
+
+        transport = httpx.MockTransport(handler)
+
+        def client_factory(**kwargs):
+            return httpx.AsyncClient(transport=transport, **kwargs)
+
+        router = FreeOnlyRouter(
+            environ=env,
+            client_factory=client_factory,
+            state_db_path=str(tmp_path / "oversized-upstream-sse.sqlite3"),
+        )
+        with pytest.raises(
+            NoFreeProviderAvailable,
+            match="riga SSE troppo grande",
+        ):
+            _ = [
+                item async for item in router.stream_chat(
+                    [{"role": "user", "content": "Ciao"}]
+                )
+            ]
+
+    asyncio.run(run())
