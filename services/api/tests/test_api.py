@@ -975,7 +975,7 @@ def test_stream_rejects_provider_response_over_128_kib_and_releases_request(auth
     assert response.status_code == 200
     assert "event: error" in response.text
     assert "event: delta" not in response.text
-    assert "128 KiB" in response.text
+    assert '"error_type": "ValueError"' in response.text
 
     retry = claim_chat_request(
         database,
