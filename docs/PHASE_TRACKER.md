@@ -1755,3 +1755,11 @@ Corretto il percorso server quando il client interrompe la connessione: la cance
 - Job `android-instrumented-tests`: SKIPPED intenzionalmente. Nessun APK generato in questa verifica.
 - La suite ora verifica che campi SSE sconosciuti non-evento (ad es. `id`, `retry`, campi custom) siano ignorati, mentre un tipo evento non previsto venga rifiutato. Il protocollo applicativo resta limitato a `delta`, `done` ed `error`.
 - Limite: CI unitario non dimostra il funzionamento su backend pubblicato, provider reale o telefono fisico. Micro-fasi 31–36 restano aperte/bloccate secondo le dipendenze già elencate; non dichiarare pronta la chat online.
+
+## Verifica CI — readiness provider effettivamente selezionabile — 29 novembre 2026
+- Commit backend `3e8096ed79d0ef4a5fb29e912613294f86a99afa`: l'endpoint amministrativo `/api/v1/readiness` non considera più sufficiente la sola presenza di modelli configurati. Controlla ora lo stato operativo locale del router e richiede almeno un provider configurato, non disabilitato e fuori cooldown; se tutti i provider sono disabilitati/in cooldown, risponde 503 e `degraded`.
+- Commit test `ee15239b76c661dffad14d995f5fc3869faf1757`: aggiornata l'aspettativa del caso provider disponibile e aggiunta regressione per provider configurato ma disabilitato.
+- Backend CI run [46309903736](https://github.com/damianoavvocato-star/SuperIA/actions/runs/46309903736): SUCCESS sul commit test; suite completa superata (180 test).
+- La run [46309899807](https://github.com/damianoavvocato-star/SuperIA/actions/runs/46309899807), partita sul commit intermedio tra modifica e test, ha fallito unicamente perché si aspettava il vecchio valore `configured` invece del nuovo `available`; il successivo commit di test ha aggiornato il contratto e la run finale è verde.
+- Limite importante: `available` indica che un provider è configurato e non risulta disabilitato/in cooldown nel router; non verifica la validità live della chiave, la raggiungibilità del provider o il completamento di una risposta. Non equivale a test E2E né a produzione pronta.
+- Nessun APK, deploy, account provider o servizio esterno creato. Gate chat online ancora aperto.
