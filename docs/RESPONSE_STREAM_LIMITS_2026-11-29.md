@@ -13,6 +13,6 @@
 
 - Commit: `8e69d5733057bfc14bc2a20c855c7c76b62b9e44`.
 - Aggiunti test per accettare una risposta esattamente pari a 128 KiB e rifiutare un testo multibyte che resta sotto il limite in caratteri ma lo supera in byte UTF-8.
-- La nuova esecuzione CI è in attesa di verifica; non anticipare l'esito.
+- Backend CI run `46315483126` sul commit `8e69d5733057bfc14bc2a20c855c7c76b62b9e44`: **SUCCESS**; job `test` completato con successo.
 - Nessun APK generato. Nessun provider, account, hosting o database esterno attivato.
 - Questi test verificano il confine del limite nel backend; non sostituiscono il collaudo con provider reale o su dispositivo Android.
