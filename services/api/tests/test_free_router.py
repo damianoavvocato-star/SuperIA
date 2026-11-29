@@ -402,6 +402,52 @@ def test_stream_chat_never_switches_provider_after_emitting_partial_answer(tmp_p
     asyncio.run(run())
 
 
+def test_stream_chat_does_not_accept_provider_error_after_partial_delta(tmp_path):
+    async def run():
+        env = free_env("groq")
+        env.update(free_env("openrouter", "example/free-model:free"))
+        calls = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            calls.append(request.url.host)
+            if request.url.host == "api.groq.com":
+                body = (
+                    b'data: {"choices":[{"delta":{"content":"Risposta parziale"}}]}\n\n'
+                    b'event: error\n'
+                    b'data: {"error":{"message":"provider stream failed"}}\n\n'
+                    b'data: [DONE]\n\n'
+                )
+                return httpx.Response(
+                    200,
+                    headers={"content-type": "text/event-stream"},
+                    content=body,
+                )
+            return httpx.Response(
+                200,
+                headers={"content-type": "text/event-stream"},
+                content=b'data: {"choices":[{"delta":{"content":"FALLBACK NON CONSENTITO"}}]}\n\ndata: [DONE]\n\n',
+            )
+
+        transport = httpx.MockTransport(handler)
+
+        def client_factory(**kwargs):
+            return httpx.AsyncClient(transport=transport, **kwargs)
+
+        router = FreeOnlyRouter(
+            environ=env,
+            client_factory=client_factory,
+            state_db_path=str(tmp_path / "router-stream-error.sqlite3"),
+        )
+        received = []
+        with pytest.raises(RuntimeError, match="provider stream failed"):
+            async for item in router.stream_chat([{"role": "user", "content": "Ciao"}]):
+                received.append(item)
+        assert [item["text"] for item in received] == ["Risposta parziale"]
+        assert calls == ["api.groq.com"]
+
+    asyncio.run(run())
+
+
 def test_stream_chat_rejects_clean_eof_without_done_after_partial_answer(tmp_path):
     async def run():
         env = free_env("groq")
