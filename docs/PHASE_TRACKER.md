@@ -1853,7 +1853,7 @@ Corretto il percorso server quando il client interrompe la connessione: la cance
 - CI backend sul commit `81ba429909cb715389db2984ffac10ea0333d8c2`: run `46367057035` conclusa con successo. La correzione del test readiness tramite la factory provider effettiva è verificata.
 - Aggiunto `services/api/app/rate_limits.py`: contatore a finestra fissa, condiviso tramite database configurato, con UPSERT atomico e una sola riga per chiave/dispositivo. Compatibile con SQLite per sviluppo/test e PostgreSQL per ambienti distribuiti.
 - `POST /api/v1/chat/stream` applica un limite iniziale di 30 richieste per dispositivo autenticato ogni 60 secondi. Il superamento restituisce HTTP 429 con `Retry-After`; se il database del limiter non è disponibile, la richiesta fallisce chiusa con HTTP 503. Non usa IP o header di forwarding per identificare il dispositivo.
-- Test aggiunti per limite, reset della finestra, comportamento fail-closed e integrazione PostgreSQL nel workflow CI. La verifica CI dei nuovi commit è in attesa.
+- Test aggiunti per limite, reset della finestra, comportamento fail-closed e integrazione PostgreSQL. Backend CI run `46367619335` sul commit `ea6ced791627af57121abcae8352debe665437aa`: **success**, 196 test superati, 1 warning; il test PostgreSQL è incluso nella suite.
 - Il pairing resta intenzionalmente bloccato senza conferma della protezione edge/WAF effettiva. Il rate limit per dispositivo non sostituisce la difesa IP sul gateway per l'endpoint pubblico di pairing.
 - Il rate limiting non risolve da solo abuso distribuito di più dispositivi; le soglie sono iniziali e andranno calibrate con telemetria minimizzata prima del rilascio.
 - Nessun PostgreSQL persistente di produzione è stato provisionato o collegato; il PostgreSQL CI è effimero e serve solo per test. Nessun provider reale è stato interrogato o attivato.
@@ -1862,3 +1862,9 @@ Corretto il percorso server quando il client interrompe la connessione: la cance
 
 ## Chiarimento vincolante — 30 novembre 2026
 Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono revocate. Da questa data non avviare workflow Android che generano APK, build debug/release o test strumentali che li impacchettano, fino a quando la chat online non sarà completa e pronta per il collaudo concordato.
+
+
+## Verifica CI — 30 novembre 2026
+- Backend tests run `46367619335`, commit codice `ea6ced791627af57121abcae8352debe665437aa`: **success**.
+- Risultato pytest: **196 passed, 1 warning**. Il job ha avviato il servizio PostgreSQL CI e completato la suite; il test del contatore rate limit PostgreSQL è incluso.
+- La documentazione è stata poi allineata al vincolo attuale: commit `f09f7be8fcf2f11ebdf7d0c36481b41b068dcd8a`. Le vecchie autorizzazioni per APK debug temporanei del 24 novembre sono revocate.
