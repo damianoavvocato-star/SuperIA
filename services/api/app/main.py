@@ -536,8 +536,34 @@ async def chat_stream(
                             if not saved:
                                 raise RuntimeError("La richiesta non appartiene più a questo tentativo.")
                         completed = True
-                    payload = json.dumps(item, ensure_ascii=False, separators=(",", ":"))
-                    yield f"event: {event}\ndata: {payload}\n\n"
+                    if event == "delta":
+                        # Provider adapters may emit a large delta in one frame.
+                        # Keep each SSE event below Android's 64 KiB parser limit.
+                        chunk_parts: list[str] = []
+                        chunk_bytes = 0
+                        for character in delta_text:
+                            character_bytes = len(character.encode("utf-8"))
+                            if chunk_parts and chunk_bytes + character_bytes > 32 * 1024:
+                                payload = json.dumps(
+                                    {**item, "text": "".join(chunk_parts)},
+                                    ensure_ascii=False,
+                                    separators=(",", ":"),
+                                )
+                                yield f"event: delta\\ndata: {payload}\\n\\n"
+                                chunk_parts = []
+                                chunk_bytes = 0
+                            chunk_parts.append(character)
+                            chunk_bytes += character_bytes
+                        if chunk_parts:
+                            payload = json.dumps(
+                                {**item, "text": "".join(chunk_parts)},
+                                ensure_ascii=False,
+                                separators=(",", ":"),
+                            )
+                            yield f"event: delta\\ndata: {payload}\\n\\n"
+                    else:
+                        payload = json.dumps(item, ensure_ascii=False, separators=(",", ":"))
+                        yield f"event: {event}\\ndata: {payload}\\n\\n"
                     if event == "done":
                         break
                     pending_next = asyncio.create_task(stream_iterator.__anext__())
