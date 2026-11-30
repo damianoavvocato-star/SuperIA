@@ -1918,3 +1918,11 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Commit: `54b4a3fb29f472424a0324cfd34b1536f660b68d`, `a50cc6ab46a5fdf4d8cdb597197fb06e16d40713`, `bde612a7d65df354693f53ea527f216a82014e2d`, `e65b79650b31f874aae0e37f051abf13e3a75f8c`.
 - Stato CI del commit più recente: nessuno status pubblicato al momento della verifica; non dichiarare i test verdi senza run conclusa.
 - Nessun database PostgreSQL persistente collegato, nessun deploy, nessun provider reale interrogato/attivato, nessun APK generato.
+
+
+## Rafforzamento test PostgreSQL retention — 30 novembre 2026
+- Il test d'integrazione PostgreSQL della retention ora crea uno scope attivo e uno inattivo con chiavi univoche, esegue la pulizia e verifica direttamente che il primo resti e il secondo venga eliminato.
+- La verifica non si limita più al conteggio globale delle righe cancellate, che poteva essere influenzato da dati lasciati da altri test nello stesso database effimero.
+- Commit test: `2c6b82a116c589050fccde2c92f3b077421cf717`.
+- Stato CI: nessuno status o workflow run associato al commit è attualmente visibile tramite GitHub; test non dichiarati superati.
+- Nessun PostgreSQL persistente collegato, nessun deploy, nessun provider reale interrogato/attivato e nessun APK generato.
