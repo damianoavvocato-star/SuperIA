@@ -2158,3 +2158,10 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Il backend ora rifiuta l'evento done se il provider non ha prodotto testo non vuoto: la richiesta viene marcata failed, non archiviata come risposta completata.
 - Aggiunto test di regressione che verifica evento SSE error, stato persistente failed e recupero riuscito con lo stesso request ID e payload.
 - La modifica allinea il contratto backend al parser Android, che già rifiuta le risposte vuote. CI da verificare dopo il push.
+
+
+## Recupero Android di output parziale dopo process death — 30 novembre 2026
+- Esteso il test strumentale a due invocazioni già predisposto per il riavvio: ora salva insieme la richiesta utente pendente, il request ID, il payload immutabile, il testo parziale dell'assistente e la memoria di progetto cifrata.
+- La seconda invocazione verifica che tutti questi dati, incluso il testo parziale e il suo identificativo, siano riletti dall'archivio cifrato dopo il force-stop del processo.
+- Il test verifica la persistenza del transcript, non l'esecuzione automatica del retry né una connessione a un backend/provider reale. La suite strumentale resta disattivata e non è stata eseguita.
+- Nessun APK, deploy, provider reale o servizio esterno creato/attivato.
