@@ -688,6 +688,37 @@ class OnlineAssistantClientTest {
 
 
     @Test
+    fun streamingRejectsSuccessfulHttpResponseWithNonSseContentType() {
+        val fakeConnection = object : HttpURLConnection(URL("https://example.test/api/v1/chat/stream")) {
+            override fun connect() {}
+            override fun usingProxy(): Boolean = false
+            override fun disconnect() {}
+            override fun getOutputStream() = ByteArrayOutputStream()
+            override fun getInputStream() = ByteArrayInputStream(
+                "event: delta\\ndata: {\\"text\\":\\"not an SSE response\\"}\\n\\nevent: done\\ndata: {}\\n\\n"
+                    .toByteArray(Charsets.UTF_8)
+            )
+            override fun getResponseCode(): Int = 200
+            override fun getContentType(): String = "text/html; charset=utf-8"
+        }
+
+        val error = assertThrows(IllegalArgumentException::class.java) {
+            runBlocking {
+                OnlineAssistantClient.streamInternal(
+                    OnlineConnectionConfig("https://example.test", "device-secret"),
+                    listOf(ChatPromptMessage("user", "Ciao")),
+                    java.util.UUID.randomUUID().toString(),
+                    { fakeConnection }
+                ) {}
+            }
+        }
+        assertEquals(
+            "Il backend ha restituito un formato inatteso: è richiesto uno stream text/event-stream.",
+            error.message
+        )
+    }
+
+    @Test
     fun streamingPostsAuthenticatedConversationAndConsumesServerSentEvents() = runBlocking {
         Dispatchers.setMain(Dispatchers.Unconfined)
         try {
@@ -705,6 +736,7 @@ class OnlineAssistantClientTest {
             override fun getOutputStream() = output
             override fun getInputStream() = ByteArrayInputStream(response.toByteArray(Charsets.UTF_8))
             override fun getResponseCode(): Int = 200
+            override fun getContentType(): String = "text/event-stream; charset=utf-8"
             override fun setRequestMethod(method: String) {
                 requestedMethod = method
                 super.setRequestMethod(method)
