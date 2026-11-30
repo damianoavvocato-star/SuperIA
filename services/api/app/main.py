@@ -446,7 +446,7 @@ async def chat_stream(
                 text = str(claim["content"])
                 chunk_parts: list[str] = []
                 chunk_bytes = 0
-                max_chunk_bytes = 32 * 1024
+                max_chunk_bytes = 8 * 1024
                 for character in text:
                     character_bytes = len(character.encode("utf-8"))
                     if chunk_parts and chunk_bytes + character_bytes > max_chunk_bytes:
@@ -543,7 +543,7 @@ async def chat_stream(
                         chunk_bytes = 0
                         for character in delta_text:
                             character_bytes = len(character.encode("utf-8"))
-                            if chunk_parts and chunk_bytes + character_bytes > 32 * 1024:
+                            if chunk_parts and chunk_bytes + character_bytes > 8 * 1024:
                                 payload = json.dumps(
                                     {**item, "text": "".join(chunk_parts)},
                                     ensure_ascii=False,
