@@ -1979,3 +1979,11 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Commit codice: `bcce8d175daee9d5537fbd948447c0ef8c18275c` e `c2b4f8165b272c2349f37dfa58df0deb6b0a5064`.
 - Verifica effettuata: rilettura dei due file aggiornati su `main` e controllo dei commit. GitHub non espone ancora status CI per questi commit; nessun test Kotlin è dichiarato superato.
 - Nessun APK, test strumentale, deploy, account esterno, provider reale o credenziale nuova è stato creato/attivato.
+
+
+## Blocco preventivo workflow Android strumentale/APK — 30 novembre 2026
+- Audit di `.github/workflows/android-build.yml`: oltre ai test unitari, il file esponeva un dispatch manuale che eseguiva `connectedDebugAndroidTest`, installava APK debug e androidTest nell'emulatore e raccoglieva artefatti. Anche se manuale, quel percorso era incompatibile con il vincolo attuale di non generare APK né eseguire test strumentali prima del completamento della chat online.
+- Rimosso il trigger `workflow_dispatch` e l'intero job strumentale. Il workflow ora esegue soltanto `testDebugUnitTest` e `compileDebugAndroidTestKotlin` su push/PR; nessun assemble, install, firma o upload APK.
+- Commit: `3ee96756f6b31c269575cc920822e2d256e38cbb`.
+- Nessuna run CI è stata avviata o dichiarata per questo commit. La compilazione Kotlin degli androidTest non equivale all'esecuzione di test strumentali.
+- Il workflow strumentale potrà essere reintrodotto solo dopo che la chat online sarà pronta e secondo autorizzazione esplicita dell'utente.
