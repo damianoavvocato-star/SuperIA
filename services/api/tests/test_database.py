@@ -66,8 +66,9 @@ def test_postgres_rate_limit_counter_is_atomic_and_resets_window():
     if not database_url:
         pytest.skip("PostgreSQL integration service is not configured")
 
-    from app.rate_limits import consume_rate_limit
+    from app.rate_limits import consume_rate_limit, initialize_rate_limit_store
 
+    initialize_rate_limit_store(database_url)
     scope_key = "postgres-rate-limit-" + uuid.uuid4().hex
     assert consume_rate_limit(
         database_url, scope_key, limit=1, window_seconds=60, now=120
