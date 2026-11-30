@@ -61,7 +61,7 @@ def test_development_environment_keeps_local_sqlite_support():
 
 
 
-def test_postgres_rate_limit_retention_prunes_inactive_scopes():
+def test_postgres_rate_limit_retention_prunes_only_inactive_scopes():
     database_url = os.environ.get("SUPERIA_TEST_POSTGRES_URL")
     if not database_url:
         pytest.skip("PostgreSQL integration service is not configured")
@@ -73,11 +73,29 @@ def test_postgres_rate_limit_retention_prunes_inactive_scopes():
     )
 
     initialize_rate_limit_store(database_url)
-    scope_key = "postgres-retention-" + uuid.uuid4().hex
-    consume_rate_limit(database_url, scope_key, limit=1, window_seconds=60, now=100_000)
-    assert prune_rate_limit_store(
+    suffix = uuid.uuid4().hex
+    active_scope = "postgres-retention-active-" + suffix
+    inactive_scope = "postgres-retention-inactive-" + suffix
+    consume_rate_limit(
+        database_url, active_scope, limit=30, window_seconds=60, now=200_000
+    )
+    consume_rate_limit(
+        database_url, inactive_scope, limit=30, window_seconds=60, now=100_000
+    )
+
+    removed = prune_rate_limit_store(
         database_url, older_than_seconds=60, now=200_000
-    ) >= 1
+    )
+
+    with connect_database(database_url) as connection:
+        rows = connection.execute(
+            "SELECT scope_key FROM rate_limit_counters WHERE scope_key IN (?, ?)",
+            (active_scope, inactive_scope),
+        ).fetchall()
+    retained_scopes = {row["scope_key"] for row in rows}
+    assert removed >= 1
+    assert active_scope in retained_scopes
+    assert inactive_scope not in retained_scopes
 
 
 def test_postgres_rate_limit_counter_is_atomic_and_resets_window():
