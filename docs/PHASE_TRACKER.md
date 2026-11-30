@@ -1996,3 +1996,11 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Commit test: `c7c4970681d2f39ded4166ea54547d9641781d65`, `0e024c31f3b8acb274b3fc203875a4f07c7392c8`.
 - Verificato su GitHub che il codice e il test sono presenti su `main`. Al momento della verifica non risultano status CI associati all'ultimo commit: il test è aggiunto ma **non dichiarato superato**.
 - Nessun APK, test strumentale, deploy, account esterno, provider reale o credenziale è stato creato/attivato.
+
+## Validazione contratto HTTP dello streaming Android — 30 novembre 2026
+- Il client Android ora controlla il Content-Type prima di passare il body al parser: accetta solo `text/event-stream` (con eventuali parametri come charset); risposte HTTP 2xx HTML/JSON o senza Content-Type vengono rifiutate con un errore esplicito, anziché apparire come stream SSE malformati.
+- Aggiunto test JVM per risposta HTTP 200 con `text/html`, e aggiornato il fixture del test di streaming positivo per dichiarare `text/event-stream; charset=utf-8`.
+- Commit client: `ab0f72bf2cc69a55cd9d7ea9a03fc3f1b4b3a6d9`.
+- Commit test: `f88fb50cdbad996f1cf3ab4f325cb9e1b1f1e4a9`, fixture corretto in `889074ace6c2de29227463c032a8169ff59235ef`.
+- Codice e test verificati su GitHub. Nessun risultato CI disponibile al momento del controllo: test non dichiarato superato.
+- Nessun APK o test strumentale eseguito; nessun servizio esterno attivato.
