@@ -2027,3 +2027,10 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Il test usa un provider fittizio: verifica il contratto dell'endpoint, **non** dimostra che un provider reale sia configurato o funzionante.
 - Nessun provider reale contattato e nessuna quota consumata.
 - Commit test: `ece73d6d325d180525edd06357818fb1422782ee`.
+
+
+## CI backend — verifica provider probe (30 novembre 2026)
+- Commit test `ece73d6d325d180525edd06357818fb1422782ee`: GitHub Actions run `46512616698` (run #1323, Backend tests) conclusa con `success`.
+- Commit registro `9ad4f6eda81b56fc8b0fd0260afbf03c01b04235`: GitHub Actions run `46512634226` (run #1324, Backend tests) conclusa con `success`.
+- Questo conferma il superamento della suite backend nel runner CI con PostgreSQL 16 effimero; non è un test contro provider reale, hosting pubblico o database persistente di produzione.
+- Link run test: https://github.com/damianoavvocato-star/SuperIA/actions/runs/46512616698
