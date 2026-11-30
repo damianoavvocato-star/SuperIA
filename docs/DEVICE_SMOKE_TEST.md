@@ -78,7 +78,7 @@ Quando il gate precedente è completo e la build definitiva è stata autorizzata
 
 Non dichiarare il collaudo superato se una prova è stata saltata o non è riproducibile. Non creare una nuova build per correggere singoli difetti prima che tutte le funzioni chat online siano pronte; raccogliere i difetti e integrarli prima dell'unica build definitiva.
 
-## Preparazione del collaudo recovery — 24 novembre 2026
+## Preparazione documentale del collaudo recovery — 30 novembre 2026
 
 Questa sezione è una preparazione documentale e statica: **non attesta l'esecuzione di test strumentali o prove su dispositivo**.
 
@@ -105,4 +105,4 @@ Questa sezione è una preparazione documentale e statica: **non attesta l'esecuz
 - La cancellazione esplicita non permette il ripristino di copie `.bak`.
 - Ogni caso deve essere eseguito e registrato su entrambi i dispositivi previsti; una prova mancante mantiene aperta la microfase 29.
 
-**Stato aggiornato al 24 novembre 2026:** autorizzati APK debug temporanei esclusivamente in CI per i test strumentali. Il workflow esegue test su emulatore API 35 e sequenza force-stop/recupero. La verifica su telefono fisico, Wi-Fi/rete mobile e riavvio del dispositivo resta obbligatoria e separata.
+**Stato aggiornato al 30 novembre 2026:** la precedente autorizzazione per APK debug temporanei è revocata. Nessun test strumentale che richieda APK deve essere avviato prima del completamento della chat online e dell'autorizzazione alla build definitiva. La sequenza sopra è soltanto un piano futuro, non un'autorizzazione operativa.
