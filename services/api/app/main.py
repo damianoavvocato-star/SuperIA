@@ -14,10 +14,13 @@ from app.providers.free_router import FreeOnlyRouter, NoFreeProviderAvailable
 from app.chat_requests import claim_chat_request, complete_chat_request, fail_chat_request, initialize_chat_request_store, refresh_chat_request_lease, request_payload_hash
 from app.schemas import ChatRequest
 from app.database import connect_database, validate_deployment_database_url
+from app.rate_limits import consume_rate_limit
 
 MAX_API_BODY_BYTES = 2 * 1024 * 1024
 MAX_CHAT_RESPONSE_BYTES = 128 * 1024
 SSE_HEARTBEAT_SECONDS = 15
+CHAT_RATE_LIMIT_PER_MINUTE = 30
+CHAT_RATE_LIMIT_WINDOW_SECONDS = 60
 
 
 class RequestBodyTooLarge(Exception):
@@ -334,6 +337,24 @@ async def chat_stream(
     provider: FreeOnlyRouter = Depends(get_provider),
 ) -> StreamingResponse:
     database_url = _auth_database_path()
+    try:
+        allowed, retry_after, _ = consume_rate_limit(
+            database_url,
+            f"chat-device:{device_id}",
+            limit=CHAT_RATE_LIMIT_PER_MINUTE,
+            window_seconds=CHAT_RATE_LIMIT_WINDOW_SECONDS,
+        )
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Protezione anti-abuso temporaneamente non disponibile.",
+        ) from exc
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail="Limite temporaneo di richieste chat raggiunto. Riprova tra poco.",
+            headers={"Retry-After": str(retry_after)},
+        )
     request_id = str(request.request_id) if request.request_id else None
     if request_id:
         idempotency_secret = _required_secret("SUPERIA_CHAT_IDEMPOTENCY_KEY")
