@@ -31,15 +31,39 @@ class OnlineConnectionStore(context: Context) {
 
     fun load(): OnlineConnectionConfig {
         val encoded = prefs.getString(CONFIG_KEY, null) ?: return OnlineConnectionConfig("", "")
-        return runCatching {
-            val packed = Base64.decode(encoded, Base64.NO_WRAP)
-            require(packed.size > IV_BYTES)
-            val cipher = Cipher.getInstance(TRANSFORMATION)
-            cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, packed.copyOfRange(0, IV_BYTES)))
-            val clear = cipher.doFinal(packed.copyOfRange(IV_BYTES, packed.size))
-            val json = JSONObject(String(clear, Charsets.UTF_8))
-            OnlineConnectionConfig(json.optString("endpoint"), json.optString("token"), json.optString("deviceId"))
-        }.getOrDefault(OnlineConnectionConfig("", ""))
+        val packed = try {
+            Base64.decode(encoded, Base64.NO_WRAP)
+        } catch (error: IllegalArgumentException) {
+            throw IllegalStateException("La configurazione protetta di SuperIA è danneggiata. Ricollega il dispositivo per continuare.", error)
+        }
+        require(packed.size > IV_BYTES) {
+            "La configurazione protetta di SuperIA è incompleta. Ricollega il dispositivo per continuare."
+        }
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(
+            Cipher.DECRYPT_MODE,
+            existingKey(),
+            GCMParameterSpec(TAG_BITS, packed.copyOfRange(0, IV_BYTES))
+        )
+        val clear = try {
+            cipher.doFinal(packed.copyOfRange(IV_BYTES, packed.size))
+        } catch (error: Exception) {
+            throw IllegalStateException("Impossibile decifrare le credenziali salvate. La chiave protetta potrebbe non essere più disponibile; ricollega il dispositivo.", error)
+        }
+        val json = try {
+            JSONObject(String(clear, Charsets.UTF_8))
+        } catch (error: Exception) {
+            throw IllegalStateException("La configurazione protetta di SuperIA non è valida. Ricollega il dispositivo per continuare.", error)
+        }
+        val config = OnlineConnectionConfig(
+            json.optString("endpoint"),
+            json.optString("token"),
+            json.optString("deviceId")
+        )
+        require(config.endpoint.isNotBlank() && config.token.isNotBlank()) {
+            "La configurazione protetta non contiene credenziali complete. Ricollega il dispositivo."
+        }
+        return config
     }
 
     fun save(config: OnlineConnectionConfig) {
@@ -54,6 +78,12 @@ class OnlineConnectionStore(context: Context) {
 
     fun clear() {
         check(prefs.edit().remove(CONFIG_KEY).commit()) { "Impossibile cancellare la configurazione." }
+    }
+
+    private fun existingKey(): SecretKey {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        return store.getKey(KEY_ALIAS, null) as? SecretKey
+            ?: throw IllegalStateException("La chiave Keystore delle credenziali SuperIA non è disponibile. Ricollega il dispositivo.")
     }
 
     private fun key(): SecretKey {
