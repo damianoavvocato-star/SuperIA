@@ -1162,3 +1162,58 @@ def test_readiness_does_not_confuse_local_provider_state_with_upstream_probe(aut
         assert response.json()["upstream_provider_probe"] == "not_confirmed"
     finally:
         get_provider.cache_clear()
+
+
+
+def test_chat_stream_rate_limits_each_authenticated_device(auth_environment, monkeypatch):
+    import app.main as api_module
+
+    _, token_data = auth_environment
+    fake = FakeProvider()
+    app.dependency_overrides[get_provider] = lambda: fake
+    monkeypatch.setattr(api_module, "CHAT_RATE_LIMIT_PER_MINUTE", 2)
+    client = TestClient(app, headers={"Authorization": "Bearer " + token_data["access_token"]})
+    payload = {"messages": [{"role": "user", "content": "Richiesta limitata"}]}
+
+    first = client.post("/api/v1/chat/stream", json=payload)
+    second = client.post("/api/v1/chat/stream", json=payload)
+    third = client.post("/api/v1/chat/stream", json=payload)
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert third.status_code == 429
+    assert int(third.headers["Retry-After"]) >= 1
+    assert fake.stream_calls == 2
+
+
+def test_chat_stream_fails_closed_when_rate_limit_storage_is_unavailable(auth_environment, monkeypatch):
+    import app.main as api_module
+
+    _, token_data = auth_environment
+
+    def unavailable(*args, **kwargs):
+        raise RuntimeError("private database failure")
+
+    monkeypatch.setattr(api_module, "consume_rate_limit", unavailable)
+    client = TestClient(app, headers={"Authorization": "Bearer " + token_data["access_token"]})
+    response = client.post(
+        "/api/v1/chat/stream",
+        json={"messages": [{"role": "user", "content": "Non bypassare il limite"}]},
+    )
+
+    assert response.status_code == 503
+    assert "Protezione anti-abuso" in response.json()["detail"]
+    assert "private database failure" not in response.text
+
+
+def test_database_rate_limit_resets_on_next_fixed_window(tmp_path):
+    from app.rate_limits import consume_rate_limit
+
+    database = str(tmp_path / "rate-limit.sqlite3")
+    first = consume_rate_limit(database, "chat-device:test", limit=1, window_seconds=60, now=120)
+    second = consume_rate_limit(database, "chat-device:test", limit=1, window_seconds=60, now=121)
+    next_window = consume_rate_limit(database, "chat-device:test", limit=1, window_seconds=60, now=180)
+
+    assert first == (True, 60, 1)
+    assert second == (False, 59, 2)
+    assert next_window == (True, 60, 1)
