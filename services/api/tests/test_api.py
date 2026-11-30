@@ -1414,3 +1414,40 @@ def test_failed_admin_provider_probe_invalidates_previous_success(auth_environme
         )
     finally:
         app.dependency_overrides[get_provider] = lambda: FakeProvider()
+
+
+@pytest.mark.parametrize("vercel_env", ["preview", "production"])
+def test_vercel_runtime_cannot_be_downgraded_to_development_for_sqlite(
+    monkeypatch, tmp_path, vercel_env
+):
+    from fastapi import HTTPException
+    from app.main import _auth_database_path
+
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.setenv("VERCEL_ENV", vercel_env)
+    monkeypatch.setenv("SUPERIA_ENVIRONMENT", "development")
+    monkeypatch.setenv(
+        "SUPERIA_DATABASE_URL", str(tmp_path / f"{vercel_env}-must-not-use.sqlite3")
+    )
+    monkeypatch.setenv("SUPERIA_AUTH_DB", str(tmp_path / "fallback.sqlite3"))
+
+    with pytest.raises(HTTPException) as error:
+        _auth_database_path()
+
+    assert error.value.status_code == 503
+    assert "PostgreSQL" in error.value.detail
+
+
+@pytest.mark.parametrize("vercel_env", ["preview", "production"])
+def test_vercel_runtime_accepts_shared_postgres_even_if_custom_environment_says_dev(
+    monkeypatch, vercel_env
+):
+    from app.main import _auth_database_path
+
+    database_url = "postgresql://user:pass@db.example/superia"
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.setenv("VERCEL_ENV", vercel_env)
+    monkeypatch.setenv("SUPERIA_ENVIRONMENT", "development")
+    monkeypatch.setenv("SUPERIA_DATABASE_URL", database_url)
+
+    assert _auth_database_path() == database_url
