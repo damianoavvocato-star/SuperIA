@@ -223,7 +223,7 @@ async def readiness(_: None = Depends(require_admin_token)) -> JSONResponse:
         and device_auth_status == "ok"
         and chat_idempotency == "ok"
         and provider_configuration == "configured_not_probed"
-        and upstream_provider_probe == "operator_confirmed"
+        and upstream_provider_probe == "fresh_probe_passed"
     )
     return JSONResponse(
         status_code=200 if ready else 503,
