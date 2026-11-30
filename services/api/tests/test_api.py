@@ -1022,6 +1022,7 @@ def test_admin_readiness_is_degraded_when_no_free_provider_is_configured(tmp_pat
         "database": "ok",
         "device_auth": "ok",
         "chat_idempotency": "not_configured",
+        "shared_stores": "ok",
         "provider_configuration": "none_configured",
         "upstream_provider_probe": "not_confirmed",
     }
