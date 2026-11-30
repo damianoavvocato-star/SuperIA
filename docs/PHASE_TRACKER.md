@@ -2077,3 +2077,15 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Commit test: `53446d344d53434ad7fedb5ffac4dc63c1d44088`.
 - CI dei test Vercel `46513631766` ancora in corso al momento dell'aggiornamento; nuova CI per il test no-DDL attesa.
 - Nessun provider reale contattato, nessun DB remoto o servizio creato, nessun deploy o APK.
+
+
+## Provisioning schema autenticazione in readiness protetta — 30 novembre 2026
+- Verificato che la rimozione del DDL dalle letture token è coperta da CI: run `46513798053` e `46513812880` concluse con successo.
+- Individuato un problema di bootstrap: il controllo readiness verificava `device_tokens` ma non inizializzava la tabella; su un database PostgreSQL appena creato, l'associazione sarebbe rimasta bloccata anche dopo la manutenzione iniziale.
+- Corretto il flusso: la readiness amministrativa protetta inizializza ora lo schema autenticazione; il percorso di ogni richiesta continua a non eseguire DDL.
+- Aggiunto test API che verifica il provisioning e conferma che readiness resta degradata se il provider non ha una prova upstream valida.
+- Commit provisioning: `abace16f02029a3930abd691095da666ccfb6d8b`.
+- Commit correzione indentazione: `b97c8733bc56643f6b0389e69f4f1c56cdbc407f`.
+- Commit test: `2c121fa10f4f3899e798878808e6e1429e03e3e3`.
+- CI dei nuovi test readiness ancora in corso al momento dell'aggiornamento; verificare il risultato prima di considerare conclusa la microfase.
+- Nessun database remoto creato, nessun provider reale contattato, nessun deploy o APK.
