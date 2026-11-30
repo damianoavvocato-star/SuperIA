@@ -2066,3 +2066,14 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Aggiunti test complementari che accettano PostgreSQL condiviso anche quando la variabile applicativa dichiara development: prevale l'ambiente effettivo della piattaforma Vercel.
 - Commit test: `abb30fa966d56368719480d6cd8d3526e003b417`.
 - Nuova CI in attesa; nessun database remoto contattato, nessun account/servizio creato, nessun deploy o APK.
+
+
+## Controlli token senza DDL nel percorso di richiesta — 30 novembre 2026
+- CI run `46513361883` (invalidazione probe dopo errore) conclusa con successo.
+- Individuato un punto da correggere: `validate_device_token` e `device_id_for_token` richiamavano l'inizializzazione dello schema a ogni autenticazione, potenzialmente eseguendo DDL sul percorso caldo delle richieste.
+- Rimosso il DDL da entrambe le letture di autenticazione; lo schema resta responsabilità del pairing/setup amministrativo.
+- Aggiunto test che rende l'inizializzatore incompatibile durante le verifiche e dimostra che entrambi i controlli token continuano a funzionare senza invocarlo.
+- Commit codice: `ca2f022c7a777c8917e13d2a725786eb9ab0da5d`.
+- Commit test: `53446d344d53434ad7fedb5ffac4dc63c1d44088`.
+- CI dei test Vercel `46513631766` ancora in corso al momento dell'aggiornamento; nuova CI per il test no-DDL attesa.
+- Nessun provider reale contattato, nessun DB remoto o servizio creato, nessun deploy o APK.
