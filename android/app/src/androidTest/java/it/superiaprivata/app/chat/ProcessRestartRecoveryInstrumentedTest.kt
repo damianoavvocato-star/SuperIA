@@ -45,17 +45,33 @@ class ProcessRestartRecoveryInstrumentedTest {
             )
         )
 
-        store.save(listOf(pending))
+        val partialAssistant = ChatLine(
+            id = 19002L,
+            text = "Risposta parziale già ricevuta prima dell'interruzione",
+            role = "assistant"
+        )
+
+        store.save(listOf(pending, partialAssistant))
         store.saveProjectMemory("memoria da conservare dopo process death")
-        assertEquals(requestId, store.load().single().requestId)
+        assertEquals(requestId, store.load().first().requestId)
+        assertEquals(partialAssistant.text, store.load().last().text)
     }
 
     @Test
     fun verifyPendingStateAfterProcessRestart() {
         val store = historyStore
-        val restored = store.load().single()
+        val restoredLines = store.load()
+        val restored = restoredLines.first()
+        val restoredPartialAssistant = restoredLines.last()
 
+        assertEquals(2, restoredLines.size)
         assertTrue("La richiesta deve restare pendente dopo il riavvio", restored.pending)
+        assertEquals(19002L, restoredPartialAssistant.id)
+        assertEquals("assistant", restoredPartialAssistant.role)
+        assertEquals(
+            "Risposta parziale già ricevuta prima dell'interruzione",
+            restoredPartialAssistant.text
+        )
         assertEquals(19001L, restored.id)
         assertEquals("2b18d5c7-4a91-4d5e-9f03-8c6a1b7d2e40", restored.requestId)
         assertEquals(
