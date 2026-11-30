@@ -34,7 +34,7 @@ def record_provider_probe(
 ) -> None:
     if not all((provider_id, model, config_fingerprint)):
         raise ValueError("Provider probe identity is incomplete.")
-    initialize_provider_probe_store(database_url)
+    # Read-only freshness checks must not run DDL on the request path.
     timestamp = int(time.time()) if now is None else int(now)
     with closing(connect_database(database_url)) as connection:
         connection.execute(
