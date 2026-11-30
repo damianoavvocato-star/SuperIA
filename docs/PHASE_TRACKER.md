@@ -2152,3 +2152,9 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Aggiornati i riepiloghi operativi duplicati che riportavano ancora erroneamente 30 minuti.
 - Aggiunto un test esplicito che blocca regressioni del valore `PROCESSING_LEASE_SECONDS` rispetto a 120 secondi.
 - Commit codice/commento e test registrati nei commit successivi; CI non ancora verificata.
+
+
+## Coerenza risposta vuota tra backend e Android — 30 novembre 2026
+- Il backend ora rifiuta l'evento done se il provider non ha prodotto testo non vuoto: la richiesta viene marcata failed, non archiviata come risposta completata.
+- Aggiunto test di regressione che verifica evento SSE error, stato persistente failed e recupero riuscito con lo stesso request ID e payload.
+- La modifica allinea il contratto backend al parser Android, che già rifiuta le risposte vuote. CI da verificare dopo il push.
