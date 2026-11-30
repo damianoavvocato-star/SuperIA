@@ -39,6 +39,8 @@ def auth_environment(tmp_path, monkeypatch):
     monkeypatch.setenv("SUPERIA_ADMIN_TOKEN", "admin-secret-token-123456")
     monkeypatch.setenv("SUPERIA_CHAT_IDEMPOTENCY_KEY", "test-idempotency-encryption-secret-keep-stable")
     app.dependency_overrides[get_provider] = lambda: FakeProvider()
+    from app.rate_limits import initialize_rate_limit_store
+    initialize_rate_limit_store(database)
     token_data = issue_device_token(database, "test-device")
     yield database, token_data
     app.dependency_overrides.pop(get_provider, None)
@@ -1211,9 +1213,10 @@ def test_chat_stream_fails_closed_when_rate_limit_storage_is_unavailable(auth_en
 
 
 def test_database_rate_limit_resets_on_next_fixed_window(tmp_path):
-    from app.rate_limits import consume_rate_limit
+    from app.rate_limits import consume_rate_limit, initialize_rate_limit_store
 
     database = str(tmp_path / "rate-limit.sqlite3")
+    initialize_rate_limit_store(database)
     first = consume_rate_limit(database, "chat-device:test", limit=1, window_seconds=60, now=120)
     second = consume_rate_limit(database, "chat-device:test", limit=1, window_seconds=60, now=121)
     next_window = consume_rate_limit(database, "chat-device:test", limit=1, window_seconds=60, now=180)
