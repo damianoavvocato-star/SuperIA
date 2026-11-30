@@ -529,6 +529,10 @@ async def chat_stream(
                     if item.get("provider"):
                         final_provider = str(item["provider"])
                     if event == "done":
+                        # Android rejects empty assistant responses. Never persist one
+                        # as completed, otherwise the same request ID cannot recover.
+                        if not "".join(accumulated).strip():
+                            raise RuntimeError("Il provider ha chiuso la risposta senza produrre testo.")
                         if request_id:
                             saved = complete_chat_request(
                                 database_url, device_id, request_id,
