@@ -2034,3 +2034,10 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Commit registro `9ad4f6eda81b56fc8b0fd0260afbf03c01b04235`: GitHub Actions run `46512634226` (run #1324, Backend tests) conclusa con `success`.
 - Questo conferma il superamento della suite backend nel runner CI con PostgreSQL 16 effimero; non è un test contro provider reale, hosting pubblico o database persistente di produzione.
 - Link run test: https://github.com/damianoavvocato-star/SuperIA/actions/runs/46512616698
+
+
+## Scadenza e vincolo di configurazione della prova provider — 30 novembre 2026
+- Aggiunti test dedicati allo stato persistente della prova provider: validità solo per provider/modello/fingerprint corrispondenti, scadenza oltre 15 minuti, rifiuto di timestamp futuri e TTL non positivo.
+- Commit test: `2876262b1608919683f87460f6b4a82216b315f5`.
+- I test sono stati aggiunti al workflow backend esistente; l'esito verrà verificato dopo l'esecuzione CI.
+- Non è stata inviata alcuna richiesta a provider reale e non è stata consumata quota. Nessun deploy o APK.
