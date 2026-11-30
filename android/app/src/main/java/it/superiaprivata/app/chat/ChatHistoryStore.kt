@@ -9,6 +9,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.io.File
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
@@ -19,6 +20,29 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+
+internal const val MAX_CHAT_ARCHIVE_BYTES = 8 * 1024 * 1024
+internal const val MAX_CHAT_TRANSCRIPT_BYTES = 32 * 1024 * 1024
+internal const val MAX_PROJECT_MEMORY_BYTES = 256 * 1024
+
+/** Read corrupted or replaced archives without unbounded allocation. */
+internal fun readBytesAtMost(input: InputStream, maxBytes: Int): ByteArray {
+    require(maxBytes >= 0)
+    val output = ByteArrayOutputStream(minOf(maxBytes, 8192))
+    val buffer = ByteArray(8192)
+    var total = 0
+    while (true) {
+        val count = input.read(buffer)
+        if (count < 0) break
+        total += count
+        require(total <= maxBytes) { "L'archivio supera il limite di sicurezza." }
+        output.write(buffer, 0, count)
+    }
+    return output.toByteArray()
+}
+
+internal fun gunzipBytesAtMost(compressed: ByteArray, maxBytes: Int): ByteArray =
+    GZIPInputStream(ByteArrayInputStream(compressed)).use { readBytesAtMost(it, maxBytes) }
 
 /** On retry, discard stale partial output on the first replayed delta, then append subsequent deltas. */
 internal fun mergeRetryStreamDelta(existingText: String, delta: String, hasReceivedNewOutput: Boolean): String =
@@ -195,7 +219,7 @@ class ChatHistoryStore(context: Context, workspaceId: String? = null) {
     }
 
     private fun readPackedArchiveOrNull(target: AtomicFile): ByteArray? = try {
-        target.openRead().use { it.readBytes() }
+        target.openRead().use { readBytesAtMost(it, MAX_CHAT_ARCHIVE_BYTES) }
     } catch (_: java.io.FileNotFoundException) {
         null
     }
@@ -205,21 +229,30 @@ class ChatHistoryStore(context: Context, workspaceId: String? = null) {
         // on baseFile.exists(): after an interrupted replacement the valid
         // transcript may still be present only in AtomicFile's .bak file.
         val packedArchive = try {
-            archive.openRead().use { it.readBytes() }
+            archive.openRead().use { readBytesAtMost(it, MAX_CHAT_ARCHIVE_BYTES) }
         } catch (_: java.io.FileNotFoundException) {
             null
         }
         if (packedArchive != null) {
             val jsonBytes = decrypt(packedArchive)
-            val json = runCatching {
-                GZIPInputStream(ByteArrayInputStream(jsonBytes)).use { it.readBytes() }
-            }.getOrElse { jsonBytes }
+            val json = if (jsonBytes.size >= 2 &&
+                jsonBytes[0] == 0x1f.toByte() && jsonBytes[1] == 0x8b.toByte()
+            ) {
+                gunzipBytesAtMost(jsonBytes, MAX_CHAT_TRANSCRIPT_BYTES)
+            } else {
+                require(jsonBytes.size <= MAX_CHAT_TRANSCRIPT_BYTES) {
+                    "La cronologia supera il limite di sicurezza."
+                }
+                jsonBytes
+            }
             return@synchronized decode(String(json, Charsets.UTF_8))
         }
 
         // One-time migration from the previous encrypted SharedPreferences archive.
         val legacy = preferences.getString(HISTORY_KEY, null) ?: return@synchronized emptyList()
+        require(legacy.length <= ((MAX_CHAT_ARCHIVE_BYTES + 2) / 3) * 4) { "La cronologia legacy supera il limite di sicurezza." }
         val packed = Base64.decode(legacy, Base64.NO_WRAP)
+        require(packed.size <= MAX_CHAT_ARCHIVE_BYTES) { "La cronologia legacy supera il limite di sicurezza." }
         val migrated = decode(String(decrypt(packed), Charsets.UTF_8))
         save(migrated)
         check(load() == migrated) {
@@ -250,11 +283,16 @@ class ChatHistoryStore(context: Context, workspaceId: String? = null) {
             }
             json.put(item)
         }
+        val cleartext = json.toString().toByteArray(Charsets.UTF_8)
+        require(cleartext.size <= MAX_CHAT_TRANSCRIPT_BYTES) {
+            "La cronologia supera il limite di sicurezza di 32 MiB."
+        }
         val compressed = ByteArrayOutputStream().also { output ->
-            GZIPOutputStream(output).use { gzip ->
-                gzip.write(json.toString().toByteArray(Charsets.UTF_8))
-            }
+            GZIPOutputStream(output).use { gzip -> gzip.write(cleartext) }
         }.toByteArray()
+        require(compressed.size + GCM_IV_BYTES + 16 <= MAX_CHAT_ARCHIVE_BYTES) {
+            "L'archivio compresso supera il limite di sicurezza."
+        }
         writeAtomically(archive, encrypt(compressed))
     }
 
@@ -263,7 +301,7 @@ class ChatHistoryStore(context: Context, workspaceId: String? = null) {
         // Match transcript recovery: openRead() must be allowed to restore a
         // backup-only AtomicFile after process death during replacement.
         val packedMemory = try {
-            memoryArchive.openRead().use { it.readBytes() }
+            memoryArchive.openRead().use { readBytesAtMost(it, MAX_PROJECT_MEMORY_BYTES + GCM_IV_BYTES + 16) }
         } catch (_: java.io.FileNotFoundException) {
             null
         }
@@ -271,7 +309,11 @@ class ChatHistoryStore(context: Context, workspaceId: String? = null) {
     }
 
     fun saveProjectMemory(memory: String) = synchronized(ARCHIVE_WRITE_LOCK) {
-        writeAtomically(memoryArchive, encrypt(memory.trim().toByteArray(Charsets.UTF_8)))
+        val cleartext = memory.trim().toByteArray(Charsets.UTF_8)
+        require(cleartext.size <= MAX_PROJECT_MEMORY_BYTES) {
+            "La memoria del progetto supera il limite di sicurezza di 256 KiB."
+        }
+        writeAtomically(memoryArchive, encrypt(cleartext))
     }
 
     fun clearProjectMemory() = synchronized(ARCHIVE_WRITE_LOCK) {
