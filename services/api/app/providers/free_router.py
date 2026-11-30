@@ -1,3 +1,4 @@
+import hashlib
 import os
 import time
 from contextlib import closing
@@ -318,6 +319,15 @@ class FreeOnlyRouter:
             for provider_id in self.PROVIDER_ORDER
             if (config := self._provider(provider_id)) is not None
         ]
+
+    def probe_fingerprint(self, provider_id: str, model: str) -> str:
+        """Bind probe freshness to endpoint, model, and the current secret without storing it."""
+        config = self._provider(provider_id)
+        if config is None or config.model != model:
+            return ""
+        secret_digest = hashlib.sha256(config.api_key.encode("utf-8")).hexdigest()
+        identity = "\\0".join((config.provider_id, config.endpoint, config.model, secret_digest))
+        return hashlib.sha256(identity.encode("utf-8")).hexdigest()
 
     def provider_status(self) -> list[dict[str, object]]:
         """Return safe operational state without exposing provider credentials."""
