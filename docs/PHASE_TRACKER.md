@@ -2165,3 +2165,9 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - La seconda invocazione verifica che tutti questi dati, incluso il testo parziale e il suo identificativo, siano riletti dall'archivio cifrato dopo il force-stop del processo.
 - Il test verifica la persistenza del transcript, non l'esecuzione automatica del retry né una connessione a un backend/provider reale. La suite strumentale resta disattivata e non è stata eseguita.
 - Nessun APK, deploy, provider reale o servizio esterno creato/attivato.
+
+
+## Copertura aggiuntiva parser SSE Android — 30 novembre 2026
+- Aggiunti test JVM per separatori SSE con soli carriage return (CR), oltre ai casi LF/CRLF già presenti, e per il limite massimo della risposta misurato in byte UTF-8 anziché nel numero di caratteri.
+- Il secondo caso usa testo multibyte: impedisce regressioni che consentirebbero risposte oltre 128 KiB pur restando sotto il limite contando soltanto i caratteri.
+- Test aggiunti al repository ma non dichiarati eseguiti: status CI non disponibile al momento del commit. Nessun APK o test strumentale eseguito.
