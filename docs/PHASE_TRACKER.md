@@ -1970,3 +1970,12 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Rimosso anche il residuo finale che dichiarava ancora attiva l'autorizzazione temporanea del 24 novembre; la sequenza di recovery è ora esplicitamente solo un piano futuro.
 - Commit documentali: `d0c440c69e53371935c0b9300e8e3c755a7dbe40`, `5cfd4defe7f97c7e70b229556c6d371d04092ee2`.
 - Nessun codice applicativo modificato, nessun APK generato, nessun test di packaging o strumentale avviato. Questi commit documentali non hanno una nuova CI da dichiarare.
+
+
+## Recupero sicuro credenziali backend Android — 30 novembre 2026
+- Corretto `OnlineConnectionStore.load()`: se la configurazione cifrata è corrotta, incompleta o non può essere decifrata, l'app non la trasforma più silenziosamente in una configurazione vuota e non crea una nuova chiave Keystore durante il tentativo di lettura.
+- La lettura usa ora esclusivamente la chiave Keystore già esistente; l'assenza della chiave e gli errori di decifratura vengono segnalati in modo esplicito. La creazione della chiave resta riservata al salvataggio/nuovo collegamento.
+- `AssistantChatPanel` intercetta l'errore di caricamento e lo mostra nello stato della connessione, lasciando possibile ripetere l'associazione senza avviare richieste con credenziali vuote.
+- Commit codice: `bcce8d175daee9d5537fbd948447c0ef8c18275c` e `c2b4f8165b272c2349f37dfa58df0deb6b0a5064`.
+- Verifica effettuata: rilettura dei due file aggiornati su `main` e controllo dei commit. GitHub non espone ancora status CI per questi commit; nessun test Kotlin è dichiarato superato.
+- Nessun APK, test strumentale, deploy, account esterno, provider reale o credenziale nuova è stato creato/attivato.
