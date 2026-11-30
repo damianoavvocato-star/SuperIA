@@ -78,3 +78,44 @@ def test_postgres_rate_limit_counter_is_atomic_and_resets_window():
     assert consume_rate_limit(
         database_url, scope_key, limit=1, window_seconds=60, now=180
     ) == (True, 60, 1)
+
+
+
+def test_provider_probe_is_persisted_bound_to_config_and_expires(tmp_path):
+    from app.provider_probe_state import (
+        has_fresh_provider_probe,
+        record_provider_probe,
+    )
+
+    database = str(tmp_path / "provider-probe.sqlite3")
+    record_provider_probe(
+        database, "fake", "model-a", "fingerprint-a", now=1_000
+    )
+
+    assert has_fresh_provider_probe(
+        database, "fake", "model-a", "fingerprint-a", now=1_899
+    )
+    assert not has_fresh_provider_probe(
+        database, "fake", "model-a", "fingerprint-a", now=1_901
+    )
+    assert not has_fresh_provider_probe(
+        database, "fake", "model-b", "fingerprint-a", now=1_100
+    )
+    assert not has_fresh_provider_probe(
+        database, "fake", "model-a", "fingerprint-b", now=1_100
+    )
+
+
+def test_provider_probe_rejects_future_timestamp(tmp_path):
+    from app.provider_probe_state import (
+        has_fresh_provider_probe,
+        record_provider_probe,
+    )
+
+    database = str(tmp_path / "provider-probe-future.sqlite3")
+    record_provider_probe(
+        database, "fake", "model-a", "fingerprint-a", now=2_000
+    )
+    assert not has_fresh_provider_probe(
+        database, "fake", "model-a", "fingerprint-a", now=1_999
+    )
