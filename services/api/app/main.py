@@ -549,7 +549,7 @@ async def chat_stream(
                                     ensure_ascii=False,
                                     separators=(",", ":"),
                                 )
-                                yield f"event: delta\\ndata: {payload}\\n\\n"
+                                yield f"event: delta\ndata: {payload}\n\n"
                                 chunk_parts = []
                                 chunk_bytes = 0
                             chunk_parts.append(character)
@@ -560,10 +560,10 @@ async def chat_stream(
                                 ensure_ascii=False,
                                 separators=(",", ":"),
                             )
-                            yield f"event: delta\\ndata: {payload}\\n\\n"
+                            yield f"event: delta\ndata: {payload}\n\n"
                     else:
                         payload = json.dumps(item, ensure_ascii=False, separators=(",", ":"))
-                        yield f"event: {event}\\ndata: {payload}\\n\\n"
+                        yield f"event: {event}\ndata: {payload}\n\n"
                     if event == "done":
                         break
                     pending_next = asyncio.create_task(stream_iterator.__anext__())
