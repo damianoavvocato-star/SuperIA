@@ -83,7 +83,7 @@ def claim_chat_request(
     encryption_secret: str,
 ) -> dict[str, object]:
     """Claim a request with a unique fencing token or replay a completed response."""
-    initialize_chat_request_store(database_url)
+    # Schema/migrations are applied by admin readiness, never on each chat request.
     now = int(time.time())
     lease_token = str(uuid.uuid4())
     with closing(_connect(database_url)) as connection:
