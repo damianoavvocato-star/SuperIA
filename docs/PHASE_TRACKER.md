@@ -1843,7 +1843,7 @@ Corretto il percorso server quando il client interrompe la connessione: la cance
 
 ## Probe upstream esplicita e readiness fail-closed — 30 novembre 2026
 - Aggiunto endpoint amministrativo `POST /api/v1/admin/provider-probe`: invia una sola richiesta breve al provider attualmente selezionato. È intenzionale e può consumare quota gratuita; richiede token amministratore. Risposte ed errori sono minimizzati e non espongono credenziali.
-- `/api/v1/readiness` non interpreta più lo stato locale `ready` del router come prova che il provider upstream funzioni. Espone `provider_configuration=configured_not_probed` e resta `503 degraded` finché non è stata eseguita e confermata manualmente una prova upstream tramite `SUPERIA_UPSTREAM_PROVIDER_PROBE_CONFIRMED=true` dopo aver verificato il risultato dell'endpoint di probe.
+- `/api/v1/readiness` non interpreta lo stato locale `ready` del router come prova upstream. Richiede una prova amministrativa riuscita, persistita nel database condiviso e ancora valida (15 minuti), associata a provider, modello, endpoint e impronta della chiave correnti. Una modifica di configurazione o credenziali rende la prova precedente non valida.
 - Test aggiunti: probe amministrativa autorizzata, rifiuto senza token admin, readiness che non confonde configurazione/cooldown con connettività upstream; il test della probe verifica una sola chiamata non-streaming.
 - Commit codice: `49a04df242d6a49d7268559076cb608129d93a9d`; test: `63932f416a4bb1314ba7f03b266c1c0e7239abf3`, rifinitura test: `ca0adf2b31bf1df6f539e0a49812a2393bfa92e3`.
 - La probe non è stata eseguita su provider reale: nessun provider o account esterno è configurato/attivato da questo intervento. CI per questi commit non ancora verificata.
@@ -1871,3 +1871,14 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 
 
 - Stato Fase 14 aggiornato: il rate limit condiviso per chat è presente e testato in CI; restano da calibrare le soglie e da configurare/provare la protezione edge/IP del pairing.
+
+
+## Probe upstream persistente e readiness vincolata alla configurazione — 30 novembre 2026
+- Aggiunto `services/api/app/provider_probe_state.py`: archivio condiviso `provider_probe_results` nel database applicativo, con provider, modello, fingerprint della configurazione e timestamp. Nessuna chiave API in chiaro viene memorizzata.
+- Il fingerprint è calcolato dal backend usando provider, endpoint, modello e digest della chiave attuale. Una rotazione della chiave, un cambio endpoint o modello rende non valida la vecchia probe.
+- `POST /api/v1/admin/provider-probe` persiste il risultato soltanto dopo una risposta non vuota con identità provider/modello verificabile. Errori o assenza di provider invalidano le probe precedenti. La validità scade dopo 15 minuti; non ci sono probe automatiche.
+- `/api/v1/readiness` richiede ora una probe persistita e recente per un provider ancora disponibile e configurato. La vecchia variabile manuale `SUPERIA_UPSTREAM_PROVIDER_PROBE_CONFIRMED` non è più usata.
+- Test aggiunti per scadenza, mismatch modello/fingerprint e timestamp futuri; test probe API aggiornato con identità fake verificabile.
+- CI intermedia sul commit `c7dba83beb7cfc8919957d3a2469f763f2678593`: run `46368036030` **success**, 196 passed, 1 warning. Questa run precede l'ultimo test database e la correzione finale del gate readiness.
+- CI sul commit finale `61f28fb23a716260d33008491006dcbe51e3fc0d`: run `46368092119` in verifica; non dichiarare l'intera modifica superata finché non termina.
+- La probe non è stata eseguita su alcun provider reale. Nessun provider/account/chiave o servizio esterno è stato creato o attivato.
