@@ -140,6 +140,48 @@ def test_stream_endpoint_emits_sse_deltas_and_done(auth_environment):
     assert 'event: done' in response.text
 
 
+
+def test_empty_provider_stream_is_retryable_and_never_replayed_as_completed(auth_environment):
+    class EmptyProvider:
+        async def stream_chat(self, messages, model=None):
+            yield {"event": "done", "provider": "fake", "model": "fake-local"}
+
+        async def list_models(self):
+            return ["fake-local"]
+
+    database, token_data = auth_environment
+    request_id = "1b7a6d9e-4e31-4f3b-9a2c-8d6e5f4a3b21"
+    payload = {
+        "request_id": request_id,
+        "messages": [{"role": "user", "content": "Rispondi con testo"}],
+    }
+    client = TestClient(app, headers={"Authorization": "Bearer " + token_data["access_token"]})
+    app.dependency_overrides[get_provider] = lambda: EmptyProvider()
+    try:
+        empty = client.post("/api/v1/chat/stream", json=payload)
+        assert empty.status_code == 200
+        assert "event: error" in empty.text
+        assert "event: done" not in empty.text
+
+        with connect_database(database) as connection:
+            row = connection.execute(
+                "SELECT status FROM chat_requests WHERE request_id = ?",
+                (request_id,),
+            ).fetchone()
+        assert row is not None and row["status"] == "failed"
+
+        recovered = FakeProvider()
+        app.dependency_overrides[get_provider] = lambda: recovered
+        retry = client.post("/api/v1/chat/stream", json=payload)
+        assert retry.status_code == 200
+        assert "event: delta" in retry.text
+        assert "event: done" in retry.text
+        assert recovered.stream_calls == 1
+    finally:
+        app.dependency_overrides[get_provider] = lambda: FakeProvider()
+
+
+
 def test_api_rejects_missing_or_invalid_device_token(auth_environment):
     TestClient(app)
     assert TestClient(app).get("/api/v1/models").status_code == 401
