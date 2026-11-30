@@ -1,4 +1,5 @@
 import hashlib
+import json
 import os
 import pytest
 
@@ -294,8 +295,8 @@ def test_large_provider_delta_and_completed_replay_are_chunked_for_android_sse(a
 
     def collect_delta_text(response_text):
         pieces = []
-        for block in response_text.split("\\n\\n"):
-            if not block.startswith("event: delta\\n"):
+        for block in response_text.split("\n\n"):
+            if not block.startswith("event: delta\n"):
                 continue
             data_line = next(line for line in block.splitlines() if line.startswith("data:"))
             raw = data_line.removeprefix("data:").strip()
