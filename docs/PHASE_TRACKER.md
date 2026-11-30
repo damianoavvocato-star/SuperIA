@@ -2129,7 +2129,7 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Aggiunto un test che simula la perdita dello stato di processo ricaricando il modulo backend, mantenendo intatto il database SQLite su file.
 - Dopo la scadenza della lease, il nuovo processo logico recupera la richiesta con un token di proprietà nuovo; il vecchio proprietario non può completarla, mentre il nuovo può registrare la risposta cifrata e riprodurla tramite un nuovo accesso al database.
 - Commit test: `f39de7f4b1bf9974a1374f734e6899bfa9cf58d1`.
-- Il test verifica la persistenza locale su file e il recupero della lease; non sostituisce un test su PostgreSQL remoto condiviso né un riavvio reale del servizio distribuito. In caso di crash, una richiesta resta in stato processing fino alla scadenza della lease (30 minuti dall'ultimo heartbeat); la generazione può quindi dover essere ripetuta. Exactly-once con provider esterno non è garantibile nella finestra tra risposta upstream e commit sul database.
+- Il test verifica la persistenza locale su file e il recupero della lease; non sostituisce un test su PostgreSQL remoto condiviso né un riavvio reale del servizio distribuito. In caso di crash, una richiesta resta in stato processing fino alla scadenza della lease (2 minuti dall'ultimo heartbeat); la generazione può quindi dover essere ripetuta. Exactly-once con provider esterno non è garantibile nella finestra tra risposta upstream e commit sul database.
 - CI per questo commit non ancora verificata. Nessun provider reale contattato, nessun servizio remoto creato, nessun deploy o APK.
 
 
@@ -2138,3 +2138,10 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Criterio: un solo worker ottiene la nuova lease e un token di fencing; l'altro osserva la richiesta già in elaborazione. Il token del precedente proprietario resta distinto.
 - Commit test: `199a47afa3dd11d9eb8dd7089f9d9b89a78d9690`.
 - I test non sono ancora dichiarati superati: CI da verificare. Nessuna chiamata a provider reali, nessuna infrastruttura remota o APK.
+
+
+## Riduzione del tempo di recupero delle richieste abbandonate — 30 novembre 2026
+- Ridotta la durata della lease di elaborazione da 30 a 2 minuti. Lo stream attivo continua a rinnovarla ogni 15 secondi tramite heartbeat SSE e durante l'arrivo dei delta.
+- Dopo un arresto improvviso del backend, una nuova istanza può quindi recuperare una richiesta abbandonata dopo circa 2 minuti dall'ultimo heartbeat, invece di attendere 30 minuti. Il token di fencing impedisce al vecchio proprietario di completare la richiesta dopo il recupero.
+- La modifica non risolve la finestra di incertezza del provider esterno: in caso di crash prima del salvataggio, la generazione può essere ripetuta. Il timeout più breve va verificato sotto carico reale prima della produzione.
+- Commit codice: `3cbf5bc12bc3340cebbad05dbc30e33e2e42c0a8`. CI da verificare; nessun provider reale, deploy, database remoto o APK.
