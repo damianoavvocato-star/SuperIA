@@ -2171,3 +2171,10 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Aggiunti test JVM per separatori SSE con soli carriage return (CR), oltre ai casi LF/CRLF già presenti, e per il limite massimo della risposta misurato in byte UTF-8 anziché nel numero di caratteri.
 - Il secondo caso usa testo multibyte: impedisce regressioni che consentirebbero risposte oltre 128 KiB pur restando sotto il limite contando soltanto i caratteri.
 - Test aggiunti al repository ma non dichiarati eseguiti: status CI non disponibile al momento del commit. Nessun APK o test strumentale eseguito.
+
+
+## Limiti di lettura degli archivi cifrati Android — 30 novembre 2026
+- Audit: la cronologia usava letture `readBytes()` e decompressione GZIP senza limiti, consentendo allocazioni eccessive da un archivio locale corrotto o sostituito.
+- Correzione: archivio compresso massimo 8 MiB, transcript decompresso massimo 32 MiB e memoria progetto massimo 256 KiB; i salvataggi applicano gli stessi limiti e il formato legacy Base64 viene controllato prima della decodifica.
+- Test JVM aggiunti per lettura oltre soglia e decompressione GZIP oltre soglia.
+- Test non eseguiti in questa sessione; CI non ancora verificata. Nessun APK creato.
