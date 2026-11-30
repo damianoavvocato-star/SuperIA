@@ -2131,3 +2131,10 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Commit test: `f39de7f4b1bf9974a1374f734e6899bfa9cf58d1`.
 - Il test verifica la persistenza locale su file e il recupero della lease; non sostituisce un test su PostgreSQL remoto condiviso né un riavvio reale del servizio distribuito. In caso di crash, una richiesta resta in stato processing fino alla scadenza della lease (30 minuti dall'ultimo heartbeat); la generazione può quindi dover essere ripetuta. Exactly-once con provider esterno non è garantibile nella finestra tra risposta upstream e commit sul database.
 - CI per questo commit non ancora verificata. Nessun provider reale contattato, nessun servizio remoto creato, nessun deploy o APK.
+
+
+## Recupero concorrente delle lease scadute — 30 novembre 2026
+- Aggiunti test concorrenti per due worker che tentano di recuperare la stessa richiesta dopo la scadenza della lease, sia su SQLite sia sul servizio PostgreSQL effimero della CI.
+- Criterio: un solo worker ottiene la nuova lease e un token di fencing; l'altro osserva la richiesta già in elaborazione. Il token del precedente proprietario resta distinto.
+- Commit test: `199a47afa3dd11d9eb8dd7089f9d9b89a78d9690`.
+- I test non sono ancora dichiarati superati: CI da verificare. Nessuna chiamata a provider reali, nessuna infrastruttura remota o APK.
