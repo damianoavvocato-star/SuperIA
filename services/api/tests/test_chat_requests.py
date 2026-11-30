@@ -366,3 +366,65 @@ def test_stale_request_recovers_from_persistent_store_after_module_restart(tmp_p
     )
     assert replay["state"] == "completed"
     assert replay["content"] == "Risposta recuperata"
+
+
+def test_concurrent_stale_lease_recovery_grants_one_new_owner(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    import app.chat_requests as store
+
+    database = str(tmp_path / "concurrent-stale-recovery.sqlite3")
+    initialize_chat_request_store(database)
+    secret = "concurrent-stale-secret-at-least-32-characters"
+    payload_hash = request_payload_hash([{"role": "user", "content": "Ripresa concorrente"}], None)
+    clock = [5_000_000]
+    monkeypatch.setattr(store.time, "time", lambda: clock[0])
+    initial = claim_chat_request(database, "device-stale", "request-stale", payload_hash, secret)
+    assert initial["state"] == "claimed"
+
+    clock[0] += store.PROCESSING_LEASE_SECONDS + 1
+    barrier = Barrier(2)
+
+    def recover():
+        barrier.wait(timeout=5)
+        return claim_chat_request(database, "device-stale", "request-stale", payload_hash, secret)
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        results = list(executor.map(lambda _: recover(), range(2)))
+
+    assert sorted(result["state"] for result in results) == ["claimed", "processing"]
+    new_owner = next(result for result in results if result["state"] == "claimed")
+    assert new_owner["lease_token"] != initial["lease_token"]
+
+
+def test_postgres_concurrent_stale_lease_recovery_grants_one_new_owner(monkeypatch):
+    database_url = os.environ.get("SUPERIA_TEST_POSTGRES_URL")
+    if not database_url:
+        pytest.skip("PostgreSQL integration service is not configured")
+
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    import app.chat_requests as store
+
+    initialize_chat_request_store(database_url)
+    secret = "postgres-stale-recovery-secret-at-least-32-chars"
+    device_id, request_id = str(uuid.uuid4()), str(uuid.uuid4())
+    payload_hash = request_payload_hash([{"role": "user", "content": "Ripresa PostgreSQL"}], None)
+    clock = [6_000_000]
+    monkeypatch.setattr(store.time, "time", lambda: clock[0])
+    initial = claim_chat_request(database_url, device_id, request_id, payload_hash, secret)
+    assert initial["state"] == "claimed"
+
+    clock[0] += store.PROCESSING_LEASE_SECONDS + 1
+    barrier = Barrier(2)
+
+    def recover():
+        barrier.wait(timeout=5)
+        return claim_chat_request(database_url, device_id, request_id, payload_hash, secret)
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        results = list(executor.map(lambda _: recover(), range(2)))
+
+    assert sorted(result["state"] for result in results) == ["claimed", "processing"]
+    new_owner = next(result for result in results if result["state"] == "claimed")
+    assert new_owner["lease_token"] != initial["lease_token"]
