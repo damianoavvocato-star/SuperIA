@@ -1952,3 +1952,13 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Il documento registra solo valutazioni: nessun account, servizio, database, credenziale, collegamento GitHub o deploy è stato creato.
 - Commit audit hosting/database: `b161a1c1ab74927901c7a81c235674525d9c4436`.
 - La micro-fase 31 resta bloccata fino a una piattaforma approvata e a una verifica manuale senza metodo di pagamento; il gate 36 resta NON SUPERATO.
+
+
+## Verifica CI successiva all'audit hosting — 30 novembre 2026
+- La run GitHub Actions `Backend tests` #1295 sul commit `1b52f69970df535403643ef22f2ca6dfb7cc7b5a` è terminata con esito `success`.
+- Job `test`: installazione `services/api/requirements-dev.txt` e comando `PYTHONPATH=services/api pytest -q services/api/tests` completati con successo; servizio PostgreSQL 16 temporaneo inizializzato e arrestato correttamente.
+- Questo risultato conferma la suite backend sul commit indicato, ma non costituisce test end-to-end con provider reale né verifica un database persistente di staging.
+- Audit statico del router: il pool resta free-only e richiede attestazioni esplicite; 429, 401, 402 e 403 disabilitano il provider fino a verifica manuale; il failover è consentito solo prima del primo delta visibile. Nessuna credenziale reale è stata fornita e nessuna chiamata a provider esterni è stata eseguita.
+- Pairing resta chiuso finché il gateway/WAF non sarà configurato e verificato realmente. Hosting, PostgreSQL persistente e segreti di produzione restano dipendenze esterne.
+- Run CI: https://github.com/damianoavvocato-star/SuperIA/actions/runs/46439873715
+- Nessun deploy, nessun account/servizio esterno attivato, nessun APK generato.
