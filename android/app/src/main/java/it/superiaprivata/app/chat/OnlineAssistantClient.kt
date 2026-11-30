@@ -408,6 +408,7 @@ object OnlineAssistantClient {
             if (status !in 200..299) {
                 val raw = connection.errorStream?.use { readBoundedHttpErrorBody(it) }.orEmpty()
                 val detail = runCatching { JSONObject(raw).optString("detail") }.getOrNull()
+                    ?.let(::sanitizeBackendErrorDetail)
                 val message = detail?.takeIf { it.isNotBlank() } ?: when (status) {
                     401 -> "Token dispositivo non valido o scaduto: associa nuovamente il dispositivo."
                     409 -> "La richiesta risulta già in elaborazione oppure l'identificativo è in conflitto. Attendi e riprendi la stessa richiesta."
@@ -491,6 +492,13 @@ internal fun extractJsonStringField(payload: String, field: String): String? {
     }
     return null
 }
+
+internal const val MAX_BACKEND_ERROR_DETAIL_CHARACTERS = 300
+
+internal fun sanitizeBackendErrorDetail(detail: String): String =
+    detail.filter { it == '\n' || it == '\t' || !it.isISOControl() }
+        .take(MAX_BACKEND_ERROR_DETAIL_CHARACTERS)
+        .trim()
 
 internal const val MAX_HTTP_ERROR_BODY_BYTES = 16 * 1024
 
