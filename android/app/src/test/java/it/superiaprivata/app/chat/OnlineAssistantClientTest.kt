@@ -403,7 +403,7 @@ class OnlineAssistantClientTest {
 
     @Test
     fun sseParserAcceptsCarriageReturnOnlyLineEndings() = runBlocking {
-        val stream = "event: delta\rdata: {\\"text\\":\\"CR-only\\"}\r\revent: done\rdata: {}\r\r"
+        val stream = "event: delta\rdata: " + """{"text":"CR-only"}""" + "\r\revent: done\rdata: {}\r\r"
         val deltas = mutableListOf<String>()
         val answer = OnlineAssistantClient.consumeSseEvents(stream.reader().buffered()) { deltas += it }
         assertEquals("CR-only", answer)
@@ -413,8 +413,8 @@ class OnlineAssistantClientTest {
     @Test
     fun sseParserEnforcesResponseLimitUsingUtf8BytesNotCharacterCount() {
         val piece = "é".repeat(40 * 1024)
-        val event = "event: delta\\ndata: {\\"text\\":\\"$piece\\"}\\n\\n"
-        val stream = event + event + "event: done\\ndata: {}\\n\\n"
+        val event = "event: delta\ndata: " + """{"text":"$piece"}""" + "\n\n"
+        val stream = event + event + "event: done\ndata: {}\n\n"
         val error = assertThrows(IllegalStateException::class.java) {
             runBlocking {
                 OnlineAssistantClient.consumeSseEvents(stream.reader().buffered()) {}
