@@ -1882,3 +1882,12 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - CI intermedia sul commit `c7dba83beb7cfc8919957d3a2469f763f2678593`: run `46368036030` **success**, 196 passed, 1 warning. Questa run precede l'ultimo test database e la correzione finale del gate readiness.
 - CI sul commit codice `61f28fb23a716260d33008491006dcbe51e3fc0d`: run `46368092119` **success**, 198 passed, 1 warning; include i test di persistenza, scadenza e binding della probe.
 - La probe non è stata eseguita su alcun provider reale. Nessun provider/account/chiave o servizio esterno è stato creato o attivato.
+
+
+## Ottimizzazione inizializzazione archivi condivisi — 30 novembre 2026
+- Il rate limiter chat non esegue più `CREATE TABLE IF NOT EXISTS` a ogni richiesta. La tabella `rate_limit_counters` viene predisposta dal controllo amministrativo `/api/v1/readiness`; se la predisposizione non riesce, il readiness resta degradato e le richieste chat continuano a fallire chiuse.
+- Anche la tabella `provider_probe_results` viene predisposta durante readiness; la verifica di freschezza della probe è ora sola lettura e non esegue DDL nel percorso di controllo.
+- Il readiness espone `shared_stores` e lo richiede per dichiarare `ready`. I test API inizializzano esplicitamente il rate limiter nel fixture e il test PostgreSQL prepara lo schema prima di usarlo.
+- Commit: `474d6f4185768aae8673754dca25aa67f928a24b`, `7f8cc29229d41802cc206dffe27b3c6d0a289791`, `2d6090f13c5f7444a9b0357783d73d26e64e3fb3`, `557e7c983a32f3affefe4d9ec9d9214f9819098d`, `f0a6cadb3d26d2bf8aeb59f030503f3327418c12`, `6e3af44cb6ca9bff84b2ddb5694e503dbbadcc76`.
+- Stato CI dei commit più recenti: al momento della registrazione non risultano status pubblicati; non dichiarare i test superati finché la run backend non è verificata.
+- Nessun PostgreSQL persistente provisionato, nessun deploy, nessun provider reale interrogato/attivato e nessun APK generato.
