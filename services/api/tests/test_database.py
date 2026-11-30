@@ -212,3 +212,29 @@ def test_postgres_connection_context_rolls_back_uncommitted_work_on_exception():
         with connect_database(database_url) as connection:
             connection.execute(f"DROP TABLE IF EXISTS {table}")
             connection.commit()
+
+
+def test_database_context_closes_connection_even_if_rollback_fails():
+    from app.database import DatabaseConnection
+
+    class FakeConnection:
+        def __init__(self):
+            self.rollback_called = False
+            self.close_called = False
+
+        def rollback(self):
+            self.rollback_called = True
+            raise RuntimeError("rollback failed")
+
+        def close(self):
+            self.close_called = True
+
+    raw = FakeConnection()
+    connection = DatabaseConnection(raw, "sqlite")
+
+    with pytest.raises(RuntimeError, match="rollback failed"):
+        with connection:
+            raise ValueError("transaction failed")
+
+    assert raw.rollback_called
+    assert raw.close_called
