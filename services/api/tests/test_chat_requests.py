@@ -428,3 +428,9 @@ def test_postgres_concurrent_stale_lease_recovery_grants_one_new_owner(monkeypat
     assert sorted(result["state"] for result in results) == ["claimed", "processing"]
     new_owner = next(result for result in results if result["state"] == "claimed")
     assert new_owner["lease_token"] != initial["lease_token"]
+
+
+def test_processing_lease_recovery_window_is_two_minutes():
+    from app.chat_requests import PROCESSING_LEASE_SECONDS
+
+    assert PROCESSING_LEASE_SECONDS == 120
