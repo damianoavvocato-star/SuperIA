@@ -40,7 +40,9 @@ def auth_environment(tmp_path, monkeypatch):
     monkeypatch.setenv("SUPERIA_CHAT_IDEMPOTENCY_KEY", "test-idempotency-encryption-secret-keep-stable")
     app.dependency_overrides[get_provider] = lambda: FakeProvider()
     from app.rate_limits import initialize_rate_limit_store
+    from app.chat_requests import initialize_chat_request_store
     initialize_rate_limit_store(database)
+    initialize_chat_request_store(database)
     token_data = issue_device_token(database, "test-device")
     yield database, token_data
     app.dependency_overrides.pop(get_provider, None)
