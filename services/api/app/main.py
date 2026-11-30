@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
-from app.device_auth import device_id_for_token, issue_device_token, revoke_device_token, rotate_device_token
+from app.device_auth import device_id_for_token, initialize_auth_store, issue_device_token, revoke_device_token, rotate_device_token
 from app.providers.free_router import FreeOnlyRouter, NoFreeProviderAvailable
 from app.chat_requests import claim_chat_request, complete_chat_request, fail_chat_request, initialize_chat_request_store, refresh_chat_request_lease, request_payload_hash
 from app.schemas import ChatRequest
@@ -163,13 +163,16 @@ async def readiness(_: None = Depends(require_admin_token)) -> JSONResponse:
         with connect_database(database_url) as connection:
             connection.execute("SELECT 1").fetchone()
             database_status = "ok"
-            try:
+        # Provision authentication schema only in this protected admin maintenance path.
+        initialize_auth_store(database_url)
+        try:
+            with connect_database(database_url) as connection:
                 connection.execute("SELECT COUNT(*) FROM device_tokens").fetchone()
                 device_auth_status = "ok"
-            except Exception:
-                device_auth_status = "schema_missing"
-            try:
-                initialize_rate_limit_store(database_url)
+        except Exception:
+            device_auth_status = "schema_missing"
+        try:
+            initialize_rate_limit_store(database_url)
                 initialize_provider_probe_store(database_url)
                 prune_rate_limit_store(database_url)
                 shared_stores = "ok"
