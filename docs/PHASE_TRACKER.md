@@ -2012,3 +2012,11 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Commit Android: `d3cc517b03daac8f79bf6dd2a0316e1ec69c832d`.
 - Commit test: `8d495e557988b6c16bf2c58ec7ac1cff58b17115`.
 - Modifica e test verificati su GitHub; nessun esito CI dichiarato. Nessun APK o test strumentale eseguito; nessun servizio esterno attivato.
+
+## Sanitizzazione messaggi di errore backend Android — 30 novembre 2026
+- Il client limitava già il corpo HTTP di errore a 16 KiB, ma il campo `detail` ricevuto dal backend/proxy veniva mostrato senza un limite dedicato.
+- Ora il testo mostrato viene limitato a 300 caratteri e vengono rimossi i caratteri di controllo, mantenendo tabulazioni e a capo leggibili.
+- Aggiunto test JVM per caratteri di controllo e limite massimo.
+- Commit codice: `a92364ddc1a4f6c1070a67e83f5b744339b4a1c4`.
+- Commit test: `c9e2a51a0cc57158e424fc424006c86c1ec47225`.
+- Verifica finale e stato CI da controllare; nessun APK o test strumentale eseguito.
