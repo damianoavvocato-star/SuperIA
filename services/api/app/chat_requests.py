@@ -13,7 +13,9 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from app.database import connect_database
 
-PROCESSING_LEASE_SECONDS = 30 * 60
+# SSE heartbeats refresh active leases every 15 seconds; two minutes lets a
+# restarted backend recover abandoned requests promptly without stealing live streams.
+PROCESSING_LEASE_SECONDS = 2 * 60
 
 
 def _encrypt_response(content: str, secret: str) -> str:
