@@ -420,13 +420,19 @@ async def chat_stream(
         if len(idempotency_secret) < 32:
             raise HTTPException(status_code=503, detail="SUPERIA_CHAT_IDEMPOTENCY_KEY deve contenere almeno 32 caratteri.")
         messages = [message.model_dump() for message in request.messages]
-        claim = claim_chat_request(
-            database_url,
-            device_id,
-            request_id,
-            request_payload_hash(messages, request.model),
-            idempotency_secret,
-        )
+        try:
+            claim = claim_chat_request(
+                database_url,
+                device_id,
+                request_id,
+                request_payload_hash(messages, request.model),
+                idempotency_secret,
+            )
+        except Exception as exc:
+            raise HTTPException(
+                status_code=503,
+                detail="Archivio delle richieste chat temporaneamente non disponibile.",
+            ) from exc
         if claim["state"] == "conflict":
             raise HTTPException(status_code=409, detail="Questo ID richiesta è già associato a un contenuto diverso.")
         if claim["state"] == "processing":
