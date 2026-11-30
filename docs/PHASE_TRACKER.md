@@ -1900,3 +1900,13 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Commit aggiuntivi: `c2f4347d4fc3207afd8c7785e247e1bc5459f388`, `071b7572d2252ea5882e4196215861c345ae89a3`, `8dcf8a0048b1c334526cd92486253a6eaa974d64`, `ac82a886c439aa2893be7d851a32c0d1ca6478f8`, `9301d1f5338968e4146c6545a073f0caaa0949bf`.
 - Il readiness ora prepara tutti e tre gli archivi condivisi: `chat_requests`, `rate_limit_counters`, `provider_probe_results`. PostgreSQL persistente reale e deploy restano non configurati.
 - Nessun APK generato; nessun provider o servizio esterno attivato.
+
+
+## Audit persistenza PostgreSQL e test readiness — 30 novembre 2026
+- Verificato che `services/api/requirements.txt` include `psycopg[binary]` e che la CI backend avvia PostgreSQL 16 come servizio temporaneo, impostando `SUPERIA_TEST_POSTGRES_URL`; i test d'integrazione PostgreSQL sono quindi eseguiti in CI quando il workflow parte.
+- Verificato il vincolo di ambiente: `_auth_database_path()` usa `validate_deployment_database_url()`; staging/production richiedono PostgreSQL e su Vercel l'ambiente di piattaforma prevale su `SUPERIA_ENVIRONMENT`. `render.yaml` dichiara `SUPERIA_ENVIRONMENT=staging` e richiede `SUPERIA_DATABASE_URL` come variabile esterna non sincronizzata.
+- Audit transazioni: le operazioni di claim/lease/completamento/fallimento, rate limit e probe effettuano commit espliciti dopo la mutazione; PostgreSQL usa UPSERT atomici e il rate limiter legge il conteggio con `RETURNING`. Le connessioni vengono chiuse a fine operazione; non è stato introdotto pooling.
+- Corretto il set di test readiness dopo l'aggiunta del campo `shared_stores`: gli assert JSON ora verificano lo stato dei tre archivi in tutti gli scenari (provider configurato, disabilitato o assente). Commit test: `308a054a14b235a8d262c7f4f216bfe752319e3a`, `2f3f3071db21142aa6527cebf2584763fb8a84ab`.
+- CI sul commit più recente: GitHub non espone ancora status associati al commit; non dichiarare i test superati finché non viene verificata una run conclusa.
+- Limiti residui: il database PostgreSQL di staging/produzione non è stato provisionato né collegato; il servizio PostgreSQL CI è effimero e non sostituisce la persistenza reale. La tabella rate-limit mantiene una riga per scope/dispositivo e non è stata ancora definita una politica di retention per dispositivi dismessi.
+- Nessun deploy, nessun provider reale interrogato/attivato, nessun APK generato.
