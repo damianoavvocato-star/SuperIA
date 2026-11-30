@@ -1138,25 +1138,22 @@ def test_admin_provider_probe_sanitizes_upstream_failure(auth_environment):
 
 
 def test_readiness_does_not_confuse_local_provider_state_with_upstream_probe(auth_environment, monkeypatch):
-    from app.providers.free_router import FreeOnlyRouter
-
-    _, token_data = auth_environment
+    auth_environment
     monkeypatch.setenv("SUPERIA_ADMIN_TOKEN", "admin-secret-token-123456")
     monkeypatch.delenv("SUPERIA_UPSTREAM_PROVIDER_PROBE_CONFIRMED", raising=False)
-    env = {
-        "SUPERIA_FREE_ONLY": "true",
-        "SUPERIA_PROVIDER_CLOUDFLARE_APPROVED_FREE": "true",
-        "SUPERIA_PROVIDER_CLOUDFLARE_NO_PAYMENT_METHOD": "true",
-        "SUPERIA_PROVIDER_CLOUDFLARE_HARD_STOP": "true",
-        "SUPERIA_PROVIDER_CLOUDFLARE_NO_FIAT_BILLING": "true",
-        "SUPERIA_PROVIDER_CLOUDFLARE_DATA_POLICY_APPROVED": "true",
-        "SUPERIA_PROVIDER_CLOUDFLARE_API_KEY": "test-key-not-returned",
-        "SUPERIA_PROVIDER_CLOUDFLARE_ACCOUNT_ID": "test-account",
-        "SUPERIA_PROVIDER_CLOUDFLARE_MODEL": "@cf/zai-org/glm-4.7-flash",
-        "SUPERIA_PROVIDER_CLOUDFLARE_FREE_MODEL_IDS": "@cf/zai-org/glm-4.7-flash",
-    }
-    router = FreeOnlyRouter(environ=env, state_db_path=str(__import__("pathlib").Path(auth_environment[0]).with_name("readiness-router.sqlite3")))
-    app.dependency_overrides[get_provider] = lambda: router
+    monkeypatch.setenv("SUPERIA_ENVIRONMENT", "development")
+    monkeypatch.setenv("SUPERIA_ROUTER_STATE_DB", str(__import__("pathlib").Path(auth_environment[0]).with_name("readiness-router.sqlite3")))
+    monkeypatch.setenv("SUPERIA_FREE_ONLY", "true")
+    monkeypatch.setenv("SUPERIA_PROVIDER_CLOUDFLARE_APPROVED_FREE", "true")
+    monkeypatch.setenv("SUPERIA_PROVIDER_CLOUDFLARE_NO_PAYMENT_METHOD", "true")
+    monkeypatch.setenv("SUPERIA_PROVIDER_CLOUDFLARE_HARD_STOP", "true")
+    monkeypatch.setenv("SUPERIA_PROVIDER_CLOUDFLARE_NO_FIAT_BILLING", "true")
+    monkeypatch.setenv("SUPERIA_PROVIDER_CLOUDFLARE_DATA_POLICY_APPROVED", "true")
+    monkeypatch.setenv("SUPERIA_PROVIDER_CLOUDFLARE_API_KEY", "test-key-not-returned")
+    monkeypatch.setenv("SUPERIA_PROVIDER_CLOUDFLARE_ACCOUNT_ID", "test-account")
+    monkeypatch.setenv("SUPERIA_PROVIDER_CLOUDFLARE_MODEL", "@cf/zai-org/glm-4.7-flash")
+    monkeypatch.setenv("SUPERIA_PROVIDER_CLOUDFLARE_FREE_MODEL_IDS", "@cf/zai-org/glm-4.7-flash")
+    get_provider.cache_clear()
     try:
         client = TestClient(app, headers={"Authorization": "Bearer admin-secret-token-123456"})
         response = client.get("/api/v1/readiness")
@@ -1164,4 +1161,4 @@ def test_readiness_does_not_confuse_local_provider_state_with_upstream_probe(aut
         assert response.json()["provider_configuration"] == "configured_not_probed"
         assert response.json()["upstream_provider_probe"] == "not_confirmed"
     finally:
-        app.dependency_overrides[get_provider] = lambda: FakeProvider()
+        get_provider.cache_clear()
