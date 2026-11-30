@@ -593,6 +593,7 @@ def test_admin_readiness_distinguishes_database_auth_and_provider_state(tmp_path
         "database": "ok",
         "device_auth": "ok",
         "chat_idempotency": "not_configured",
+        "shared_stores": "ok",
         "provider_configuration": "none_configured",
         "upstream_provider_probe": "not_confirmed",
     }
@@ -847,6 +848,7 @@ def test_admin_readiness_is_ready_only_with_configured_free_provider(tmp_path, m
         "database": "ok",
         "device_auth": "ok",
         "chat_idempotency": "ok",
+        "shared_stores": "ok",
         "provider_configuration": "configured_not_probed",
         "upstream_provider_probe": "not_confirmed",
     }
@@ -989,6 +991,7 @@ def test_admin_readiness_is_degraded_when_all_configured_providers_are_disabled(
         "database": "ok",
         "device_auth": "ok",
         "chat_idempotency": "not_configured",
+        "shared_stores": "ok",
         "provider_configuration": "configured_but_unavailable",
         "upstream_provider_probe": "not_confirmed",
     }
