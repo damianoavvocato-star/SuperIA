@@ -2058,3 +2058,11 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - I test aggiuntivi per identità incompleta/sostituzione e invalidazione attendono l'esito CI.
 - CI precedente per commit `4566c3652915f18ced9557dd8700cabe941068e1`: run `46513163107` conclusa con `success`.
 - Nessun provider reale contattato, nessuna quota consumata, nessun deploy o APK.
+
+
+## CI invalidazione probe e protezione database Vercel — 30 novembre 2026
+- CI run `46513361883` per il test di invalidazione della prova provider dopo errore: `success`.
+- Aggiunti test per garantire che Vercel Preview/Production non possano essere degradati a development tramite `SUPERIA_ENVIRONMENT`, e che SQLite venga rifiutato in entrambi gli ambienti.
+- Aggiunti test complementari che accettano PostgreSQL condiviso anche quando la variabile applicativa dichiara development: prevale l'ambiente effettivo della piattaforma Vercel.
+- Commit test: `abb30fa966d56368719480d6cd8d3526e003b417`.
+- Nuova CI in attesa; nessun database remoto contattato, nessun account/servizio creato, nessun deploy o APK.
