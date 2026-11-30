@@ -159,3 +159,20 @@ def test_only_one_rotation_can_win_for_the_same_presented_token(tmp_path):
     assert first is not None
     assert second is None
     assert validate_device_token(database, first["access_token"])
+
+
+def test_request_time_token_checks_do_not_initialize_or_migrate_schema(tmp_path, monkeypatch):
+    import app.device_auth as device_auth
+
+    database = str(tmp_path / "auth-no-request-ddl.sqlite3")
+    issued = issue_device_token(database, "no-ddl-phone")
+
+    def unexpected_schema_change(_database_path):
+        raise AssertionError("request-time token check attempted schema DDL")
+
+    monkeypatch.setattr(device_auth, "initialize_auth_store", unexpected_schema_change)
+
+    assert device_auth.validate_device_token(database, issued["access_token"])
+    assert device_auth.device_id_for_token(
+        database, issued["access_token"]
+    ) == issued["device_id"]
