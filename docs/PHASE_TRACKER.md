@@ -1962,3 +1962,11 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Pairing resta chiuso finché il gateway/WAF non sarà configurato e verificato realmente. Hosting, PostgreSQL persistente e segreti di produzione restano dipendenze esterne.
 - Run CI: https://github.com/damianoavvocato-star/SuperIA/actions/runs/46439873715
 - Nessun deploy, nessun account/servizio esterno attivato, nessun APK generato.
+
+
+## Allineamento del protocollo Android al blocco APK — 30 novembre 2026
+- Verificato che `docs/DEVICE_SMOKE_TEST.md` conteneva ancora autorizzazioni e istruzioni operative del 24 novembre per APK debug temporanei, ormai revocate.
+- Sostituita la sezione iniziale con la regola prevalente: nessun APK intermedio, strumentale o debug e nessun workflow che li impacchetti prima del completamento delle funzioni online e della successiva autorizzazione alla build definitiva.
+- Rimosso anche il residuo finale che dichiarava ancora attiva l'autorizzazione temporanea del 24 novembre; la sequenza di recovery è ora esplicitamente solo un piano futuro.
+- Commit documentali: `d0c440c69e53371935c0b9300e8e3c755a7dbe40`, `5cfd4defe7f97c7e70b229556c6d371d04092ee2`.
+- Nessun codice applicativo modificato, nessun APK generato, nessun test di packaging o strumentale avviato. Questi commit documentali non hanno una nuova CI da dichiarare.
