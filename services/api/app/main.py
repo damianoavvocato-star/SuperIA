@@ -441,9 +441,37 @@ async def chat_stream(
         lease_token = str(claim["lease_token"]) if claim["state"] == "claimed" else None
         if claim["state"] == "completed":
             async def replay_events():
-                replay_payload = json.dumps({"text": claim["content"], "provider": claim["provider"], "model": claim["model"]}, ensure_ascii=False)
-                done_payload = json.dumps({"provider": claim["provider"], "model": claim["model"]}, ensure_ascii=False)
-                yield f"event: delta\ndata: {replay_payload}\n\n"
+                # Keep every replay delta below the Android SSE event limit (64 KiB).
+                # Split by UTF-8 bytes without cutting a multibyte character.
+                text = str(claim["content"])
+                chunk_parts: list[str] = []
+                chunk_bytes = 0
+                max_chunk_bytes = 32 * 1024
+                for character in text:
+                    character_bytes = len(character.encode("utf-8"))
+                    if chunk_parts and chunk_bytes + character_bytes > max_chunk_bytes:
+                        replay_payload = json.dumps(
+                            {"text": "".join(chunk_parts), "provider": claim["provider"], "model": claim["model"]},
+                            ensure_ascii=False,
+                            separators=(",", ":"),
+                        )
+                        yield f"event: delta\ndata: {replay_payload}\n\n"
+                        chunk_parts = []
+                        chunk_bytes = 0
+                    chunk_parts.append(character)
+                    chunk_bytes += character_bytes
+                if chunk_parts:
+                    replay_payload = json.dumps(
+                        {"text": "".join(chunk_parts), "provider": claim["provider"], "model": claim["model"]},
+                        ensure_ascii=False,
+                        separators=(",", ":"),
+                    )
+                    yield f"event: delta\ndata: {replay_payload}\n\n"
+                done_payload = json.dumps(
+                    {"provider": claim["provider"], "model": claim["model"]},
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                )
                 yield f"event: done\ndata: {done_payload}\n\n"
             return StreamingResponse(
                 replay_events(),
