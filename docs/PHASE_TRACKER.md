@@ -1,6 +1,6 @@
 # Registro operativo delle fasi — SuperIA
 
-Aggiornato: 27 novembre 2026
+Aggiornato: 30 novembre 2026
 Ambito: esclusivamente il repository SuperIA. Questo registro separa codice presente, test CI, collaudo reale e rilascio.
 
 ## Verifica emulatore Android — 26 novembre 2026
@@ -81,7 +81,7 @@ Finché anche un solo punto obbligatorio resta aperto, non generare né distribu
 - Distinguere sempre codice presente, test CI superato, test reale superato e funzione pronta.
 - Non attribuire percentuali globali arbitrarie alle fasi.
 - Non dichiarare un servizio online operativo finché non è pubblicato e testato.
-- Non generare APK release né distribuire build. Unica eccezione autorizzata il 24 novembre 2026: APK debug temporanei esclusivamente in CI/emulatore per test strumentali delle microfasi 29–30; nessuna installazione su telefoni personali e nessuna pubblicazione.
+- Non generare APK release né distribuire build. Non sono consentiti APK debug, release o distribuzione prima del completamento della chat online.
 
 ## Aggiornamento 21 novembre 2026 — streaming chat
 - Backend: endpoint SSE autenticato `/api/v1/chat/stream` aggiunto.
@@ -1847,3 +1847,14 @@ Corretto il percorso server quando il client interrompe la connessione: la cance
 - Test aggiunti: probe amministrativa autorizzata, rifiuto senza token admin, readiness che non confonde configurazione/cooldown con connettività upstream; il test della probe verifica una sola chiamata non-streaming.
 - Commit codice: `49a04df242d6a49d7268559076cb608129d93a9d`; test: `63932f416a4bb1314ba7f03b266c1c0e7239abf3`, rifinitura test: `ca0adf2b31bf1df6f539e0a49812a2393bfa92e3`.
 - La probe non è stata eseguita su provider reale: nessun provider o account esterno è configurato/attivato da questo intervento. CI per questi commit non ancora verificata.
+
+
+## Aggiornamento 30 novembre 2026 — readiness e rate limiting condiviso
+- CI backend sul commit `81ba429909cb715389db2984ffac10ea0333d8c2`: run `46367057035` conclusa con successo. La correzione del test readiness tramite la factory provider effettiva è verificata.
+- Aggiunto `services/api/app/rate_limits.py`: contatore a finestra fissa, condiviso tramite database configurato, con UPSERT atomico e una sola riga per chiave/dispositivo. Compatibile con SQLite per sviluppo/test e PostgreSQL per ambienti distribuiti.
+- `POST /api/v1/chat/stream` applica un limite iniziale di 30 richieste per dispositivo autenticato ogni 60 secondi. Il superamento restituisce HTTP 429 con `Retry-After`; se il database del limiter non è disponibile, la richiesta fallisce chiusa con HTTP 503. Non usa IP o header di forwarding per identificare il dispositivo.
+- Test aggiunti per limite, reset della finestra, comportamento fail-closed e integrazione PostgreSQL nel workflow CI. La verifica CI dei nuovi commit è in attesa.
+- Il pairing resta intenzionalmente bloccato senza conferma della protezione edge/WAF effettiva. Il rate limit per dispositivo non sostituisce la difesa IP sul gateway per l'endpoint pubblico di pairing.
+- Il rate limiting non risolve da solo abuso distribuito di più dispositivi; le soglie sono iniziali e andranno calibrate con telemetria minimizzata prima del rilascio.
+- Nessun PostgreSQL persistente di produzione è stato provisionato o collegato; il PostgreSQL CI è effimero e serve solo per test. Nessun provider reale è stato interrogato o attivato.
+- Vincolo aggiornato: nessun APK, nemmeno debug/CI, prima che la chat online sia completa e pronta per il collaudo concordato.
