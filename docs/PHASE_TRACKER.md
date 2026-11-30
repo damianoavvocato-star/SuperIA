@@ -2004,3 +2004,11 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Commit test: `f88fb50cdbad996f1cf3ab4f325cb9e1b1f1e4a9`, fixture corretto in `889074ace6c2de29227463c032a8169ff59235ef`.
 - Codice e test verificati su GitHub. Nessun risultato CI disponibile al momento del controllo: test non dichiarato superato.
 - Nessun APK o test strumentale eseguito; nessun servizio esterno attivato.
+
+## Limite lettura errori HTTP Android — 30 novembre 2026
+- Il client online leggeva per intero il corpo delle risposte HTTP non-2xx prima di estrarre il campo `detail`. Un gateway o proxy difettoso avrebbe potuto restituire un body molto grande e causare un consumo di memoria non necessario.
+- La lettura degli errori del flusso chat è ora limitata a 16 KiB prima del parsing JSON; gli errori più grandi vengono troncati e ricadono sul messaggio HTTP generico.
+- Aggiunto test JVM che verifica il limite esatto e che il client non consumi i byte oltre il limite.
+- Commit Android: `d3cc517b03daac8f79bf6dd2a0316e1ec69c832d`.
+- Commit test: `8d495e557988b6c16bf2c58ec7ac1cff58b17115`.
+- Modifica e test verificati su GitHub; nessun esito CI dichiarato. Nessun APK o test strumentale eseguito; nessun servizio esterno attivato.
