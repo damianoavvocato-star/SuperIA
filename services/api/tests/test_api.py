@@ -1,3 +1,4 @@
+import hashlib
 import os
 import pytest
 
@@ -14,10 +15,13 @@ class FakeProvider:
 
     async def chat(self, messages, model=None):
         self.chat_calls += 1
-        return {"content": "Risposta di prova", "model": model or "fake-local"}
+        return {"content": "Risposta di prova", "model": model or "fake-local", "provider": "fake"}
 
     async def list_models(self):
         return ["fake-local"]
+
+    def probe_fingerprint(self, provider_id, model):
+        return hashlib.sha256(f"{provider_id}:{model}:test".encode()).hexdigest()
 
     async def stream_chat(self, messages, model=None):
         self.stream_calls += 1
