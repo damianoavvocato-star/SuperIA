@@ -1,43 +1,26 @@
 # Collaudo pratico Android e chat online — SuperIA
 
-Aggiornato: 21 novembre 2026
+Aggiornato: 30 novembre 2026
 
-## Stato e vincolo APK
-Questo protocollo sostituisce le vecchie istruzioni per scaricare APK e importare Gemma. Il runtime locale Gemma/LiteRT-LM è stato rimosso e non deve essere testato o reinstallato.
+## Stato e vincolo APK — prevale su ogni nota storica
 
-Il 24 novembre 2026 l'utente ha autorizzato una deroga circoscritta: GitHub Actions può generare e installare APK **debug temporanei esclusivamente nell'emulatore CI** per eseguire i test strumentali delle microfasi 29–30. Questa autorizzazione non consente build release, firma, distribuzione, pubblicazione o installazione di APK intermedi su telefoni personali. L'APK definitivo resta bloccato fino al superamento del gate online e all'autorizzazione finale. I test su dispositivi fisici sono una verifica separata e non sono attestati dai test CI.
+**Non generare, compilare, caricare, distribuire o installare APK intermedi (debug o release), né APK strumentali, finché tutte le funzioni della chat online non sono implementate e verificate.** L'unica build APK sarà quella definitiva, dopo il superamento dei gate e la successiva autorizzazione.
 
+Le precedenti autorizzazioni temporanee del 24 novembre per APK debug in CI o per prove fisiche sono revocate. Le vecchie istruzioni ADB e i workflow di test che producono APK non sono procedure operative e non devono essere eseguiti.
 
-## Collaudo su telefono fisico — microfasi 29 e 30
+Fino ad allora sono consentiti:
+- test backend/unitari che non producano APK;
+- analisi statica del codice Android e test JVM che non richiedano packaging;
+- aggiornamento della documentazione e verifica delle dipendenze esterne senza attivare account, pagamenti, chiavi o deploy.
 
-Il 24 novembre 2026 l'utente ha scelto esplicitamente di aggiungere il collaudo su telefono Android fisico per aumentare l'affidabilità delle verifiche. È quindi autorizzata una build **debug temporanea, non release**, limitata a questa validazione. Non è un APK finale, non va pubblicato o distribuito ad altri.
+I test su Realme C75 e sugli altri dispositivi saranno pianificati soltanto dopo che il backend gratuito, il database persistente, il gateway/WAF, almeno un provider reale approvato e l'intero flusso chat saranno pronti. CI verde o test simulati non equivalgono a un collaudo end-to-end reale.
 
-Il workflow `android-physical-device-test-apks` genera e conserva per 3 giorni:
-- `app-debug.apk`: applicazione da installare sul telefono di prova;
-- `app-debug-androidTest.apk`: pacchetto dei test strumentali.
-
-### Procedura tecnica (serve un PC con Android Platform Tools/ADB)
-1. Scaricare entrambi gli APK dall'artifact `superia-physical-device-test-apks` della GitHub Actions run.
-2. Attivare temporaneamente Opzioni sviluppatore e Debug USB sul telefono, collegarlo al PC e autorizzare il computer.
-3. Verificare il collegamento con `adb devices`.
-4. Installare l'app e il pacchetto test:
-   `adb install -r app-debug.apk`
-   `adb install -r app-debug-androidTest.apk`
-5. Eseguire la suite strumentale:
-   `adb shell am instrument -w it.superiaprivata.app.test/androidx.test.runner.AndroidJUnitRunner`
-6. Per il test di riavvio processo, eseguire prima il metodo di preparazione, arrestare davvero il processo e poi il metodo di verifica:
-   `adb shell am instrument -w -e class it.superiaprivata.app.chat.ProcessRestartRecoveryInstrumentedTest#writePendingStateForProcessRestart it.superiaprivata.app.test/androidx.test.runner.AndroidJUnitRunner`
-   `adb shell am force-stop it.superiaprivata.app`
-   `adb shell am instrument -w -e class it.superiaprivata.app.chat.ProcessRestartRecoveryInstrumentedTest#verifyPendingStateAfterProcessRestart it.superiaprivata.app.test/androidx.test.runner.AndroidJUnitRunner`
-7. Salvare l'output integrale dei test, modello telefono, versione Android e commit testato. Rimuovere i due pacchetti debug al termine del collaudo.
-
-Se il PC non è disponibile, non improvvisare l'installazione del pacchetto test dal telefono: organizzare il test con ADB è necessario per lanciare in modo affidabile la suite strumentale.
-
-### Stato
-- Il run CI `45486302611` ha superato i test unitari Android ma **non ha eseguito alcun test strumentale**: l'emulatore non riusciva ad avviare il servizio Package Manager (`Can't find service: package`) durante l'installazione dell'APK. Non è un fallimento dimostrato del codice dei test.
-- La build fisica separata prepara i due APK temporanei; l'esito reale dipenderà dall'esecuzione sul dispositivo.
-- Microfasi 29 e 30 restano aperte fino alla registrazione dei risultati; il controllo su dispositivo fisico è ora parte del percorso di accettazione.
-- Nessuna build release, firma di distribuzione o pubblicazione è autorizzata.
+## Stato attuale
+- Il client Android online e il backend FastAPI sono presenti nel repository.
+- La suite backend è stata verificata con successo sul commit `1b52f69970df535403643ef22f2ca6dfb7cc7b5a`; la run è [46439873715](https://github.com/damianoavvocato-star/SuperIA/actions/runs/46439873715).
+- Non risultano provider reali, hosting o database persistente attivati.
+- Il pairing pubblico resta chiuso finché il gateway/WAF non sarà configurato e collaudato.
+- Nessun APK è stato generato durante il percorso corrente di chat online.
 
 ## Gate prima del test su telefono
 1. Backend HTTPS pubblicato su hosting verificato gratuito, senza carta o addebiti.
