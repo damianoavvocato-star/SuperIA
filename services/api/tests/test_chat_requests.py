@@ -288,3 +288,34 @@ def test_concurrent_claims_only_grant_one_lease(tmp_path):
     assert states == ["claimed", "processing"]
     assert len({result.get("lease_token") for result in results if result["state"] == "claimed"}) == 1
 
+
+
+def test_postgres_concurrent_claims_only_grant_one_lease():
+    database_url = os.environ.get("SUPERIA_TEST_POSTGRES_URL")
+    if not database_url:
+        pytest.skip("PostgreSQL integration service is not configured")
+
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    initialize_chat_request_store(database_url)
+    secret = "postgres-concurrent-claim-secret-at-least-32-chars"
+    device_id = str(uuid.uuid4())
+    request_id = str(uuid.uuid4())
+    messages = [{"role": "user", "content": "Claim concorrente PostgreSQL"}]
+    payload_hash = request_payload_hash(messages, None)
+    barrier = Barrier(2)
+
+    def claim():
+        barrier.wait(timeout=5)
+        return claim_chat_request(
+            database_url, device_id, request_id, payload_hash, secret
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        results = list(executor.map(lambda _: claim(), range(2)))
+
+    assert sorted(result["state"] for result in results) == ["claimed", "processing"]
+    claimed = [result for result in results if result["state"] == "claimed"]
+    assert len(claimed) == 1
+    assert claimed[0]["lease_token"]
