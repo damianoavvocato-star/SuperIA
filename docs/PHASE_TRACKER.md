@@ -1944,3 +1944,11 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - La CI verde verifica il backend su PostgreSQL temporaneo CI, non dimostra la persistenza di un database reale di staging/produzione.
 - Il gate pairing resta chiuso: `SUPERIA_PAIRING_EDGE_RATE_LIMIT_CONFIRMED` rimane `false` in `render.yaml`; nessun WAF/gateway è stato configurato o testato con HTTP 429.
 - Nessun account o servizio hosting/database/provider attivato, nessun deploy, nessun APK generato.
+
+
+## Aggiornamento audit hosting/database — 30 novembre 2026
+- Aggiornato `docs/FREE_HOSTING_AUDIT.md` con verifica delle fonti ufficiali: Prisma Postgres Free conferma 200.000 operazioni/mese, 2 GB, nessuna carta e stop query al limite; backup non inclusi. Aiven conferma 1 GB, 20 connessioni e spegnimento per inattività.
+- Valutati nuovi candidati: Reverhost non approvato (beta, 256 MB RAM, database 128 MB, dati non cifrati dal provider a riposo e localizzazione non sufficientemente chiara); Enzonic Deploy escluso per pausa dopo inattività, regione USA e piano/saldo con opzioni a pagamento.
+- Il documento registra solo valutazioni: nessun account, servizio, database, credenziale, collegamento GitHub o deploy è stato creato.
+- Commit audit hosting/database: `b161a1c1ab74927901c7a81c235674525d9c4436`.
+- La micro-fase 31 resta bloccata fino a una piattaforma approvata e a una verifica manuale senza metodo di pagamento; il gate 36 resta NON SUPERATO.
