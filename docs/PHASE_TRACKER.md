@@ -102,7 +102,7 @@ Finché anche un solo punto obbligatorio resta aperto, non generare né distribu
 ## Aggiornamento — identificativi e deduplicazione richieste chat
 - Ogni nuovo messaggio Android riceve un UUID stabile, conservato insieme al messaggio nell'archivio cifrato. Il retry riutilizza lo stesso UUID; se recupera una vecchia richiesta senza ID, assegna e salva l'ID prima di inviare.
 - Il backend associa ogni richiesta all'ID dispositivo autenticato e salva hash del payload, stato e risposta completata nel database condiviso configurato. La stessa coppia dispositivo/ID con payload differente viene rifiutata (HTTP 409); una richiesta già in elaborazione viene rifiutata (HTTP 409); una richiesta completata viene riprodotta dal registro senza invocare nuovamente il provider.
-- Gli errori prima del completamento rendono la richiesta riprovabile; i record in elaborazione hanno una lease di 30 minuti e il recupero della lease usa un aggiornamento condizionale atomico.
+- Gli errori prima del completamento rendono la richiesta riprovabile; i record in elaborazione hanno una lease di 2 minuti e il recupero della lease usa un aggiornamento condizionale atomico.
 - Test backend aggiunti per replay senza seconda chiamata al provider, conflitto di payload e isolamento tra dispositivi. Esito CI non ancora verificato.
 - Limite distribuito: questa protezione evita la duplicazione dopo che la risposta completata è stata registrata e blocca i duplicati durante l'elaborazione. Non può garantire exactly-once nel caso estremo in cui il provider abbia già generato la risposta ma il processo server si interrompa prima di registrarla nel database. La ripresa dello stream non riparte dal token interrotto: ritenta la richiesta con lo stesso ID.
 - Il registro usa lo stesso database configurato per l'autenticazione. Per produzione deve essere PostgreSQL persistente e condiviso tra tutte le istanze; SQLite locale resta soltanto per sviluppo/test.
@@ -419,7 +419,7 @@ Verificato il successo Android+Backend sul commit `82ca6606083bb5b656e4935f6eb17
 
 
 ### Continuità chat — disconnessione SSE
-Corretto il percorso server quando il client interrompe la connessione: la cancellazione asyncio rilascia subito il lease idempotente come `failed`, consentendo un nuovo claim con lo stesso request ID senza attendere i 30 minuti di timeout. Il lease token mantiene il fencing. La funzione di retry `failed` è già coperta da `test_failed_request_can_be_retried_once`; resta da aggiungere/eseguire una prova E2E di disconnessione ASGI e rete reale. Commit `96dc9e943864b328cc0f3dd5ff4d5b8ef68fd939`; Backend CI [45267609593](https://github.com/damianoavvocato-star/SuperIA/actions/runs/45267609593) completata con esito **SUCCESS**.
+Corretto il percorso server quando il client interrompe la connessione: la cancellazione asyncio rilascia subito il lease idempotente come `failed`, consentendo un nuovo claim con lo stesso request ID senza attendere i 2 minuti di timeout. Il lease token mantiene il fencing. La funzione di retry `failed` è già coperta da `test_failed_request_can_be_retried_once`; resta da aggiungere/eseguire una prova E2E di disconnessione ASGI e rete reale. Commit `96dc9e943864b328cc0f3dd5ff4d5b8ef68fd939`; Backend CI [45267609593](https://github.com/damianoavvocato-star/SuperIA/actions/runs/45267609593) completata con esito **SUCCESS**.
 
 
 ### Micro-fase 29 — payload esatto conservato per retry idempotente — 23 novembre 2026
@@ -2145,3 +2145,10 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Dopo un arresto improvviso del backend, una nuova istanza può quindi recuperare una richiesta abbandonata dopo circa 2 minuti dall'ultimo heartbeat, invece di attendere 30 minuti. Il token di fencing impedisce al vecchio proprietario di completare la richiesta dopo il recupero.
 - La modifica non risolve la finestra di incertezza del provider esterno: in caso di crash prima del salvataggio, la generazione può essere ripetuta. Il timeout più breve va verificato sotto carico reale prima della produzione.
 - Commit codice: `3cbf5bc12bc3340cebbad05dbc30e33e2e42c0a8`. CI da verificare; nessun provider reale, deploy, database remoto o APK.
+
+
+## Coerenza timeout lease e documentazione — 30 novembre 2026
+- Allineato il commento del percorso di cancellazione SSE al timeout effettivo di 2 minuti.
+- Aggiornati i riepiloghi operativi duplicati che riportavano ancora erroneamente 30 minuti.
+- Aggiunto un test esplicito che blocca regressioni del valore `PROCESSING_LEASE_SECONDS` rispetto a 120 secondi.
+- Commit codice/commento e test registrati nei commit successivi; CI non ancora verificata.
