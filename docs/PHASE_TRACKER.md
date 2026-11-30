@@ -50,7 +50,7 @@ Ambito: esclusivamente il repository SuperIA. Questo registro separa codice pres
 | 11 | Aree professionali | Non implementata | Moduli specialistici con fonti, limiti e verifiche specifiche. |
 | 12 | Ecosistema modelli/componenti | Registry documentale | Gestione operativa di componenti, versioni, dipendenze, licenze e compatibilità. |
 | 13 | App unica e interfacce | UI Android di base | Completare interfaccia unificata, conversazione persistente, progetti, accessibilità e gestione dispositivi. |
-| 14 | Privacy e sicurezza | Protezioni parziali | Threat model, rate limiting, retention, export/cancellazione, isolamento, minimizzazione log e test di sicurezza. |
+| 14 | Privacy e sicurezza | Protezioni parziali | Threat model, calibrazione rate limit chat, protezione edge/IP per pairing, retention, export/cancellazione, isolamento, minimizzazione log e test di sicurezza. |
 | 15 | Collaudo e distribuzione | Non chiusa; APK bloccato | Test unitari/integrati, prove su telefoni reali, sicurezza, prestazioni e verifica online end-to-end. Solo dopo autorizzare l'unica build APK definitiva. |
 
 ## Chat online: checklist obbligatoria prima dell'APK
@@ -1868,3 +1868,6 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Backend tests run `46367619335`, commit codice `ea6ced791627af57121abcae8352debe665437aa`: **success**.
 - Risultato pytest: **196 passed, 1 warning**. Il job ha avviato il servizio PostgreSQL CI e completato la suite; il test del contatore rate limit PostgreSQL è incluso.
 - La documentazione è stata poi allineata al vincolo attuale: commit `f09f7be8fcf2f11ebdf7d0c36481b41b068dcd8a`. Le vecchie autorizzazioni per APK debug temporanei del 24 novembre sono revocate.
+
+
+- Stato Fase 14 aggiornato: il rate limit condiviso per chat è presente e testato in CI; restano da calibrare le soglie e da configurare/provare la protezione edge/IP del pairing.
