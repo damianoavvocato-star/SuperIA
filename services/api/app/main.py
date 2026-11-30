@@ -14,9 +14,10 @@ from app.providers.free_router import FreeOnlyRouter, NoFreeProviderAvailable
 from app.chat_requests import claim_chat_request, complete_chat_request, fail_chat_request, initialize_chat_request_store, refresh_chat_request_lease, request_payload_hash
 from app.schemas import ChatRequest
 from app.database import connect_database, validate_deployment_database_url
-from app.rate_limits import consume_rate_limit
+from app.rate_limits import consume_rate_limit, initialize_rate_limit_store
 from app.provider_probe_state import (
     has_fresh_provider_probe,
+    initialize_provider_probe_store,
     invalidate_provider_probes,
     record_provider_probe,
 )
@@ -155,6 +156,7 @@ async def readiness(_: None = Depends(require_admin_token)) -> JSONResponse:
     provider_configuration = "not_checked"
     upstream_provider_probe = "not_confirmed"
     chat_idempotency = "not_configured"
+    shared_stores = "unavailable"
 
     try:
         database_url = _auth_database_path()
@@ -166,6 +168,12 @@ async def readiness(_: None = Depends(require_admin_token)) -> JSONResponse:
                 device_auth_status = "ok"
             except Exception:
                 device_auth_status = "schema_missing"
+            try:
+                initialize_rate_limit_store(database_url)
+                initialize_provider_probe_store(database_url)
+                shared_stores = "ok"
+            except Exception:
+                shared_stores = "unavailable"
     except Exception:
         database_status = "unavailable"
         device_auth_status = "not_checked"
@@ -222,6 +230,7 @@ async def readiness(_: None = Depends(require_admin_token)) -> JSONResponse:
         database_status == "ok"
         and device_auth_status == "ok"
         and chat_idempotency == "ok"
+        and shared_stores == "ok"
         and provider_configuration == "configured_not_probed"
         and upstream_provider_probe == "fresh_probe_passed"
     )
@@ -233,6 +242,7 @@ async def readiness(_: None = Depends(require_admin_token)) -> JSONResponse:
             "database": database_status,
             "device_auth": device_auth_status,
             "chat_idempotency": chat_idempotency,
+            "shared_stores": shared_stores,
             "provider_configuration": provider_configuration,
             "upstream_provider_probe": upstream_provider_probe,
         },
