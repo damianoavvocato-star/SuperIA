@@ -1880,5 +1880,5 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - `/api/v1/readiness` richiede ora una probe persistita e recente per un provider ancora disponibile e configurato. La vecchia variabile manuale `SUPERIA_UPSTREAM_PROVIDER_PROBE_CONFIRMED` non è più usata.
 - Test aggiunti per scadenza, mismatch modello/fingerprint e timestamp futuri; test probe API aggiornato con identità fake verificabile.
 - CI intermedia sul commit `c7dba83beb7cfc8919957d3a2469f763f2678593`: run `46368036030` **success**, 196 passed, 1 warning. Questa run precede l'ultimo test database e la correzione finale del gate readiness.
-- CI sul commit finale `61f28fb23a716260d33008491006dcbe51e3fc0d`: run `46368092119` in verifica; non dichiarare l'intera modifica superata finché non termina.
+- CI sul commit codice `61f28fb23a716260d33008491006dcbe51e3fc0d`: run `46368092119` **success**, 198 passed, 1 warning; include i test di persistenza, scadenza e binding della probe.
 - La probe non è stata eseguita su alcun provider reale. Nessun provider/account/chiave o servizio esterno è stato creato o attivato.
