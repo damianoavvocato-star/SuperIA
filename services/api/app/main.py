@@ -173,11 +173,11 @@ async def readiness(_: None = Depends(require_admin_token)) -> JSONResponse:
             device_auth_status = "schema_missing"
         try:
             initialize_rate_limit_store(database_url)
-                initialize_provider_probe_store(database_url)
-                prune_rate_limit_store(database_url)
-                shared_stores = "ok"
-            except Exception:
-                shared_stores = "unavailable"
+            initialize_provider_probe_store(database_url)
+            prune_rate_limit_store(database_url)
+            shared_stores = "ok"
+        except Exception:
+            shared_stores = "unavailable"
     except Exception:
         database_status = "unavailable"
         device_auth_status = "not_checked"
