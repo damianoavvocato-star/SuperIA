@@ -1109,6 +1109,29 @@ def test_admin_provider_probe_requires_admin_token(auth_environment):
     assert response.status_code == 401
 
 
+def test_admin_provider_probe_sanitizes_upstream_failure(auth_environment):
+    class FailingProvider(FakeProvider):
+        async def chat(self, messages, model=None):
+            self.chat_calls += 1
+            raise RuntimeError("sensitive-upstream-detail-and-api-key")
+
+    fake = FailingProvider()
+    app.dependency_overrides[get_provider] = lambda: fake
+    try:
+        client = TestClient(app, headers={"Authorization": "Bearer admin-secret-token-123456"})
+        response = client.post("/api/v1/admin/provider-probe")
+        assert response.status_code == 503
+        assert response.json() == {
+            "status": "unavailable",
+            "probe": "failed",
+            "detail": "La prova del provider non è riuscita.",
+        }
+        assert "sensitive-upstream-detail-and-api-key" not in response.text
+        assert fake.chat_calls == 1
+    finally:
+        app.dependency_overrides[get_provider] = lambda: FakeProvider()
+
+
 def test_readiness_does_not_confuse_local_provider_state_with_upstream_probe(auth_environment, monkeypatch):
     from app.providers.free_router import FreeOnlyRouter
 
