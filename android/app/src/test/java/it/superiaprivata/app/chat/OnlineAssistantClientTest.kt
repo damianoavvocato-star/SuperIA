@@ -688,6 +688,15 @@ class OnlineAssistantClientTest {
 
 
     @Test
+    fun backendHttpErrorBodyIsReadOnlyUpToConfiguredByteLimit() {
+        val oversized = ByteArrayInputStream("x".repeat(100_000).toByteArray(Charsets.UTF_8))
+        val bounded = readBoundedHttpErrorBody(oversized)
+        assertEquals(MAX_HTTP_ERROR_BODY_BYTES, bounded.toByteArray(Charsets.UTF_8).size)
+        assertEquals("x".repeat(MAX_HTTP_ERROR_BODY_BYTES), bounded)
+        assertEquals(100_000 - MAX_HTTP_ERROR_BODY_BYTES, oversized.available())
+    }
+
+    @Test
     fun streamingRejectsSuccessfulHttpResponseWithNonSseContentType() {
         val fakeConnection = object : HttpURLConnection(URL("https://example.test/api/v1/chat/stream")) {
             override fun connect() {}
