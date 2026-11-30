@@ -1891,3 +1891,12 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Commit: `474d6f4185768aae8673754dca25aa67f928a24b`, `7f8cc29229d41802cc206dffe27b3c6d0a289791`, `2d6090f13c5f7444a9b0357783d73d26e64e3fb3`, `557e7c983a32f3affefe4d9ec9d9214f9819098d`, `f0a6cadb3d26d2bf8aeb59f030503f3327418c12`, `6e3af44cb6ca9bff84b2ddb5694e503dbbadcc76`.
 - Stato CI dei commit più recenti: al momento della registrazione non risultano status pubblicati; non dichiarare i test superati finché la run backend non è verificata.
 - Nessun PostgreSQL persistente provisionato, nessun deploy, nessun provider reale interrogato/attivato e nessun APK generato.
+
+
+## Idempotenza chat senza DDL nel percorso di invio — 30 novembre 2026
+- `claim_chat_request()` non crea più tabelle né applica migrazioni durante ogni messaggio: lo schema e la migrazione compatibile di `chat_requests` sono predisposti dal controllo amministrativo `/api/v1/readiness`.
+- Se l'archivio idempotenza non è disponibile, `POST /api/v1/chat/stream` restituisce HTTP 503 con messaggio sanitizzato invece di propagare un errore database non gestito.
+- I test unitari inizializzano esplicitamente lo schema prima dei claim; aggiunta regressione API per il 503 fail-closed. Nessun test CI del nuovo insieme di commit è ancora confermato: status GitHub non pubblicati al momento dell'aggiornamento.
+- Commit aggiuntivi: `c2f4347d4fc3207afd8c7785e247e1bc5459f388`, `071b7572d2252ea5882e4196215861c345ae89a3`, `8dcf8a0048b1c334526cd92486253a6eaa974d64`, `ac82a886c439aa2893be7d851a32c0d1ca6478f8`, `9301d1f5338968e4146c6545a073f0caaa0949bf`.
+- Il readiness ora prepara tutti e tre gli archivi condivisi: `chat_requests`, `rate_limit_counters`, `provider_probe_results`. PostgreSQL persistente reale e deploy restano non configurati.
+- Nessun APK generato; nessun provider o servizio esterno attivato.
