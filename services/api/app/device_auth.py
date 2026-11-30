@@ -63,7 +63,7 @@ def issue_device_token(database_path: str, device_name: str) -> dict[str, object
 def validate_device_token(database_path: str, token: str) -> bool:
     if not token:
         return False
-    initialize_auth_store(database_path)
+    # Auth schema is provisioned by pairing/admin setup, never by request-time validation.
     token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
     now = int(time.time())
     with closing(_connect(database_path)) as connection:
@@ -122,7 +122,7 @@ def device_id_for_token(database_path: str, token: str) -> str | None:
     """Return the authenticated device ID without exposing token hashes."""
     if not token:
         return None
-    initialize_auth_store(database_path)
+    # Auth schema is provisioned by pairing/admin setup, never by request-time validation.
     token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
     now = int(time.time())
     with closing(_connect(database_path)) as connection:
