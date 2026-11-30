@@ -1935,3 +1935,12 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Nessun gateway/WAF è stato configurato, nessun flag di produzione è stato impostato e nessun pairing pubblico è stato abilitato.
 - Stato CI: da verificare; nessuno stato di esecuzione è ancora confermato.
 - Nessun deploy, database persistente, provider reale o APK attivato/generato.
+
+
+## Verifica CI e correzione import retention — 30 novembre 2026
+- La run GitHub Actions `Backend tests` #1292 sul commit `009d6be029e35bf704d0c4a09dda16aea557638e` è terminata con esito `success`.
+- La suite completa `PYTHONPATH=services/api pytest -q services/api/tests` è stata eseguita dopo l'installazione delle dipendenze e l'avvio del servizio PostgreSQL 16 della CI; tutti gli step del job sono conclusi con successo.
+- Corretto l'import mancante di `connect_database` in `services/api/tests/test_api.py`, che impediva la raccolta/esecuzione del test PostgreSQL retention.
+- La CI verde verifica il backend su PostgreSQL temporaneo CI, non dimostra la persistenza di un database reale di staging/produzione.
+- Il gate pairing resta chiuso: `SUPERIA_PAIRING_EDGE_RATE_LIMIT_CONFIRMED` rimane `false` in `render.yaml`; nessun WAF/gateway è stato configurato o testato con HTTP 429.
+- Nessun account o servizio hosting/database/provider attivato, nessun deploy, nessun APK generato.
