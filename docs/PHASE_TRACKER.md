@@ -2107,3 +2107,11 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Commit codice: `f6622dc7fe30be999a52c137f0da0e217c744c17`.
 - I test esistenti di rollback sono già presenti; esito CI per questo nuovo commit da verificare. Nessun test viene dichiarato superato in questa fase.
 - Nessun pool globale introdotto; nessun database remoto, provider reale, deploy o APK attivato/generato.
+
+
+## Test chiusura connessione se rollback fallisce — 30 novembre 2026
+- Aggiunto un test unitario con connessione simulata: se il rollback solleva un'eccezione, il context manager deve comunque chiamare `close()` e propagare l'errore.
+- Il test copre il ramo `finally` introdotto nel context manager e completa i test d'integrazione rollback SQLite/PostgreSQL già presenti.
+- Commit test: `177feee42e6c904aadb105a4b0778bf61f306d50`.
+- Stato CI non ancora pubblicato al momento dell'aggiornamento; nessun esito viene dichiarato.
+- Nessun provider reale, database remoto, deploy o APK attivato/generato.
