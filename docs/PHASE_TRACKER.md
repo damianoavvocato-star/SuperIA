@@ -21,7 +21,7 @@ Ambito: esclusivamente il repository SuperIA. Questo registro separa codice pres
 - Inferenza AI esclusivamente online. Gemma/LiteRT-LM e il runtime locale sono stati rimossi dal progetto Android.
 - Cronologia e memoria di progetto restano cifrate localmente; al backend si invia soltanto il contesto necessario.
 - SuperIA resta indipendente da Editore Foto e Video IA e Imperium_Italia.
-- Eccezione autorizzata il 24 novembre 2026: sono consentiti esclusivamente APK debug temporanei, generati e installati da GitHub Actions su emulatore per test strumentali delle microfasi 29–30. Vietati firma release, distribuzione e pubblicazione; l'APK definitivo resta bloccato fino al gate finale.
+- Nota storica: il 24 novembre 2026 era stata autorizzata un'eccezione limitata per APK debug temporanei in CI; tale eccezione è stata revocata il 30 novembre e non è più valida.
 
 ## Stato generale verificato
 - Repository: https://github.com/damianoavvocato-star/SuperIA, branch predefinito main.
@@ -29,7 +29,7 @@ Ambito: esclusivamente il repository SuperIA. Questo registro separa codice pres
 - Backend: prototipo FastAPI, autenticazione per dispositivo, pairing, revoca, endpoint chat e stato provider; non è pubblicato in produzione.
 - Provider: router free-only presente, provider disabilitati per default; nessun provider di produzione è stato attivato o verificato su account reale.
 - Hosting e database: nessun servizio di produzione creato o collegato; i candidati gratuiti restano da verificare prima della registrazione.
-- CI Android: workflow ordinario limitato ai test JVM rapidi; la suite strumentale su emulatore è disattivata nei push/PR e può essere avviata solo manualmente con `run_instrumented=true`. Il job APK temporanei è stato rimosso.
+- CI Android: workflow ordinario limitato ai test JVM rapidi; la suite strumentale su emulatore è disattivata; non avviare build APK né test che li impacchettano prima del completamento della chat online.
 - Non dichiarare un esito CI successivo a tale modifica senza una run verificata. Nessun APK va prodotto durante il completamento della chat online.
 
 ## Stato delle 16 fasi
@@ -67,7 +67,7 @@ Ambito: esclusivamente il repository SuperIA. Questo registro separa codice pres
 11. Test end-to-end completati su backend e dispositivi Android reali.
 12. Documentazione aggiornata e tutti i gate superati.
 
-Finché anche un solo punto obbligatorio resta aperto, non generare né distribuire l'APK definitivo. Restano consentiti soltanto gli APK debug temporanei in CI già autorizzati per i test strumentali 29–30.
+Finché anche un solo punto obbligatorio resta aperto, non generare né distribuire l'APK definitivo. Non sono consentiti APK debug, release o distribuzione prima del completamento della chat online.
 
 ## Sicurezza del backend
 - SUPERIA_PAIRING_EDGE_RATE_LIMIT_CONFIRMED=true è soltanto un gate di configurazione: non implementa il rate limiting. Non abilitarlo in produzione finché la protezione effettiva non è configurata e provata sul gateway/WAF.
@@ -682,7 +682,7 @@ Ambito: esclusivamente il repository SuperIA. Questo registro separa codice pres
 - Inferenza AI esclusivamente online. Gemma/LiteRT-LM e il runtime locale sono stati rimossi dal progetto Android.
 - Cronologia e memoria di progetto restano cifrate localmente; al backend si invia soltanto il contesto necessario.
 - SuperIA resta indipendente da Editore Foto e Video IA e Imperium_Italia.
-- Eccezione autorizzata il 24 novembre 2026: sono consentiti esclusivamente APK debug temporanei, generati e installati da GitHub Actions su emulatore per test strumentali delle microfasi 29–30. Vietati firma release, distribuzione e pubblicazione; l'APK definitivo resta bloccato fino al gate finale.
+- Nota storica: il 24 novembre 2026 era stata autorizzata un'eccezione limitata per APK debug temporanei in CI; tale eccezione è stata revocata il 30 novembre e non è più valida.
 
 ## Stato generale verificato
 - Repository: https://github.com/damianoavvocato-star/SuperIA, branch predefinito main.
@@ -728,7 +728,7 @@ Ambito: esclusivamente il repository SuperIA. Questo registro separa codice pres
 11. Test end-to-end completati su backend e dispositivi Android reali.
 12. Documentazione aggiornata e tutti i gate superati.
 
-Finché anche un solo punto obbligatorio resta aperto, non generare né distribuire l'APK definitivo. Restano consentiti soltanto gli APK debug temporanei in CI già autorizzati per i test strumentali 29–30.
+Finché anche un solo punto obbligatorio resta aperto, non generare né distribuire l'APK definitivo. Non sono consentiti APK debug, release o distribuzione prima del completamento della chat online.
 
 ## Sicurezza del backend
 - SUPERIA_PAIRING_EDGE_RATE_LIMIT_CONFIRMED=true è soltanto un gate di configurazione: non implementa il rate limiting. Non abilitarlo in produzione finché la protezione effettiva non è configurata e provata sul gateway/WAF.
@@ -742,7 +742,7 @@ Finché anche un solo punto obbligatorio resta aperto, non generare né distribu
 - Distinguere sempre codice presente, test CI superato, test reale superato e funzione pronta.
 - Non attribuire percentuali globali arbitrarie alle fasi.
 - Non dichiarare un servizio online operativo finché non è pubblicato e testato.
-- Non generare APK release né distribuire build. Unica eccezione autorizzata il 24 novembre 2026: APK debug temporanei esclusivamente in CI/emulatore per test strumentali delle microfasi 29–30; nessuna installazione su telefoni personali e nessuna pubblicazione.
+- Non generare APK release né distribuire build. Le precedenti autorizzazioni per APK debug temporanei sono revocate dal 30 novembre 2026.
 
 ## Aggiornamento 21 novembre 2026 — streaming chat
 - Backend: endpoint SSE autenticato `/api/v1/chat/stream` aggiunto.
@@ -1858,3 +1858,7 @@ Corretto il percorso server quando il client interrompe la connessione: la cance
 - Il rate limiting non risolve da solo abuso distribuito di più dispositivi; le soglie sono iniziali e andranno calibrate con telemetria minimizzata prima del rilascio.
 - Nessun PostgreSQL persistente di produzione è stato provisionato o collegato; il PostgreSQL CI è effimero e serve solo per test. Nessun provider reale è stato interrogato o attivato.
 - Vincolo aggiornato: nessun APK, nemmeno debug/CI, prima che la chat online sia completa e pronta per il collaudo concordato.
+
+
+## Chiarimento vincolante — 30 novembre 2026
+Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono revocate. Da questa data non avviare workflow Android che generano APK, build debug/release o test strumentali che li impacchettano, fino a quando la chat online non sarà completa e pronta per il collaudo concordato.
