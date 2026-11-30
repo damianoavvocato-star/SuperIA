@@ -2089,3 +2089,13 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Commit test: `2c121fa10f4f3899e798878808e6e1429e03e3e3`.
 - CI dei nuovi test readiness ancora in corso al momento dell'aggiornamento; verificare il risultato prima di considerare conclusa la microfase.
 - Nessun database remoto creato, nessun provider reale contattato, nessun deploy o APK.
+
+
+## Bootstrap autenticazione e rollback transazioni — 30 novembre 2026
+- CI run `46514004838` per il test di provisioning dello schema autenticazione in readiness: **success**.
+- CI run `46513977440` per la correzione della struttura readiness: **success**.
+- La run `46513961242` sul commit intermedio `abace16` era fallita per un errore di indentazione introdotto nella modifica successiva; la correzione è nel commit `b97c8733bc56643f6b0389e69f4f1c56cdbc407f`, verificato con CI verde.
+- Aggiunti test SQLite e PostgreSQL (quest'ultimo eseguito quando è configurato il servizio CI) per garantire che le operazioni non confermate vengano annullate quando una connessione viene chiusa dopo un'eccezione.
+- Commit test rollback: `b112e1efddd07f71a29a18f004dfc52cac42cce5`.
+- La gestione connessioni resta intenzionalmente una connessione breve per operazione: non introdotto un pool globale, che sarebbe rischioso da condividere tra istanze/serverless e non è giustificato senza dati di carico e limiti del database remoto.
+- Nessun provider reale contattato, nessun DB remoto o servizio creato, nessun deploy o APK.
