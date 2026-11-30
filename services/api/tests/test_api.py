@@ -312,6 +312,25 @@ def test_stream_request_id_rejects_an_already_processing_duplicate(auth_environm
     assert "già in elaborazione" in response.json()["detail"]
 
 
+def test_stream_returns_503_when_idempotency_store_is_unavailable(auth_environment, monkeypatch):
+    import app.main as api_module
+
+    _, token_data = auth_environment
+
+    def unavailable(*args, **kwargs):
+        raise RuntimeError("database schema unavailable")
+
+    monkeypatch.setattr(api_module, "claim_chat_request", unavailable)
+    client = TestClient(app, headers={"Authorization": "Bearer " + token_data["access_token"]})
+    response = client.post("/api/v1/chat/stream", json={
+        "request_id": "a9a2fd12-ec9c-4a1d-b8c8-4f7d3c8f4a1e",
+        "messages": [{"role": "user", "content": "Archivio non disponibile"}],
+    })
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Archivio delle richieste chat temporaneamente non disponibile."
+
+
 def test_stream_idempotency_response_is_encrypted_in_database(auth_environment):
     import sqlite3
 
