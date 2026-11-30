@@ -1987,3 +1987,12 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Commit: `3ee96756f6b31c269575cc920822e2d256e38cbb`.
 - Nessuna run CI è stata avviata o dichiarata per questo commit. La compilazione Kotlin degli androidTest non equivale all'esecuzione di test strumentali.
 - Il workflow strumentale potrà essere reintrodotto solo dopo che la chat online sarà pronta e secondo autorizzazione esplicita dell'utente.
+
+## Correzione dimensione frame SSE Android — 30 novembre 2026
+- Individuata un'incompatibilità nel percorso di recupero: il replay idempotente inviava l'intera risposta completata in un singolo evento SSE, mentre il parser Android limita ogni evento a 64 KiB; inoltre un adapter provider poteva inoltrare un singolo delta molto grande.
+- Il backend ora suddivide sia i delta live sia il replay in frame con contenuto UTF-8 massimo di 8 KiB, preservando l'ordine e senza spezzare caratteri multibyte. Il limite più prudente tiene conto anche dell'espansione dovuta all'escaping JSON.
+- Aggiunto test di regressione con una risposta Unicode da 80 KiB: verifica ricostruzione esatta sia dello stream iniziale sia del replay, dimensione massima dei frame e singola chiamata al provider.
+- Commit backend: `feafbd1298b0d1ffce7336548a544674ec4b1016`, `b562f20e01b0407412c00e10d0e47f68cdc4cfb9`, `0b4c5e73002d3cddbf047493ead3c2dd423344cd`, `d39fa9f842b41332651d172276f10c9e5c9eb518`, `66f4310ed194402bce3f320fac81f937be461eea`.
+- Commit test: `c7c4970681d2f39ded4166ea54547d9641781d65`, `0e024c31f3b8acb274b3fc203875a4f07c7392c8`.
+- Verificato su GitHub che il codice e il test sono presenti su `main`. Al momento della verifica non risultano status CI associati all'ultimo commit: il test è aggiunto ma **non dichiarato superato**.
+- Nessun APK, test strumentale, deploy, account esterno, provider reale o credenziale è stato creato/attivato.
