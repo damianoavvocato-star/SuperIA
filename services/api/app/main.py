@@ -590,7 +590,7 @@ async def chat_stream(
         except asyncio.CancelledError:
             # A disconnected client cancels the streaming task. Release its
             # lease immediately so the same persisted request ID can be retried
-            # without waiting for the 30-minute stale-lease timeout.
+            # without waiting for the two-minute stale-lease timeout.
             if request_id and not completed:
                 fail_chat_request(database_url, device_id, request_id, lease_token or '')
             raise
