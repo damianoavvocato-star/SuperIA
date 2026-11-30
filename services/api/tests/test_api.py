@@ -1377,3 +1377,40 @@ def test_admin_provider_probe_reports_no_free_provider_without_leaking_details(a
         assert "private provider diagnostic" not in response.text
     finally:
         app.dependency_overrides[get_provider] = lambda: FakeProvider()
+
+
+def test_failed_admin_provider_probe_invalidates_previous_success(auth_environment):
+    from app.provider_probe_state import (
+        has_fresh_provider_probe,
+        initialize_provider_probe_store,
+        record_provider_probe,
+    )
+
+    database, _ = auth_environment
+    initialize_provider_probe_store(database)
+    record_provider_probe(
+        database, "fake", "fake-local",
+        hashlib.sha256(b"fake:fake-local:test").hexdigest(),
+    )
+
+    class FailingProvider(FakeProvider):
+        async def chat(self, messages, model=None):
+            self.chat_calls += 1
+            raise RuntimeError("upstream unavailable")
+
+    app.dependency_overrides[get_provider] = lambda: FailingProvider()
+    try:
+        client = TestClient(
+            app,
+            headers={"Authorization": "Bearer admin-secret-token-123456"},
+        )
+        response = client.post("/api/v1/admin/provider-probe")
+        assert response.status_code == 503
+        assert not has_fresh_provider_probe(
+            database,
+            "fake",
+            "fake-local",
+            hashlib.sha256(b"fake:fake-local:test").hexdigest(),
+        )
+    finally:
+        app.dependency_overrides[get_provider] = lambda: FakeProvider()
