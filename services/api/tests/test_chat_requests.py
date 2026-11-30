@@ -319,3 +319,50 @@ def test_postgres_concurrent_claims_only_grant_one_lease():
     claimed = [result for result in results if result["state"] == "claimed"]
     assert len(claimed) == 1
     assert claimed[0]["lease_token"]
+
+
+def test_stale_request_recovers_from_persistent_store_after_module_restart(tmp_path, monkeypatch):
+    import importlib
+    import app.chat_requests as store
+
+    database = str(tmp_path / "restart-recovery.sqlite3")
+    initialize_chat_request_store(database)
+    secret = "restart-recovery-secret-at-least-32-characters"
+    messages = [{"role": "user", "content": "Recupero dopo riavvio"}]
+    payload_hash = request_payload_hash(messages, None)
+    clock = [4_000_000]
+    monkeypatch.setattr(store.time, "time", lambda: clock[0])
+
+    original = store.claim_chat_request(
+        database, "device-restart", "request-restart", payload_hash, secret
+    )
+    assert original["state"] == "claimed"
+
+    # Simulate a fresh backend process: module-level state is discarded while
+    # the SQLite file remains the shared persistent store.
+    restarted_store = importlib.reload(store)
+    monkeypatch.setattr(restarted_store.time, "time", lambda: clock[0])
+    clock[0] += restarted_store.PROCESSING_LEASE_SECONDS + 1
+
+    recovered = restarted_store.claim_chat_request(
+        database, "device-restart", "request-restart", payload_hash, secret
+    )
+    assert recovered["state"] == "claimed"
+    assert recovered["lease_token"] != original["lease_token"]
+
+    assert restarted_store.complete_chat_request(
+        database, "device-restart", "request-restart",
+        "Risposta recuperata", "restart-model", "restart-provider",
+        secret, str(original["lease_token"]),
+    ) is False
+    assert restarted_store.complete_chat_request(
+        database, "device-restart", "request-restart",
+        "Risposta recuperata", "restart-model", "restart-provider",
+        secret, str(recovered["lease_token"]),
+    ) is True
+
+    replay = restarted_store.claim_chat_request(
+        database, "device-restart", "request-restart", payload_hash, secret
+    )
+    assert replay["state"] == "completed"
+    assert replay["content"] == "Risposta recuperata"
