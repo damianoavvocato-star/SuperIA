@@ -2123,3 +2123,11 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Commit test: `9c14a215209d17b760c85838d54e6c5db05109d9`.
 - CI non ancora verificata per questo commit. Il test non dimostra ancora la persistenza su un database remoto di produzione né il recupero dopo riavvio reale del backend.
 - Nessun provider reale contattato, nessun servizio remoto creato, nessun deploy o APK.
+
+
+## Recupero richiesta persistente dopo riavvio backend — 30 novembre 2026
+- Aggiunto un test che simula la perdita dello stato di processo ricaricando il modulo backend, mantenendo intatto il database SQLite su file.
+- Dopo la scadenza della lease, il nuovo processo logico recupera la richiesta con un token di proprietà nuovo; il vecchio proprietario non può completarla, mentre il nuovo può registrare la risposta cifrata e riprodurla tramite un nuovo accesso al database.
+- Commit test: `f39de7f4b1bf9974a1374f734e6899bfa9cf58d1`.
+- Il test verifica la persistenza locale su file e il recupero della lease; non sostituisce un test su PostgreSQL remoto condiviso né un riavvio reale del servizio distribuito. In caso di crash, una richiesta resta in stato processing fino alla scadenza della lease (30 minuti dall'ultimo heartbeat); la generazione può quindi dover essere ripetuta. Exactly-once con provider esterno non è garantibile nella finestra tra risposta upstream e commit sul database.
+- CI per questo commit non ancora verificata. Nessun provider reale contattato, nessun servizio remoto creato, nessun deploy o APK.
