@@ -695,8 +695,13 @@ class OnlineAssistantClientTest {
             override fun disconnect() {}
             override fun getOutputStream() = ByteArrayOutputStream()
             override fun getInputStream() = ByteArrayInputStream(
-                "event: delta\\ndata: {\\"text\\":\\"not an SSE response\\"}\\n\\nevent: done\\ndata: {}\\n\\n"
-                    .toByteArray(Charsets.UTF_8)
+                """event: delta
+data: {"text":"not an SSE response"}
+
+event: done
+data: {}
+
+""".toByteArray(Charsets.UTF_8)
             )
             override fun getResponseCode(): Int = 200
             override fun getContentType(): String = "text/html; charset=utf-8"
