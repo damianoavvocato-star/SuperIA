@@ -3,8 +3,29 @@ package it.superiaprivata.app.chat
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
+import java.io.ByteArrayInputStream
 
 class ChatHistoryValidationTest {
+    @Test
+    fun boundedArchiveReaderAcceptsExactLimitAndRejectsOneByteOver() {
+        val exact = ByteArray(1024) { 7 }
+        assertEquals(exact.size, readBytesAtMost(ByteArrayInputStream(exact), exact.size).size)
+        assertThrows(IllegalArgumentException::class.java) {
+            readBytesAtMost(ByteArrayInputStream(exact + byteArrayOf(1)), exact.size)
+        }
+    }
+
+    @Test
+    fun boundedGzipReaderRejectsExpandedPayloadOverLimit() {
+        val expanded = ByteArray(1024) { 65 }
+        val compressed = java.io.ByteArrayOutputStream().also { output ->
+            java.util.zip.GZIPOutputStream(output).use { it.write(expanded) }
+        }.toByteArray()
+        assertThrows(IllegalArgumentException::class.java) {
+            gunzipBytesAtMost(compressed, expanded.size - 1)
+        }
+    }
+
     @Test
     fun acceptsOnlySupportedPersistedConversationRoles() {
         validatePersistedChatLines(
