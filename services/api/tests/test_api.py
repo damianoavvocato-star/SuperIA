@@ -778,7 +778,8 @@ def test_admin_readiness_stays_degraded_without_chat_idempotency_key(tmp_path, m
 
     assert response.status_code == 503
     assert response.json()["chat_idempotency"] == "not_configured"
-    assert response.json()["provider_configuration"] == "available"
+    assert response.json()["provider_configuration"] == "configured_not_probed"
+    assert response.json()["upstream_provider_probe"] == "not_confirmed"
     assert response.json()["status"] == "degraded"
 
 
@@ -810,14 +811,17 @@ def test_admin_readiness_is_ready_only_with_configured_free_provider(tmp_path, m
     finally:
         get_provider.cache_clear()
 
-    assert response.status_code == 200
+    # A configured provider is not proof of working upstream credentials or quota.
+    # Readiness must remain closed until an explicit, successful admin probe is attested.
+    assert response.status_code == 503
     assert response.json() == {
-        "status": "ready",
+        "status": "degraded",
         "process": "ok",
         "database": "ok",
         "device_auth": "ok",
         "chat_idempotency": "ok",
-        "provider_configuration": "available",
+        "provider_configuration": "configured_not_probed",
+        "upstream_provider_probe": "not_confirmed",
     }
     assert "test-provider-key" not in response.text
     assert "test-account" not in response.text
@@ -989,6 +993,7 @@ def test_admin_readiness_is_degraded_when_no_free_provider_is_configured(tmp_pat
         "device_auth": "ok",
         "chat_idempotency": "not_configured",
         "provider_configuration": "none_configured",
+        "upstream_provider_probe": "not_confirmed",
     }
 
 
@@ -1140,14 +1145,15 @@ def test_readiness_does_not_confuse_local_provider_state_with_upstream_probe(aut
     monkeypatch.delenv("SUPERIA_UPSTREAM_PROVIDER_PROBE_CONFIRMED", raising=False)
     env = {
         "SUPERIA_FREE_ONLY": "true",
-        "SUPERIA_PROVIDER_GROQ_APPROVED_FREE": "true",
-        "SUPERIA_PROVIDER_GROQ_NO_PAYMENT_METHOD": "true",
-        "SUPERIA_PROVIDER_GROQ_HARD_STOP": "true",
-        "SUPERIA_PROVIDER_GROQ_NO_FIAT_BILLING": "true",
-        "SUPERIA_PROVIDER_GROQ_DATA_POLICY_APPROVED": "true",
-        "SUPERIA_PROVIDER_GROQ_API_KEY": "test-key-not-returned",
-        "SUPERIA_PROVIDER_GROQ_MODEL": "openai/gpt-oss-120b",
-        "SUPERIA_PROVIDER_GROQ_FREE_MODEL_IDS": "openai/gpt-oss-120b",
+        "SUPERIA_PROVIDER_CLOUDFLARE_APPROVED_FREE": "true",
+        "SUPERIA_PROVIDER_CLOUDFLARE_NO_PAYMENT_METHOD": "true",
+        "SUPERIA_PROVIDER_CLOUDFLARE_HARD_STOP": "true",
+        "SUPERIA_PROVIDER_CLOUDFLARE_NO_FIAT_BILLING": "true",
+        "SUPERIA_PROVIDER_CLOUDFLARE_DATA_POLICY_APPROVED": "true",
+        "SUPERIA_PROVIDER_CLOUDFLARE_API_KEY": "test-key-not-returned",
+        "SUPERIA_PROVIDER_CLOUDFLARE_ACCOUNT_ID": "test-account",
+        "SUPERIA_PROVIDER_CLOUDFLARE_MODEL": "@cf/zai-org/glm-4.7-flash",
+        "SUPERIA_PROVIDER_CLOUDFLARE_FREE_MODEL_IDS": "@cf/zai-org/glm-4.7-flash",
     }
     router = FreeOnlyRouter(environ=env, state_db_path=str(__import__("pathlib").Path(auth_environment[0]).with_name("readiness-router.sqlite3")))
     app.dependency_overrides[get_provider] = lambda: router
