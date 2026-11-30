@@ -419,6 +419,13 @@ object OnlineAssistantClient {
                 throw IllegalStateException(message)
             }
 
+            val responseContentType = connection.contentType
+                ?.substringBefore(';')
+                ?.trim()
+            require(responseContentType.equals("text/event-stream", ignoreCase = true)) {
+                "Il backend ha restituito un formato inatteso: è richiesto uno stream text/event-stream."
+            }
+
             try {
                 connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
                     consumeSseEvents(reader) { piece ->
