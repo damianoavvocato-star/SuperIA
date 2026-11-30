@@ -406,7 +406,7 @@ object OnlineAssistantClient {
             connection.outputStream.use { it.write(body) }
             val status = connection.responseCode
             if (status !in 200..299) {
-                val raw = connection.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                val raw = connection.errorStream?.use { readBoundedHttpErrorBody(it) }.orEmpty()
                 val detail = runCatching { JSONObject(raw).optString("detail") }.getOrNull()
                 val message = detail?.takeIf { it.isNotBlank() } ?: when (status) {
                     401 -> "Token dispositivo non valido o scaduto: associa nuovamente il dispositivo."
@@ -490,6 +490,23 @@ internal fun extractJsonStringField(payload: String, field: String): String? {
         }
     }
     return null
+}
+
+internal const val MAX_HTTP_ERROR_BODY_BYTES = 16 * 1024
+
+internal fun readBoundedHttpErrorBody(input: java.io.InputStream, maxBytes: Int = MAX_HTTP_ERROR_BODY_BYTES): String {
+    require(maxBytes > 0) { "Il limite del corpo di errore deve essere positivo." }
+    val output = java.io.ByteArrayOutputStream(minOf(maxBytes, 4096))
+    val buffer = ByteArray(4096)
+    var remaining = maxBytes
+    while (remaining > 0) {
+        val count = input.read(buffer, 0, minOf(buffer.size, remaining))
+        if (count < 0) break
+        if (count == 0) continue
+        output.write(buffer, 0, count)
+        remaining -= count
+    }
+    return output.toString(Charsets.UTF_8.name())
 }
 
 internal const val MAX_SSE_EVENT_CHARACTERS = 64 * 1024
