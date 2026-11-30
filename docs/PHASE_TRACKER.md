@@ -2115,3 +2115,11 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Commit test: `177feee42e6c904aadb105a4b0778bf61f306d50`.
 - Stato CI non ancora pubblicato al momento dell'aggiornamento; nessun esito viene dichiarato.
 - Nessun provider reale, database remoto, deploy o APK attivato/generato.
+
+
+## Idempotenza concorrente PostgreSQL — 30 novembre 2026
+- Aggiunto un test d'integrazione PostgreSQL che apre due worker concorrenti con connessioni distinte e prova a reclamare la stessa coppia dispositivo/request ID nello stesso momento.
+- Criterio: un solo worker deve ottenere `claimed` e un lease token; l'altro deve ricevere `processing`. Il test usa il database PostgreSQL effimero del workflow CI quando configurato e viene saltato localmente se `SUPERIA_TEST_POSTGRES_URL` non è disponibile.
+- Commit test: `9c14a215209d17b760c85838d54e6c5db05109d9`.
+- CI non ancora verificata per questo commit. Il test non dimostra ancora la persistenza su un database remoto di produzione né il recupero dopo riavvio reale del backend.
+- Nessun provider reale contattato, nessun servizio remoto creato, nessun deploy o APK.
