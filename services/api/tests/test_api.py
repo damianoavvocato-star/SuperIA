@@ -1451,3 +1451,27 @@ def test_vercel_runtime_accepts_shared_postgres_even_if_custom_environment_says_
     monkeypatch.setenv("SUPERIA_DATABASE_URL", database_url)
 
     assert _auth_database_path() == database_url
+
+
+def test_admin_readiness_provisions_device_auth_schema(auth_environment, monkeypatch):
+    import app.main as api_module
+
+    database, _ = auth_environment
+    calls = []
+    original = api_module.initialize_auth_store
+
+    def tracked(database_url):
+        calls.append(database_url)
+        return original(database_url)
+
+    monkeypatch.setattr(api_module, "initialize_auth_store", tracked)
+    client = TestClient(
+        app,
+        headers={"Authorization": "Bearer admin-secret-token-123456"},
+    )
+    response = client.get("/api/v1/readiness")
+
+    # The fake provider has not been probed, so readiness remains degraded.
+    assert response.status_code == 503
+    assert calls == [database]
+    assert response.json()["device_auth"] == "ok"
