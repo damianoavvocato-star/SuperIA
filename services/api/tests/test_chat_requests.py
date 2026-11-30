@@ -9,6 +9,7 @@ from app.chat_requests import (
     request_payload_hash,
     fail_chat_request,
     refresh_chat_request_lease,
+    initialize_chat_request_store,
 )
 
 
@@ -19,6 +20,7 @@ def test_postgres_chat_request_claim_and_encrypted_replay():
 
     device_id = str(uuid.uuid4())
     request_id = str(uuid.uuid4())
+    initialize_chat_request_store(database_url)
     secret = "postgres-test-idempotency-secret-at-least-32-chars"
     messages = [{"role": "user", "content": "Test PostgreSQL replay"}]
     payload_hash = request_payload_hash(messages, None)
@@ -54,6 +56,7 @@ def test_active_stream_refreshes_its_processing_lease(tmp_path, monkeypatch):
     import app.chat_requests as store
 
     database = str(tmp_path / "lease.sqlite3")
+    initialize_chat_request_store(database)
     secret = "lease-test-secret-that-is-at-least-32-characters"
     messages = [{"role": "user", "content": "Stream lungo"}]
     payload_hash = request_payload_hash(messages, None)
@@ -75,6 +78,7 @@ def test_stale_processing_lease_can_be_recovered(tmp_path, monkeypatch):
     import app.chat_requests as store
 
     database = str(tmp_path / "stale.sqlite3")
+    initialize_chat_request_store(database)
     secret = "stale-test-secret-that-is-at-least-32-characters"
     messages = [{"role": "user", "content": "Recupero stream"}]
     payload_hash = request_payload_hash(messages, None)
@@ -94,6 +98,7 @@ def test_stale_processing_lease_can_be_recovered(tmp_path, monkeypatch):
 
 def test_failed_request_can_be_retried_once(tmp_path):
     database = str(tmp_path / "failed.sqlite3")
+    initialize_chat_request_store(database)
     secret = "failed-test-secret-that-is-at-least-32-characters"
     messages = [{"role": "user", "content": "Riprova"}]
     payload_hash = request_payload_hash(messages, None)
@@ -113,6 +118,7 @@ def test_old_lease_owner_cannot_refresh_fail_or_complete_after_recovery(tmp_path
     import app.chat_requests as store
 
     database = str(tmp_path / "fencing.sqlite3")
+    initialize_chat_request_store(database)
     secret = "fencing-test-secret-that-is-at-least-32-characters"
     messages = [{"role": "user", "content": "Proteggi il proprietario"}]
     payload_hash = request_payload_hash(messages, None)
@@ -165,6 +171,7 @@ def test_existing_chat_request_table_is_migrated_with_lease_token(tmp_path):
                 PRIMARY KEY (device_id, request_id)
             )
         """)
+    initialize_chat_request_store(database)
 
     messages = [{"role": "user", "content": "Compatibilità database"}]
     claim = claim_chat_request(
@@ -179,6 +186,7 @@ def test_existing_chat_request_table_is_migrated_with_lease_token(tmp_path):
 
 def test_idempotency_records_are_isolated_between_devices(tmp_path):
     database = str(tmp_path / "cross-device.sqlite3")
+    initialize_chat_request_store(database)
     secret = "cross-device-secret-that-is-at-least-32-characters"
     request_id = "shared-request-id"
     messages = [{"role": "user", "content": "Richiesta privata"}]
@@ -206,6 +214,7 @@ def test_idempotency_records_are_isolated_between_devices(tmp_path):
 
 def test_reused_request_id_with_different_payload_is_rejected(tmp_path):
     database = str(tmp_path / "payload-conflict.sqlite3")
+    initialize_chat_request_store(database)
     secret = "payload-conflict-secret-at-least-32-characters"
     first_messages = [{"role": "user", "content": "Prima domanda"}]
     second_messages = [{"role": "user", "content": "Domanda diversa"}]
@@ -229,6 +238,7 @@ def test_tampered_encrypted_replay_fails_closed(tmp_path):
     from cryptography.exceptions import InvalidTag
 
     database = str(tmp_path / "tampered-replay.sqlite3")
+    initialize_chat_request_store(database)
     secret = "tampered-replay-secret-at-least-32-characters"
     messages = [{"role": "user", "content": "Non divulgare"}]
     payload_hash = request_payload_hash(messages, None)
@@ -259,6 +269,7 @@ def test_concurrent_claims_only_grant_one_lease(tmp_path):
     from threading import Barrier
 
     database = str(tmp_path / "concurrent-claims.sqlite3")
+    initialize_chat_request_store(database)
     secret = "concurrent-claim-secret-at-least-32-characters"
     messages = [{"role": "user", "content": "Una sola esecuzione"}]
     payload_hash = request_payload_hash(messages, None)
