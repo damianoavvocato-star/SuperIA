@@ -209,3 +209,35 @@ La pagina ufficiale aggiornata il 24 novembre 2026 conferma PostgreSQL 17, 2 GB,
 ### Decisione aggiornata
 - Per il database si preferisce proseguire con una verifica controllata di **Prisma Postgres Free**; Aiven resta alternativa di riserva.
 - Nessuna delle opzioni è stata provisionata o collegata al repository. Micro-fasi 14, 15 e 17 restano bloccate fino a una scelta e attivazione esplicitamente autorizzate, con prove reali di hard-stop, HTTPS, PostgreSQL persistente e segreti.
+
+
+## Rivalutazione fonti ufficiali — 30 novembre 2026
+
+### Prisma Postgres Free — evidenza aggiornata
+- La pagina ufficiale aggiornata al 24 novembre 2026 conferma piano Free senza carta e senza scadenza, 2 GB condivisi, 200.000 operazioni mensili e fino a 50 database. Ogni query conta come un'operazione; al raggiungimento del limite le query si fermano fino al primo del mese successivo o a un upgrade. Il piano Free non include backup automatici.
+- La pagina prezzi distingue chiaramente Free da Starter/Pro; per il Free il limite operativo è fisso e non viene descritto un addebito di overage automatico. Resta obbligatorio non effettuare upgrade e mantenere il progetto sul piano Free.
+- È una conferma documentale più recente e precisa della precedente nota: resta candidato database, non attivato. La mancanza di backup richiede export cifrato indipendente e prova di ripristino prima di dati reali.
+- Fonti: https://www.prisma.io/postgres/free-postgresql-hosting (aggiornata 24/11/2026); https://www.prisma.io/pricing.
+
+### Aiven PostgreSQL Free — conferma e limiti
+- La documentazione ufficiale conferma assenza di carta, durata indefinita, 1 CPU, 1 GB RAM, 1 GB storage e massimo 20 connessioni; il servizio può spegnersi per inattività e non offre SLA 99,99%.
+- Rimane alternativa candidata per test/staging, non scelta per produzione: la sospensione per inattività e l'assenza di SLA non garantiscono continuità; prima di un uso reale va verificato il comportamento esatto al limite e il blocco esplicito di ogni passaggio a Paid.
+- Fonti: https://aiven.io/docs/products/postgresql/concepts/pg-free-tier ; https://aiven.io/free-postgresql-database.
+
+### Reverhost — nuovo candidato da non approvare ancora
+- La pagina FastAPI aggiornata al 25/11/2026 dichiara container sempre attivo, 256 MB RAM, 0,5 CPU, un PostgreSQL 16 da 128 MB e bucket S3 da 256 MB per progetto; piano gratuito senza carta e senza trial.
+- La pagina prezzi aggiornata al 29/11/2026 conferma tre progetti, due app per progetto, database da 128 MB e storage da 256 MB. Database oltre dimensione vengono bloccati e le app del progetto si fermano; bucket pieno rifiuta upload. Esiste però un piano Pro opzionale e il servizio è in beta.
+- I termini non garantiscono disponibilità o assenza di perdita dati. La privacy dichiara che i dati archiviati non ricevono cifratura aggiuntiva da Reverhost, i bucket S3 sono pubblici a chi possiede l'URL e il personale può accedere a progetti/log per sicurezza/supporto. La pagina FastAPI indica una sola regione ma non specifica in modo sufficiente la localizzazione; non c'è Git integration.
+- Esito: non approvato per SuperIA, in particolare per la RAM molto ridotta, database 128 MB, beta, incertezza sulla localizzazione e mancanza di garanzie di disponibilità. Non creare account o progetto.
+- Fonti: https://reverhost.com/free-fastapi-hosting ; https://reverhost.com/pricing ; https://reverhost.com/privacy ; https://reverhost.com/terms.
+
+### Enzonic Deploy — escluso dal percorso corrente
+- Le pagine ufficiali mostrano piano Hobby senza carta ma anche piani a pagamento, account/saldo condiviso con altri servizi Enzonic, app Hobby in pausa dopo 15 minuti e regione attiva negli Stati Uniti (Europa in arrivo). La documentazione non basta a dimostrare hard-stop di tutte le quote e isolamento completo da billing/saldo.
+- Esito: non approvare per SuperIA secondo il requisito di gratuità rigorosa e continuità SSE; nessun account o collegamento GitHub.
+- Fonti: https://deploy.enzonic.com/it/ ; https://enzonic.com/it/cloud/deploy.
+
+### Decisione aggiornata
+- Prisma Postgres Free resta il candidato database più promettente per il limite di query con stop esplicito; backup esterno obbligatorio.
+- Aiven resta alternativa per test, con rischio di spegnimento per inattività.
+- Reverhost e Enzonic non vengono approvati.
+- Nessun servizio, account, database, token o deploy è stato creato/attivato. La ricerca documentale non sostituisce la verifica manuale del pannello né autorizza l'attivazione.
