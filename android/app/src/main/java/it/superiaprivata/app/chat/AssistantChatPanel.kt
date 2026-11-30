@@ -107,12 +107,22 @@ fun AssistantChatPanel(
         }
     }
     val connectionStore = remember(context) { OnlineConnectionStore(context) }
-    val savedConnection = remember(connectionStore) { connectionStore.load() }
+    val savedConnectionResult = remember(connectionStore) { runCatching { connectionStore.load() } }
+    val savedConnection = savedConnectionResult.getOrDefault(OnlineConnectionConfig("", ""))
     var backendEndpoint by remember { mutableStateOf(savedConnection.endpoint) }
     var pairedEndpoint by remember { mutableStateOf(savedConnection.endpoint) }
     var backendToken by remember { mutableStateOf(savedConnection.token) }
     var pairingCode by rememberSaveable { mutableStateOf("") }
-    var connectionStatus by remember { mutableStateOf(if (savedConnection.isConfigured) "Configurazione backend caricata in modo protetto." else "Collega un backend HTTPS per iniziare.") }
+    var connectionStatus by remember {
+        mutableStateOf(
+            savedConnectionResult.exceptionOrNull()?.message
+                ?: if (savedConnection.isConfigured) {
+                    "Configurazione backend caricata in modo protetto."
+                } else {
+                    "Collega un backend HTTPS per iniziare."
+                }
+        )
+    }
     var checkingBackend by remember { mutableStateOf(false) }
     var exitDiagnostic by remember(context) { mutableStateOf(RuntimeExitDiagnostics.read(context)) }
     var generating by remember { mutableStateOf(false) }
