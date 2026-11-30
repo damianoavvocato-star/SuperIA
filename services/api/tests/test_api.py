@@ -567,6 +567,7 @@ def test_admin_readiness_distinguishes_database_auth_and_provider_state(tmp_path
         "device_auth": "ok",
         "chat_idempotency": "not_configured",
         "provider_configuration": "none_configured",
+        "upstream_provider_probe": "not_confirmed",
     }
     assert "readiness-admin-secret" not in response.text
 
@@ -958,6 +959,7 @@ def test_admin_readiness_is_degraded_when_all_configured_providers_are_disabled(
         "device_auth": "ok",
         "chat_idempotency": "not_configured",
         "provider_configuration": "configured_but_unavailable",
+        "upstream_provider_probe": "not_confirmed",
     }
 
 
