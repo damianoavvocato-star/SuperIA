@@ -34,7 +34,7 @@ def consume_rate_limit(
         raise ValueError("Rate-limit parameters are invalid.")
     timestamp = int(time.time()) if now is None else int(now)
     window_start = timestamp - (timestamp % window_seconds)
-    initialize_rate_limit_store(database_url)
+    # Schema is provisioned by the admin readiness check, not on every chat request.
     with closing(connect_database(database_url)) as connection:
         row = connection.execute(
             """
