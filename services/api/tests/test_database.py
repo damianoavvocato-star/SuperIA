@@ -157,3 +157,58 @@ def test_provider_probe_rejects_future_timestamp(tmp_path):
     assert not has_fresh_provider_probe(
         database, "fake", "model-a", "fingerprint-a", now=1_999
     )
+
+
+def test_connection_context_rolls_back_uncommitted_work_on_exception(tmp_path):
+    database = str(tmp_path / "rollback.sqlite3")
+    with connect_database(database) as connection:
+        connection.execute(
+            "CREATE TABLE rollback_check (id TEXT PRIMARY KEY, value TEXT NOT NULL)"
+        )
+        connection.commit()
+
+    with pytest.raises(RuntimeError, match="abort transaction"):
+        with connect_database(database) as connection:
+            connection.execute(
+                "INSERT INTO rollback_check (id, value) VALUES (?, ?)",
+                ("one", "must-not-persist"),
+            )
+            raise RuntimeError("abort transaction")
+
+    with connect_database(database) as connection:
+        row = connection.execute(
+            "SELECT COUNT(*) AS count FROM rollback_check"
+        ).fetchone()
+    assert row["count"] == 0
+
+
+def test_postgres_connection_context_rolls_back_uncommitted_work_on_exception():
+    database_url = os.environ.get("SUPERIA_TEST_POSTGRES_URL")
+    if not database_url:
+        pytest.skip("PostgreSQL integration service is not configured")
+
+    table = "superia_rollback_" + uuid.uuid4().hex
+    with connect_database(database_url) as connection:
+        connection.execute(
+            f"CREATE TABLE {table} (id TEXT PRIMARY KEY, value TEXT NOT NULL)"
+        )
+        connection.commit()
+
+    try:
+        with pytest.raises(RuntimeError, match="abort transaction"):
+            with connect_database(database_url) as connection:
+                connection.execute(
+                    f"INSERT INTO {table} (id, value) VALUES (?, ?)",
+                    ("one", "must-not-persist"),
+                )
+                raise RuntimeError("abort transaction")
+
+        with connect_database(database_url) as connection:
+            row = connection.execute(
+                f"SELECT COUNT(*) AS count FROM {table}"
+            ).fetchone()
+        assert row["count"] == 0
+    finally:
+        with connect_database(database_url) as connection:
+            connection.execute(f"DROP TABLE IF EXISTS {table}")
+            connection.commit()
