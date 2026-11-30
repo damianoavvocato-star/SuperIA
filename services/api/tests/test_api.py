@@ -269,6 +269,52 @@ def test_stream_request_id_replays_completed_response_without_second_provider_ca
     assert fake.stream_calls == 1
 
 
+
+def test_large_provider_delta_and_completed_replay_are_chunked_for_android_sse(auth_environment):
+    class LargeDeltaProvider:
+        def __init__(self):
+            self.stream_calls = 0
+
+        async def stream_chat(self, messages, model=None):
+            self.stream_calls += 1
+            yield {"event": "delta", "text": "é" * 40_000, "provider": "fake", "model": "fake-large"}
+            yield {"event": "done", "provider": "fake", "model": "fake-large"}
+
+        async def list_models(self):
+            return ["fake-large"]
+
+    _, token_data = auth_environment
+    fake = LargeDeltaProvider()
+    app.dependency_overrides[get_provider] = lambda: fake
+    client = TestClient(app, headers={"Authorization": "Bearer " + token_data["access_token"]})
+    payload = {
+        "request_id": "4e2f6d2b-6e9a-45b0-a6c1-8c8a9b5b4a31",
+        "messages": [{"role": "user", "content": "Verifica frame SSE grandi"}],
+    }
+
+    def collect_delta_text(response_text):
+        pieces = []
+        for block in response_text.split("\\n\\n"):
+            if not block.startswith("event: delta\\n"):
+                continue
+            data_line = next(line for line in block.splitlines() if line.startswith("data:"))
+            raw = data_line.removeprefix("data:").strip()
+            assert len(raw) <= 64 * 1024
+            pieces.append(json.loads(raw)["text"])
+        return "".join(pieces)
+
+    try:
+        first = client.post("/api/v1/chat/stream", json=payload)
+        replay = client.post("/api/v1/chat/stream", json=payload)
+        expected = "é" * 40_000
+        assert first.status_code == replay.status_code == 200
+        assert collect_delta_text(first.text) == expected
+        assert collect_delta_text(replay.text) == expected
+        assert "event: done" in replay.text
+        assert fake.stream_calls == 1
+    finally:
+        app.dependency_overrides[get_provider] = lambda: FakeProvider()
+
 def test_stream_request_id_rejects_reuse_with_different_payload(auth_environment):
     _, token_data = auth_environment
     client = TestClient(app, headers={"Authorization": "Bearer " + token_data["access_token"]})
