@@ -688,6 +688,16 @@ class OnlineAssistantClientTest {
 
 
     @Test
+    fun backendErrorDetailRemovesControlCharactersAndCapsLength() {
+        val sanitized = sanitizeBackendErrorDetail("errore\u0000\u0007\nseconda riga")
+        assertEquals("errore\nseconda riga", sanitized)
+        assertEquals(
+            MAX_BACKEND_ERROR_DETAIL_CHARACTERS,
+            sanitizeBackendErrorDetail("x".repeat(500)).length
+        )
+    }
+
+    @Test
     fun backendHttpErrorBodyIsReadOnlyUpToConfiguredByteLimit() {
         val oversized = ByteArrayInputStream("x".repeat(100_000).toByteArray(Charsets.UTF_8))
         val bounded = readBoundedHttpErrorBody(oversized)
