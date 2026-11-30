@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from app.device_auth import issue_device_token, validate_device_token
 from app.main import MAX_API_BODY_BYTES, app, get_provider
+from app.database import connect_database
 
 
 class FakeProvider:
