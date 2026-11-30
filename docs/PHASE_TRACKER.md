@@ -1528,7 +1528,7 @@ Corretto il percorso server quando il client interrompe la connessione: la cance
 
 ## Metodo di sviluppo aggiornato — priorità chat online
 - Su richiesta dell'utente, le verifiche strumentali lente su emulatore sono rinviate al collaudo finale della chat online.
-- Il workflow Android su push/PR esegue soltanto i test JVM rapidi. La suite emulator/process-restart è disponibile esclusivamente tramite avvio manuale con input `run_instrumented=true`; non viene eseguita automaticamente.
+- Il workflow Android su push/PR esegue soltanto i test JVM rapidi. La suite emulator/process-restart è sospesa fino al completamento della chat online perché genera APK di test.
 - Rimosso il job che assemblava e caricava APK debug temporanei a ogni modifica. Nessun APK viene generato durante lo sviluppo ordinario.
 - Modifica workflow: commit `0e51309855c2f2dcbd9444ccf38a8d67d03f02f7`.
 - Diagnosi operativa: Android dispone già del client HTTPS/SSE e del pairing individuale. La chat reale resta bloccata da backend non pubblicato/configurato e assenza di provider gratuiti attivi con verifiche account-level di no-card, hard-stop e privacy. Non aggirare i guard-rail né inventare un endpoint o credenziali.
@@ -1733,7 +1733,7 @@ Corretto il percorso server quando il client interrompe la connessione: la cance
 
 ### Audit test di riavvio processo Android — 28 novembre 2026
 - Verificato il test esistente `ProcessRestartRecoveryInstrumentedTest.kt`: prima invocazione salva una richiesta pendente, il workflow esegue `adb shell am force-stop it.superiaprivata.app`, seconda invocazione verifica ripristino di request ID, payload, messaggio pendente e memoria cifrata.
-- Il workflow `.github/workflows/android-build.yml` espone questa prova soltanto tramite `workflow_dispatch` con `run_instrumented=true`; non viene eseguita nei normali controlli unitari.
+- Il workflow `.github/workflows/android-build.yml` contiene ancora una modalità manuale strumentale, ma non deve essere avviata finché genera APK e la chat online non è completa.
 - Il percorso strumentale usa `connectedDebugAndroidTest` e installa i pacchetti debug/app-test. Questo comporta la generazione di APK temporanei di test. In base al vincolo corrente di non generare APK intermedi, il workflow non è stato avviato.
 - Il test esistente verifica il ripristino dello storage dopo force-stop, ma non dimostra il riavvio completo dell'interfaccia, il retry automatico/manuale fino al backend, né una connessione SSE reale. La ripresa resta esplicitamente manuale e richiede una verifica end-to-end separata.
 - Esito: audit statico completato; prova strumentale non eseguita per rispettare il blocco APK. Micro-fase 28 resta **In attesa di verifica pratica**; nessun APK, deploy, provider o servizio esterno creato.
