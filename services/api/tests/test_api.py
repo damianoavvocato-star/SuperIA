@@ -53,6 +53,17 @@ def test_health():
     assert response.status_code == 200 and response.json()["status"] == "ok"
 
 
+def test_device_pairing_stays_disabled_without_confirmed_edge_limit(monkeypatch):
+    monkeypatch.setenv("SUPERIA_PAIRING_CODE", "pairing-secret-code-123456")
+    monkeypatch.delenv("SUPERIA_PAIRING_EDGE_RATE_LIMIT_CONFIRMED", raising=False)
+    response = TestClient(app).post("/api/v1/device/pair", json={
+        "pairing_code": "pairing-secret-code-123456",
+        "device_name": "Realme",
+    })
+    assert response.status_code == 503
+    assert "protezione anti-abuso non confermata" in response.json()["detail"]
+
+
 def test_device_pairing_issues_unique_token(auth_environment):
     database, _ = auth_environment
     client = TestClient(app)
