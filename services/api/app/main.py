@@ -14,7 +14,7 @@ from app.providers.free_router import FreeOnlyRouter, NoFreeProviderAvailable
 from app.chat_requests import claim_chat_request, complete_chat_request, fail_chat_request, initialize_chat_request_store, refresh_chat_request_lease, request_payload_hash
 from app.schemas import ChatRequest
 from app.database import connect_database, validate_deployment_database_url
-from app.rate_limits import consume_rate_limit, initialize_rate_limit_store
+from app.rate_limits import consume_rate_limit, initialize_rate_limit_store, prune_rate_limit_store
 from app.provider_probe_state import (
     has_fresh_provider_probe,
     initialize_provider_probe_store,
@@ -171,6 +171,7 @@ async def readiness(_: None = Depends(require_admin_token)) -> JSONResponse:
             try:
                 initialize_rate_limit_store(database_url)
                 initialize_provider_probe_store(database_url)
+                prune_rate_limit_store(database_url)
                 shared_stores = "ok"
             except Exception:
                 shared_stores = "unavailable"
