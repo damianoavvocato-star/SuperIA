@@ -1237,6 +1237,28 @@ def test_chat_stream_fails_closed_when_rate_limit_storage_is_unavailable(auth_en
     assert "private database failure" not in response.text
 
 
+def test_rate_limit_retention_prunes_only_inactive_scopes(tmp_path):
+    from app.rate_limits import (
+        consume_rate_limit,
+        initialize_rate_limit_store,
+        prune_rate_limit_store,
+    )
+
+    database = str(tmp_path / "rate-limit-retention.sqlite3")
+    initialize_rate_limit_store(database)
+    consume_rate_limit(database, "active-device", limit=30, window_seconds=60, now=200_000)
+    consume_rate_limit(database, "inactive-device", limit=30, window_seconds=60, now=100_000)
+
+    removed = prune_rate_limit_store(database, older_than_seconds=24 * 60 * 60, now=200_000)
+
+    assert removed == 1
+    with connect_database(database) as connection:
+        rows = connection.execute(
+            "SELECT scope_key FROM rate_limit_counters ORDER BY scope_key"
+        ).fetchall()
+    assert [row["scope_key"] for row in rows] == ["active-device"]
+
+
 def test_database_rate_limit_resets_on_next_fixed_window(tmp_path):
     from app.rate_limits import consume_rate_limit, initialize_rate_limit_store
 
