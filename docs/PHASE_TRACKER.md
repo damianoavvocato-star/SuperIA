@@ -2020,3 +2020,10 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Commit codice: `a92364ddc1a4f6c1070a67e83f5b744339b4a1c4`.
 - Commit test: `c9e2a51a0cc57158e424fc424006c86c1ec47225`.
 - Verifica finale e stato CI da controllare; nessun APK o test strumentale eseguito.
+
+
+## Verifica protetta del provider reale — test aggiunti (30 novembre 2026)
+- Aggiunti test API per `POST /api/v1/admin/provider-probe`: risposta positiva registrata con identità non esposta al client e prova negativa quando nessun provider gratuito è disponibile.
+- Il test usa un provider fittizio: verifica il contratto dell'endpoint, **non** dimostra che un provider reale sia configurato o funzionante.
+- Nessun provider reale contattato e nessuna quota consumata.
+- Commit test: `ece73d6d325d180525edd06357818fb1422782ee`.
