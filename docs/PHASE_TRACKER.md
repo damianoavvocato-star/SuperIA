@@ -2041,3 +2041,11 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Commit test: `2876262b1608919683f87460f6b4a82216b315f5`.
 - I test sono stati aggiunti al workflow backend esistente; l'esito verrà verificato dopo l'esecuzione CI.
 - Non è stata inviata alcuna richiesta a provider reale e non è stata consumata quota. Nessun deploy o APK.
+
+
+## CI e ulteriori test dello stato probe — 30 novembre 2026
+- GitHub Actions run `46513007208` per il commit `2876262b1608919683f87460f6b4a82216b315f5` conclusa con `success`.
+- Aggiunti altri due casi: rifiuto di identità incompleta e sostituzione del record precedente quando cambia la configurazione dello stesso provider.
+- Commit test aggiuntivi: `4566c3652915f18ced9557dd8700cabe941068e1`.
+- La CI positiva copre i test presenti nel commit precedente; i due nuovi casi sono in attesa della propria esecuzione CI.
+- Nessun provider reale contattato, nessuna quota consumata, nessun servizio esterno attivato e nessun APK creato.
