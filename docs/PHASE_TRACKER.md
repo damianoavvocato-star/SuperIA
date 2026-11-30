@@ -2049,3 +2049,12 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Commit test aggiuntivi: `4566c3652915f18ced9557dd8700cabe941068e1`.
 - La CI positiva copre i test presenti nel commit precedente; i due nuovi casi sono in attesa della propria esecuzione CI.
 - Nessun provider reale contattato, nessuna quota consumata, nessun servizio esterno attivato e nessun APK creato.
+
+
+## Invalidazione della prova provider dopo errore — 30 novembre 2026
+- Aggiunto test API che registra una prova valida precedente, simula un errore upstream e verifica che la prova precedente venga invalidata.
+- Evita che un precedente esito positivo continui a rendere apparentemente pronto il backend dopo una verifica fallita.
+- Commit test: `6e58d7882bbfff8a16e1476950480f7c036a0f77`.
+- I test aggiuntivi per identità incompleta/sostituzione e invalidazione attendono l'esito CI.
+- CI precedente per commit `4566c3652915f18ced9557dd8700cabe941068e1`: run `46513163107` conclusa con `success`.
+- Nessun provider reale contattato, nessuna quota consumata, nessun deploy o APK.
