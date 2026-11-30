@@ -2099,3 +2099,11 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Commit test rollback: `b112e1efddd07f71a29a18f004dfc52cac42cce5`.
 - La gestione connessioni resta intenzionalmente una connessione breve per operazione: non introdotto un pool globale, che sarebbe rischioso da condividere tra istanze/serverless e non è giustificato senza dati di carico e limiti del database remoto.
 - Nessun provider reale contattato, nessun DB remoto o servizio creato, nessun deploy o APK.
+
+
+## Rollback esplicito delle connessioni — 30 novembre 2026
+- Rafforzato il context manager del database: quando un'operazione esce con eccezione, esegue esplicitamente `rollback()` prima di chiudere la connessione; la chiusura avviene comunque tramite `finally`, anche se il rollback solleva un errore.
+- La modifica rende esplicito e uniforme il comportamento già coperto dai test di rollback SQLite e PostgreSQL, evitando di affidarsi soltanto al rollback implicito del driver alla chiusura.
+- Commit codice: `f6622dc7fe30be999a52c137f0da0e217c744c17`.
+- I test esistenti di rollback sono già presenti; esito CI per questo nuovo commit da verificare. Nessun test viene dichiarato superato in questa fase.
+- Nessun pool globale introdotto; nessun database remoto, provider reale, deploy o APK attivato/generato.
