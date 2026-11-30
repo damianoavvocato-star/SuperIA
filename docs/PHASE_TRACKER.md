@@ -1910,3 +1910,11 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - CI sul commit più recente: GitHub non espone ancora status associati al commit; non dichiarare i test superati finché non viene verificata una run conclusa.
 - Limiti residui: il database PostgreSQL di staging/produzione non è stato provisionato né collegato; il servizio PostgreSQL CI è effimero e non sostituisce la persistenza reale. La tabella rate-limit mantiene una riga per scope/dispositivo e non è stata ancora definita una politica di retention per dispositivi dismessi.
 - Nessun deploy, nessun provider reale interrogato/attivato, nessun APK generato.
+
+
+## Retention contatori anti-abuso — 30 novembre 2026
+- Aggiunta `prune_rate_limit_store()`: elimina scope/dispositivi inattivi da oltre 24 ore; il controllo viene eseguito solo durante la readiness amministrativa, mai sul percorso di ogni messaggio.
+- La retention è validata (durata positiva) e usa una DELETE parametrizzata con commit esplicito. Aggiunti test SQLite per conservare gli scope attivi e test d'integrazione PostgreSQL nel servizio temporaneo della CI.
+- Commit: `54b4a3fb29f472424a0324cfd34b1536f660b68d`, `a50cc6ab46a5fdf4d8cdb597197fb06e16d40713`, `bde612a7d65df354693f53ea527f216a82014e2d`, `e65b79650b31f874aae0e37f051abf13e3a75f8c`.
+- Stato CI del commit più recente: nessuno status pubblicato al momento della verifica; non dichiarare i test verdi senza run conclusa.
+- Nessun database PostgreSQL persistente collegato, nessun deploy, nessun provider reale interrogato/attivato, nessun APK generato.
