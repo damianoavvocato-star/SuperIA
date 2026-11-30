@@ -1330,3 +1330,50 @@ def test_database_rate_limit_resets_on_next_fixed_window(tmp_path):
     assert first == (True, 60, 1)
     assert second == (False, 59, 2)
     assert next_window == (True, 60, 1)
+
+
+
+def test_admin_provider_probe_confirms_real_chat_response_without_exposing_identity(auth_environment):
+    _, token_data = auth_environment
+    client = TestClient(
+        app,
+        headers={"Authorization": "Bearer admin-secret-token-123456"},
+    )
+
+    response = client.post("/api/v1/admin/provider-probe")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["status"] == "responding"
+    assert payload["probe"] == "passed"
+    assert payload["valid_for_seconds"] == 900
+    assert "quota_note" in payload
+    assert "fake" not in response.text
+    assert "admin-secret-token" not in response.text
+    assert "must-never-be-returned" not in response.text
+
+
+def test_admin_provider_probe_reports_no_free_provider_without_leaking_details(auth_environment):
+    from app.providers.free_router import NoFreeProviderAvailable
+
+    class NoFreeProvider:
+        async def chat(self, messages, model=None):
+            raise NoFreeProviderAvailable("private provider diagnostic")
+
+    app.dependency_overrides[get_provider] = lambda: NoFreeProvider()
+    try:
+        client = TestClient(
+            app,
+            headers={"Authorization": "Bearer admin-secret-token-123456"},
+        )
+        response = client.post("/api/v1/admin/provider-probe")
+
+        assert response.status_code == 503
+        assert response.json() == {
+            "status": "unavailable",
+            "probe": "failed",
+            "detail": "Nessun provider gratuito disponibile per la prova.",
+        }
+        assert "private provider diagnostic" not in response.text
+    finally:
+        app.dependency_overrides[get_provider] = lambda: FakeProvider()
