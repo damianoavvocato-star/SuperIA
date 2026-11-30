@@ -26,7 +26,11 @@ class DatabaseConnection:
         return self
 
     def __exit__(self, exc_type, exc, traceback) -> None:
-        self.close()
+        try:
+            if exc_type is not None:
+                self.raw.rollback()
+        finally:
+            self.close()
 
 
 
