@@ -61,6 +61,25 @@ def test_development_environment_keeps_local_sqlite_support():
 
 
 
+def test_postgres_rate_limit_retention_prunes_inactive_scopes():
+    database_url = os.environ.get("SUPERIA_TEST_POSTGRES_URL")
+    if not database_url:
+        pytest.skip("PostgreSQL integration service is not configured")
+
+    from app.rate_limits import (
+        consume_rate_limit,
+        initialize_rate_limit_store,
+        prune_rate_limit_store,
+    )
+
+    initialize_rate_limit_store(database_url)
+    scope_key = "postgres-retention-" + uuid.uuid4().hex
+    consume_rate_limit(database_url, scope_key, limit=1, window_seconds=60, now=100_000)
+    assert prune_rate_limit_store(
+        database_url, older_than_seconds=60, now=200_000
+    ) >= 1
+
+
 def test_postgres_rate_limit_counter_is_atomic_and_resets_window():
     database_url = os.environ.get("SUPERIA_TEST_POSTGRES_URL")
     if not database_url:
