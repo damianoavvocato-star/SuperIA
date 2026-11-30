@@ -58,3 +58,23 @@ def test_deployed_environments_reject_missing_or_sqlite_database(value, environm
 
 def test_development_environment_keeps_local_sqlite_support():
     validate_deployment_database_url("/tmp/superia-dev.sqlite3", "development", "SUPERIA_DATABASE_URL")
+
+
+
+def test_postgres_rate_limit_counter_is_atomic_and_resets_window():
+    database_url = os.environ.get("SUPERIA_TEST_POSTGRES_URL")
+    if not database_url:
+        pytest.skip("PostgreSQL integration service is not configured")
+
+    from app.rate_limits import consume_rate_limit
+
+    scope_key = "postgres-rate-limit-" + uuid.uuid4().hex
+    assert consume_rate_limit(
+        database_url, scope_key, limit=1, window_seconds=60, now=120
+    ) == (True, 60, 1)
+    assert consume_rate_limit(
+        database_url, scope_key, limit=1, window_seconds=60, now=121
+    ) == (False, 59, 2)
+    assert consume_rate_limit(
+        database_url, scope_key, limit=1, window_seconds=60, now=180
+    ) == (True, 60, 1)
