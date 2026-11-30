@@ -1926,3 +1926,12 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Commit test: `2c6b82a116c589050fccde2c92f3b077421cf717`.
 - Stato CI: nessuno status o workflow run associato al commit è attualmente visibile tramite GitHub; test non dichiarati superati.
 - Nessun PostgreSQL persistente collegato, nessun deploy, nessun provider reale interrogato/attivato e nessun APK generato.
+
+
+## Test regressione gate pairing fail-closed — 30 novembre 2026
+- Aggiunto un test API che invia un codice pairing valido ma rimuove `SUPERIA_PAIRING_EDGE_RATE_LIMIT_CONFIRMED`; l'endpoint deve restituire HTTP 503 prima di verificare il codice o emettere un token.
+- Il test documenta e protegge il comportamento sicuro predefinito: la variabile di conferma non è un rate limiter, e il pairing resta chiuso finché il gateway/WAF condiviso non è configurato e collaudato realmente.
+- Commit test: `16e9275416b04c911fc7d42912eacfae8d5232fa`.
+- Nessun gateway/WAF è stato configurato, nessun flag di produzione è stato impostato e nessun pairing pubblico è stato abilitato.
+- Stato CI: da verificare; nessuno stato di esecuzione è ancora confermato.
+- Nessun deploy, database persistente, provider reale o APK attivato/generato.
