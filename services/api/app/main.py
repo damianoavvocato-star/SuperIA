@@ -15,6 +15,11 @@ from app.chat_requests import claim_chat_request, complete_chat_request, fail_ch
 from app.schemas import ChatRequest
 from app.database import connect_database, validate_deployment_database_url
 from app.rate_limits import consume_rate_limit
+from app.provider_probe_state import (
+    has_fresh_provider_probe,
+    invalidate_provider_probes,
+    record_provider_probe,
+)
 
 MAX_API_BODY_BYTES = 2 * 1024 * 1024
 MAX_CHAT_RESPONSE_BYTES = 128 * 1024
@@ -186,8 +191,29 @@ async def readiness(_: None = Depends(require_admin_token)) -> JSONResponse:
                 provider_configuration = "configured_but_unavailable"
             else:
                 provider_configuration = "none_configured"
-            if os.environ.get("SUPERIA_UPSTREAM_PROVIDER_PROBE_CONFIRMED", "").strip().lower() == "true":
-                upstream_provider_probe = "operator_confirmed"
+
+            # A successful admin probe is persisted against the exact active
+            # provider/model/endpoint/key fingerprint and expires after 15 minutes.
+            if has_available_provider:
+                available_ids = {
+                    str(item.get("id"))
+                    for item in provider_states
+                    if item.get("available") is True
+                }
+                for config in get_provider().configured_providers():
+                    if config.provider_id not in available_ids:
+                        continue
+                    fingerprint = get_provider().probe_fingerprint(
+                        config.provider_id, config.model
+                    )
+                    if has_fresh_provider_probe(
+                        database_url,
+                        config.provider_id,
+                        config.model,
+                        fingerprint,
+                    ):
+                        upstream_provider_probe = "fresh_probe_passed"
+                        break
 
         except Exception:
             provider_configuration = "invalid_or_unavailable"
@@ -226,20 +252,43 @@ async def provider_probe(
             "content": "Rispondi esclusivamente con: OK",
         }])
         content = result.get("content") if isinstance(result, dict) else None
-        if not isinstance(content, str) or not content.strip():
-            raise ValueError("Il provider ha restituito una risposta vuota.")
+        provider_id = result.get("provider") if isinstance(result, dict) else None
+        model = result.get("model") if isinstance(result, dict) else None
+        fingerprint_fn = getattr(provider, "probe_fingerprint", None)
+        if (
+            not isinstance(content, str) or not content.strip()
+            or not isinstance(provider_id, str) or not provider_id
+            or not isinstance(model, str) or not model
+            or not callable(fingerprint_fn)
+        ):
+            raise ValueError("La risposta del provider non contiene un'identità verificabile.")
+        fingerprint = fingerprint_fn(provider_id, model)
+        if not isinstance(fingerprint, str) or not fingerprint:
+            raise ValueError("Configurazione provider non più valida.")
+        record_provider_probe(
+            _auth_database_path(), provider_id, model, fingerprint
+        )
         return JSONResponse(status_code=200, content={
             "status": "responding",
             "probe": "passed",
+            "valid_for_seconds": 900,
             "quota_note": "Una richiesta di prova è stata inviata al provider configurato.",
         })
     except NoFreeProviderAvailable:
+        try:
+            invalidate_provider_probes(_auth_database_path())
+        except Exception:
+            pass
         return JSONResponse(status_code=503, content={
             "status": "unavailable",
             "probe": "failed",
             "detail": "Nessun provider gratuito disponibile per la prova.",
         })
     except Exception:
+        try:
+            invalidate_provider_probes(_auth_database_path())
+        except Exception:
+            pass
         return JSONResponse(status_code=503, content={
             "status": "unavailable",
             "probe": "failed",
