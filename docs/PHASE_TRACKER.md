@@ -2190,3 +2190,10 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - L'invio UI blocca già nuovi messaggi finché esiste una richiesta pendente; la validazione dell'archivio ora applica la stessa regola e rifiuta transcript corrotti con più richieste pendenti contemporanee.
 - Aggiunti test per rifiutare due richieste pendenti e accettare invece una richiesta pendente con il relativo output parziale dell'assistente.
 - Modifica e test salvati su main; test non eseguiti in questa sessione e CI da verificare. Nessun APK, provider reale o deploy.
+
+
+## Limite byte UTF-8 sulle righe SSE dei provider — 1 dicembre 2026
+- L'audit ha rilevato che il limite delle righe SSE upstream era contato in caratteri Python: una riga composta da caratteri multibyte poteva occupare oltre 64 KiB pur restando sotto 64 Ki caratteri.
+- Correzione: il router misura ora la lunghezza effettiva in byte UTF-8 e rifiuta la riga oltre 64 KiB prima del parsing JSON.
+- Aggiunto un test di regressione con caratteri UTF-8 a due byte: il numero di caratteri resta sotto soglia, ma la dimensione in byte la supera.
+- Modifica e test salvati su main; test non eseguiti in questa sessione e CI da verificare. Nessun provider reale contattato, nessun servizio remoto, deploy o APK.
