@@ -2223,3 +2223,9 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Gestito anche un CR finale come delimitatore valido a EOF; CRLF diviso tra due blocchi resta un singolo delimitatore.
 - Aggiunti test mirati per CRLF diviso tra blocchi, CR finale a EOF e carattere UTF-8 multibyte diviso tra letture.
 - Modifiche salvate su main; test non eseguiti localmente e CI da verificare. Nessun provider reale contattato, nessuna quota consumata, nessun servizio esterno attivato e nessun APK creato.
+
+## Retry-After dei provider — 1 dicembre 2026
+- Il router ora rispetta l'header HTTP `Retry-After` sui 408/5xx sia in chat streaming sia non-streaming; accetta delta-secondi e data HTTP, usa 15 secondi se assente/non valido e limita l'attesa a un'ora.
+- Il comportamento 429 resta volutamente distinto: disabilitazione persistente e failover solo verso altri provider gratuiti già autorizzati, perché il 429 può rappresentare quota giornaliera o account-wide.
+- Aggiunti test per ritardo 120 secondi, data HTTP, header non valido e limite superiore.
+- Nessun provider reale contattato e nessuna quota consumata. Test da verificare tramite CI.
