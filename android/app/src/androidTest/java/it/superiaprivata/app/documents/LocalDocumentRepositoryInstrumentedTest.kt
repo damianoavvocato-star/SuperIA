@@ -112,6 +112,19 @@ class LocalDocumentRepositoryInstrumentedTest {
     }
 
     @Test
+    fun oversizedEncryptedArchiveFailsClosedAndPreservesFile() {
+        val archive = File(directory, "oversized.enc")
+        val maximumArchiveBytes = 1 * 1024 * 1024
+        archive.writeBytes(ByteArray(maximumArchiveBytes + 1) { 0x5a })
+
+        val result = runCatching { repository.list() }
+
+        assertTrue("Un archivio oltre soglia deve essere rifiutato", result.isFailure)
+        assertTrue("L'archivio originale deve essere preservato", archive.exists())
+        assertEquals((maximumArchiveBytes + 1).toLong(), archive.length())
+    }
+
+    @Test
     fun workspaceCleanupFailsClosedWhenUnknownFileIsPresent() {
         val workspaceId = java.util.UUID.randomUUID().toString()
         val workspaceDirectory = File(context.filesDir, "documents/$workspaceId")
