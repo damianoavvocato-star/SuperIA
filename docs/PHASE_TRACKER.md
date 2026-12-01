@@ -2251,3 +2251,10 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - OpenRouter resta escluso dalla chat privata predefinita finché non viene fissato un provider upstream con policy dati verificata; Cohere Trial non è idoneo all'uso production/commerciale secondo la pagina prezzi; Synap richiede autorizzazione scritta per uso gateway multiutente; Z.AI non ha ancora evidenza documentale sufficiente per tutti i requisiti.
 - Aggiornato il registro docs/AI_PROVIDER_FREE_TIER_AUDIT_2026-11-23.md con fonti ufficiali e decisioni. Gli adapter presenti nel codice non sono una certificazione contrattuale né prova di attivazione.
 - Nessun account/chiave creati, nessuna chiamata a provider reali, nessuna quota consumata, nessun servizio remoto attivato e nessun APK creato.
+
+
+## Esclusione Gemini Free per vincolo EEA — 1 dicembre 2026
+- Verificate le condizioni aggiuntive ufficiali Google: un API Client reso disponibile a utenti nello Spazio Economico Europeo, Svizzera o Regno Unito può usare soltanto Paid Services. Il piano Free Gemini API non è quindi utilizzabile per la distribuzione di SuperIA in Italia/EEA; il consenso dell'utente all'uso dei prompt per migliorare i prodotti non rimuove il vincolo.
+- Rimosso Gemini da `FreeOnlyRouter.PROVIDER_ORDER`; adapter e allowlist restano solo per test isolati. Aggiunto test che verifica che Gemini Free non compaia tra i provider configurati né tra i modelli esposti.
+- Aggiornato il registro provider con la correzione e la fonte primaria https://ai.google.dev/gemini-api/terms.
+- Nessun piano Paid, billing, account, chiave o chiamata provider attivati; nessun APK creato. Test/CI della nuova modifica ancora da eseguire/verificare.
