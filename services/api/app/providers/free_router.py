@@ -19,8 +19,8 @@ async def _iter_bounded_sse_lines(response: httpx.Response):
     async for chunk in response.aiter_bytes(chunk_size=8 * 1024):
         pending.extend(chunk)
         while True:
-            lf_index = pending.find(b"\\n")
-            cr_index = pending.find(b"\\r")
+            lf_index = pending.find(b"\${ch}")
+            cr_index = pending.find(b"\${ch}")
             delimiter_indexes = [
                 index for index in (lf_index, cr_index) if index >= 0
             ]
@@ -42,7 +42,7 @@ async def _iter_bounded_sse_lines(response: httpx.Response):
             del pending[:newline + delimiter_size]
             yield line.decode("utf-8")
     # A final CR is a complete delimiter when the upstream closes the stream.
-    if pending.endswith(b"\\r"):
+    if pending.endswith(b"\${ch}"):
         line = bytes(pending[:-1])
         if len(line) > MAX_PROVIDER_SSE_LINE_BYTES:
             raise ValueError("il provider ha inviato una riga SSE troppo grande (limite 64 KiB UTF-8).")
