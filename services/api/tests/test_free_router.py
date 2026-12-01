@@ -1213,3 +1213,40 @@ def test_stream_chat_rejects_oversized_upstream_sse_line_before_json_parse(tmp_p
             ]
 
     asyncio.run(run())
+
+
+def test_stream_chat_rejects_multibyte_upstream_sse_line_over_byte_limit(tmp_path):
+    async def run():
+        env = free_env("groq")
+        # 32 KiB of two-byte UTF-8 characters plus the SSE prefix exceeds 64 KiB,
+        # while the Python character count remains well below 64 KiB.
+        oversized_line = "data: " + ("é" * (32 * 1024))
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(
+                200,
+                headers={"content-type": "text/event-stream"},
+                content=oversized_line + "\\n\\n",
+            )
+
+        transport = httpx.MockTransport(handler)
+
+        def client_factory(**kwargs):
+            return httpx.AsyncClient(transport=transport, **kwargs)
+
+        router = FreeOnlyRouter(
+            environ=env,
+            client_factory=client_factory,
+            state_db_path=str(tmp_path / "oversized-multibyte-upstream-sse.sqlite3"),
+        )
+        with pytest.raises(
+            NoFreeProviderAvailable,
+            match="riga SSE troppo grande",
+        ):
+            _ = [
+                item async for item in router.stream_chat(
+                    [{"role": "user", "content": "Ciao"}]
+                )
+            ]
+
+    asyncio.run(run())
