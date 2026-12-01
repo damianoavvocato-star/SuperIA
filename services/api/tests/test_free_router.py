@@ -1226,7 +1226,7 @@ def test_stream_chat_rejects_multibyte_upstream_sse_line_over_byte_limit(tmp_pat
             return httpx.Response(
                 200,
                 headers={"content-type": "text/event-stream"},
-                content=oversized_line + "\\n\\n",
+                content=oversized_line + "\n\n",
             )
 
         transport = httpx.MockTransport(handler)
