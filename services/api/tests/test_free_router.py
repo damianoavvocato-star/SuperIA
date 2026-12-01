@@ -1384,8 +1384,8 @@ def test_stream_chat_honors_retry_after_before_reusing_transient_provider(tmp_pa
                 json={"error": "temporarily unavailable"},
             )
         body = (
-            'data: {"choices":[{"delta":{"content":"Risposta gratuita"}}]}\\n\\n'
-            'data: [DONE]\\n\\n'
+            'data: {"choices":[{"delta":{"content":"Risposta gratuita"}}]}\n\n'
+            'data: [DONE]\n\n'
         )
         return httpx.Response(
             200,
