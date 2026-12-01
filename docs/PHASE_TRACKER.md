@@ -2210,3 +2210,10 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Audit privacy dell'interfaccia documenti: dopo una ricerca, i risultati recuperati restavano in memoria UI anche se il documento selezionato veniva eliminato; potevano quindi essere riaggiunti al contesto della chat.
 - Correzione: la cancellazione di un documento azzera query e risultati recuperati. Inoltre, una ricerca completata in ritardo viene scartata se nel frattempo cambia la query o l'insieme dei documenti dell'archivio.
 - Verifica statica del blocco UI e aggiornamento della documentazione; nessun test Compose eseguito e CI non verificata.
+
+
+## Limite SSE applicato durante la lettura del provider — 1 dicembre 2026
+- Audit del router: il precedente controllo verificava la lunghezza della riga soltanto dopo `httpx.aiter_lines()`; il client aveva quindi già accumulato la riga completa in memoria prima del controllo, rendendo inefficace la protezione contro una riga senza limite.
+- Correzione: parser SSE incrementale su blocchi da 8 KiB, limite di 64 KiB UTF-8 applicato al buffer prima di completare la riga, supporto delimitatori LF/CRLF/CR e rifiuto di UTF-8 non valido. L'errore resta gestito secondo la regola failover solo prima del primo token.
+- Aggiunto test con stream upstream continuo senza delimitatore: verifica che il router interrompa la lettura vicino al limite invece di consumare tutto il flusso.
+- Codice e test salvati su main; test non eseguiti localmente, CI non verificata. Nessun provider reale contattato e nessuna quota consumata.
