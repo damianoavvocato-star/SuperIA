@@ -2229,3 +2229,10 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Il comportamento 429 resta volutamente distinto: disabilitazione persistente e failover solo verso altri provider gratuiti già autorizzati, perché il 429 può rappresentare quota giornaliera o account-wide.
 - Aggiunti test per ritardo 120 secondi, data HTTP, header non valido e limite superiore.
 - Nessun provider reale contattato e nessuna quota consumata. Test da verificare tramite CI.
+
+## Streaming SSE senza buffering artificiale — 1 dicembre 2026
+- La CI aveva individuato una regressione: `aiter_bytes(chunk_size=8192)` poteva attendere il riempimento del blocco prima di consegnare dati già ricevuti, impedendo al router di rilevare correttamente una disconnessione dopo un delta parziale.
+- Il parser usa ora `aiter_bytes()` senza chunk_size e processa immediatamente i byte disponibili in sottoblocchi da 8 KiB, mantenendo il limite di 64 KiB per riga e la scansione lineare con cursore.
+- Il test esistente che interrompe lo stream dopo il primo token verifica che il testo parziale venga emesso e che non avvenga failover su un secondo provider. La nuova CI sul commit correttivo è da attendere.
+- Il rispetto di `Retry-After` per 408/5xx è stato aggiunto sia al flusso streaming sia non-streaming; i test includono delta-secondi, data HTTP, valore invalido e limite massimo.
+- Nessun provider reale contattato, nessuna quota consumata, nessun servizio esterno attivato e nessun APK creato.
