@@ -2243,3 +2243,11 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Il job `test` ha completato con successo installazione dipendenze e comando `PYTHONPATH=services/api pytest -q services/api/tests`; tutti i test backend previsti dalla suite sono passati.
 - Questo risultato verifica la suite backend automatizzata, non l'integrazione con provider reali, il deploy, il database remoto o il funzionamento su telefono.
 - Nessun provider reale contattato, nessuna quota consumata, nessun servizio esterno attivato e nessun APK creato.
+
+
+## Audit idoneità provider aggiornato — 1 dicembre 2026
+- Ricontrollate le fonti ufficiali di Cloudflare Workers AI, GroqCloud, Gemini API, OpenRouter, Cohere, Synap402 e Z.AI.
+- Candidati condizionati per il pool privato: Cloudflare Workers AI (10.000 Neurons/giorno sul piano Free, hard-stop oltre quota), GroqCloud (Free tier con limiti per modello; Developer richiede metodo di pagamento) e Gemini API Free (modelli selezionati; Google può usare i prompt per migliorare i prodotti, condizione accettata dall'utente; nessun billing o feature a consumo).
+- OpenRouter resta escluso dalla chat privata predefinita finché non viene fissato un provider upstream con policy dati verificata; Cohere Trial non è idoneo all'uso production/commerciale secondo la pagina prezzi; Synap richiede autorizzazione scritta per uso gateway multiutente; Z.AI non ha ancora evidenza documentale sufficiente per tutti i requisiti.
+- Aggiornato il registro docs/AI_PROVIDER_FREE_TIER_AUDIT_2026-11-23.md con fonti ufficiali e decisioni. Gli adapter presenti nel codice non sono una certificazione contrattuale né prova di attivazione.
+- Nessun account/chiave creati, nessuna chiamata a provider reali, nessuna quota consumata, nessun servizio remoto attivato e nessun APK creato.
