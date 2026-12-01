@@ -2217,3 +2217,9 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Correzione: parser SSE incrementale su blocchi da 8 KiB, limite di 64 KiB UTF-8 applicato al buffer prima di completare la riga, supporto delimitatori LF/CRLF/CR e rifiuto di UTF-8 non valido. L'errore resta gestito secondo la regola failover solo prima del primo token.
 - Aggiunto test con stream upstream continuo senza delimitatore: verifica che il router interrompa la lettura vicino al limite invece di consumare tutto il flusso.
 - Codice e test salvati su main; test non eseguiti localmente, CI non verificata. Nessun provider reale contattato e nessuna quota consumata.
+
+## Efficienza e confini dei blocchi nel parser SSE provider — 1 dicembre 2026
+- Ottimizzata la ricerca dei delimitatori: usa le primitive native bytearray.find per LF/CR invece di scandire il buffer Python da capo a ogni iterazione, evitando lavoro quadratico sulle righe lunghe.
+- Gestito anche un CR finale come delimitatore valido a EOF; CRLF diviso tra due blocchi resta un singolo delimitatore.
+- Aggiunti test mirati per CRLF diviso tra blocchi, CR finale a EOF e carattere UTF-8 multibyte diviso tra letture.
+- Modifiche salvate su main; test non eseguiti localmente e CI da verificare. Nessun provider reale contattato, nessuna quota consumata, nessun servizio esterno attivato e nessun APK creato.
