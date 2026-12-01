@@ -180,6 +180,28 @@ class ChatHistoryValidationTest {
     }
 
     @Test
+    fun rejectsMultiplePendingUserRequests() {
+        assertThrows(IllegalArgumentException::class.java) {
+            validatePersistedChatLines(
+                listOf(
+                    ChatLine(20L, "Prima richiesta", "user", pending = true),
+                    ChatLine(21L, "Seconda richiesta", "user", pending = true)
+                )
+            )
+        }
+    }
+
+    @Test
+    fun acceptsOnePendingRequestAlongsideItsPartialAssistantResponse() {
+        validatePersistedChatLines(
+            listOf(
+                ChatLine(22L, "Richiesta", "user", pending = true),
+                ChatLine(23L, "Risposta parziale", "assistant")
+            )
+        )
+    }
+
+    @Test
     fun rejectsPendingAssistantMessages() {
         assertThrows(IllegalArgumentException::class.java) {
             validatePersistedChatLines(
