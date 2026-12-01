@@ -1084,12 +1084,20 @@ def test_provider_is_removed_if_data_policy_attestation_changes_at_runtime(tmp_p
 
     asyncio.run(run())
 
+
+
+def test_gemini_free_is_not_routable_for_eea_app_users(tmp_path):
+    router = FreeOnlyRouter(
+        environ=free_env("gemini", "gemini-3.8-flash"),
+        state_db_path=str(tmp_path / "gemini-eea-excluded.sqlite3"),
+    )
+    assert router.configured_providers() == []
+    assert asyncio.run(router.list_models()) == []
+
+
 @pytest.mark.parametrize(
     ("provider_id", "model"),
     [
-        ("gemini", "gemini-3.8-flash"),
-        ("gemini", "gemini-3.1-flash-lite"),
-        ("gemini", "gemini-3-flash-preview"),
         ("groq", "openai/gpt-oss-120b"),
         ("groq", "openai/gpt-oss-20b"),
         ("groq", "qwen/qwen3.8-27b"),
