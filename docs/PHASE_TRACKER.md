@@ -2178,3 +2178,9 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Correzione: archivio compresso massimo 8 MiB, transcript decompresso massimo 32 MiB e memoria progetto massimo 256 KiB; i salvataggi applicano gli stessi limiti e il formato legacy Base64 viene controllato prima della decodifica.
 - Test JVM aggiunti per lettura oltre soglia e decompressione GZIP oltre soglia.
 - Test non eseguiti in questa sessione; CI non ancora verificata. Nessun APK creato.
+
+
+## Protezione cancellazione durante lo streaming — 1 dicembre 2026
+- Audit della UI: la conferma di eliminazione progetto era disponibile anche mentre la richiesta online stava aggiornando e persistendo la cronologia. Questo poteva cancellare gli archivi e consentire allo stream ancora attivo di riscriverli.
+- Correzione: la conferma di eliminazione resta disabilitata durante la generazione; la finestra spiega che occorre attendere la fine o l'interruzione della risposta. La cancellazione torna disponibile quando lo stato di generazione è terminato.
+- Verifica effettuata sul codice e commit GitHub; test Android/CI non eseguiti in questa sessione. Nessun APK, provider reale o deploy.
