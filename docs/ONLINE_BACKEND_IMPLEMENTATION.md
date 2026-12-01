@@ -8,7 +8,7 @@ Il backend FastAPI usa il router `FreeOnlyRouter`. La versione finale della chat
 
 - Provider disabilitati per impostazione predefinita.
 - Il router prova un provider gratuito verificato alla volta.
-- Su quota/limite temporaneo (429) applica un cooldown; su credenziali, billing o permessi incompatibili (401/402/403) disabilita il provider.
+- Su quota/limite (429) disabilita il provider fino a verifica manuale; su credenziali, billing o permessi incompatibili (401/402/403) lo disabilita. Per 408/5xx rispetta `Retry-After` (secondi o data HTTP), con fallback 15 secondi e limite massimo di un'ora.
 - Se non esiste un provider idoneo, restituisce HTTP 503 senza tentare acquisti, upgrade o top-up.
 - Le chiavi provider restano esclusivamente nell'ambiente server.
 - Le API applicative richiedono ora un token Bearer server-side. `/health` resta pubblico per il controllo di disponibilità.
