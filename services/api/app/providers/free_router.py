@@ -464,50 +464,50 @@ class FreeOnlyRouter:
                         provider_stream_error: str | None = None
                         try:
                             async for line in _iter_bounded_sse_lines(response):
-                            # Cohere v2 uses named SSE events (not OpenAI's [DONE]
-                            # sentinel). Its message-end event marks successful completion.
-                            if line.startswith("event:"):
-                                event_name = line[6:].strip()
-                                if provider.provider_id == "cohere" and event_name == "message-end":
-                                    provider_done = True
-                                elif event_name == "error":
-                                    provider_stream_error = "il provider ha segnalato un errore durante lo streaming."
-                                continue
-                            if not line.startswith("data:"):
-                                continue
-                            data = line[5:].strip()
-                            if not data:
-                                continue
-                            if data == "[DONE]":
-                                provider_done = True
-                                break
-                            try:
-                                payload = json.loads(data)
-                                provider_error = payload.get("error")
-                                if provider_error:
-                                    if isinstance(provider_error, dict):
-                                        provider_error = provider_error.get("message") or "errore non specificato"
-                                    provider_stream_error = str(provider_error)[:300]
+                                # Cohere v2 uses named SSE events (not OpenAI's [DONE]
+                                # sentinel). Its message-end event marks successful completion.
+                                if line.startswith("event:"):
+                                    event_name = line[6:].strip()
+                                    if provider.provider_id == "cohere" and event_name == "message-end":
+                                        provider_done = True
+                                    elif event_name == "error":
+                                        provider_stream_error = "il provider ha segnalato un errore durante lo streaming."
                                     continue
-                                if provider.provider_id == "cohere":
-                                    delta = payload.get("delta", {})
-                                    message_delta = delta.get("message", {}) if isinstance(delta, dict) else {}
-                                    content_delta = message_delta.get("content", {}) if isinstance(message_delta, dict) else {}
-                                    piece = content_delta.get("text") if isinstance(content_delta, dict) else None
-                                else:
-                                    choices = payload.get("choices") or []
-                                    delta = choices[0].get("delta", {}) if choices else {}
-                                    piece = delta.get("content")
-                                if isinstance(piece, list):
-                                    piece = "".join(
-                                        item.get("text", "") for item in piece
-                                        if isinstance(item, dict) and isinstance(item.get("text", ""), str)
-                                    )
-                            except (ValueError, TypeError, IndexError, AttributeError):
-                                continue
-                            if isinstance(piece, str) and piece:
-                                emitted = True
-                                yield {"event": "delta", "text": piece, "provider": provider.provider_id, "model": provider.model}
+                                if not line.startswith("data:"):
+                                    continue
+                                data = line[5:].strip()
+                                if not data:
+                                    continue
+                                if data == "[DONE]":
+                                    provider_done = True
+                                    break
+                                try:
+                                    payload = json.loads(data)
+                                    provider_error = payload.get("error")
+                                    if provider_error:
+                                        if isinstance(provider_error, dict):
+                                            provider_error = provider_error.get("message") or "errore non specificato"
+                                        provider_stream_error = str(provider_error)[:300]
+                                        continue
+                                    if provider.provider_id == "cohere":
+                                        delta = payload.get("delta", {})
+                                        message_delta = delta.get("message", {}) if isinstance(delta, dict) else {}
+                                        content_delta = message_delta.get("content", {}) if isinstance(message_delta, dict) else {}
+                                        piece = content_delta.get("text") if isinstance(content_delta, dict) else None
+                                    else:
+                                        choices = payload.get("choices") or []
+                                        delta = choices[0].get("delta", {}) if choices else {}
+                                        piece = delta.get("content")
+                                    if isinstance(piece, list):
+                                        piece = "".join(
+                                            item.get("text", "") for item in piece
+                                            if isinstance(item, dict) and isinstance(item.get("text", ""), str)
+                                        )
+                                except (ValueError, TypeError, IndexError, AttributeError):
+                                    continue
+                                if isinstance(piece, str) and piece:
+                                    emitted = True
+                                    yield {"event": "delta", "text": piece, "provider": provider.provider_id, "model": provider.model}
                         except (ValueError, UnicodeDecodeError) as exc:
                             provider_stream_error = str(exc)[:300]
 
