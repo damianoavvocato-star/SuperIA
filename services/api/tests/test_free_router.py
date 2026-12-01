@@ -1215,6 +1215,56 @@ def test_stream_chat_rejects_oversized_upstream_sse_line_before_json_parse(tmp_p
     asyncio.run(run())
 
 
+
+
+def test_stream_chat_stops_reading_as_soon_as_sse_line_limit_is_crossed(tmp_path):
+    class EndlessOversizedLine(httpx.AsyncByteStream):
+        def __init__(self):
+            self.bytes_yielded = 0
+
+        async def __aiter__(self):
+            chunk = b"x" * (8 * 1024)
+            for _ in range(100):
+                self.bytes_yielded += len(chunk)
+                yield chunk
+
+        async def aclose(self):
+            return None
+
+    async def run():
+        env = free_env("groq")
+        stream = EndlessOversizedLine()
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(
+                200,
+                headers={"content-type": "text/event-stream"},
+                stream=stream,
+            )
+
+        transport = httpx.MockTransport(handler)
+
+        def client_factory(**kwargs):
+            return httpx.AsyncClient(transport=transport, **kwargs)
+
+        router = FreeOnlyRouter(
+            environ=env,
+            client_factory=client_factory,
+            state_db_path=str(tmp_path / "bounded-upstream-sse.sqlite3"),
+        )
+        with pytest.raises(NoFreeProviderAvailable, match="riga SSE troppo grande"):
+            _ = [
+                item async for item in router.stream_chat(
+                    [{"role": "user", "content": "Ciao"}]
+                )
+            ]
+
+        # The parser must abort near the 64 KiB limit instead of consuming
+        # the provider's entire unbounded line before checking its length.
+        assert stream.bytes_yielded <= 9 * 8 * 1024
+
+    asyncio.run(run())
+
 def test_stream_chat_rejects_multibyte_upstream_sse_line_over_byte_limit(tmp_path):
     async def run():
         env = free_env("groq")
