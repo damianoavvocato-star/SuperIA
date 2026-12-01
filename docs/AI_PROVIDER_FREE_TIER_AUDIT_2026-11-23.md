@@ -520,3 +520,10 @@ Controllo documentale aggiuntivo delle pagine ufficiali aggiornate. Nessun accou
 
 ### Esito operativo
 La presenza di un adapter nel codice non equivale ad approvazione o disponibilità effettiva. Per il pool privato restano candidati condizionati Cloudflare, Groq e Gemini Free; OpenRouter, Cohere, Synap e Z.AI non vanno considerati provider di produzione approvati. Nessuna attestazione runtime deve essere impostata prima della verifica del singolo account e del modello esatto. Nessun provider reale è stato contattato, nessuna quota è stata consumata e nessun servizio è stato attivato.
+
+
+## Correzione vincolo territoriale Gemini API — 1 dicembre 2026
+
+La precedente classificazione di Gemini API Free come candidato per SuperIA era incompleta e non deve essere interpretata come autorizzazione. Le condizioni aggiuntive ufficiali Google (efficaci 23 marzo 2026) stabiliscono che si possono offrire API Client a utenti nello Spazio Economico Europeo, Svizzera o Regno Unito soltanto tramite Paid Services. SuperIA è destinata anche a utenti in Italia; pertanto Gemini Free non è idoneo alla rotazione per il prodotto, anche se il piano gratuito è tecnicamente accessibile in AI Studio. La preferenza dell'utente sull'uso dei prompt per migliorare i prodotti Google non supera questo vincolo territoriale. Fonte primaria: https://ai.google.dev/gemini-api/terms (sezioni Use Restrictions e Unpaid Services).
+
+Correzione tecnica: Gemini è stato rimosso da `FreeOnlyRouter.PROVIDER_ORDER`; l'adapter e la validazione del model ID restano nel codice per test isolati, ma non viene più esposto dal router di produzione. Aggiunto test `test_gemini_free_is_not_routable_for_eea_app_users`. Questa modifica non abilita Gemini Paid né collega billing.
