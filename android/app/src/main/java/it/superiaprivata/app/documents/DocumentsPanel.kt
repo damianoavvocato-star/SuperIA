@@ -180,12 +180,20 @@ fun DocumentsPanel(onContextChanged: (String?) -> Unit) {
                     enabled = searchQuery.isNotBlank(),
                     onClick = {
                         val snapshot = documents.toList()
+                        val query = searchQuery
                         scope.launch {
-                            searchResults = withContext(Dispatchers.Default) {
-                                LocalDocumentRetriever.search(searchQuery, snapshot, limit = 5)
+                            val results = withContext(Dispatchers.Default) {
+                                LocalDocumentRetriever.search(query, snapshot, limit = 5)
                             }
-                            status = if (searchResults.isEmpty()) "Nessun passaggio pertinente trovato."
-                            else "${searchResults.size} passaggi pertinenti trovati con ricerca locale."
+                            // Do not surface stale excerpts if the query or archive changed
+                            // while the background search was running.
+                            if (searchQuery == query && documents.map { it.id }.toSet() == snapshot.map { it.id }.toSet()) {
+                                searchResults = results
+                                status = if (results.isEmpty()) "Nessun passaggio pertinente trovato."
+                                else "${results.size} passaggi pertinenti trovati con ricerca locale."
+                            } else {
+                                searchResults = emptyList()
+                            }
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
@@ -245,8 +253,10 @@ fun DocumentsPanel(onContextChanged: (String?) -> Unit) {
                                 documents.remove(document)
                                 selectedId = null
                                 selectedContext = null
+                                searchResults = emptyList()
+                                searchQuery = ""
                                 onContextChanged(null)
-                                status = "Documento eliminato dall'archivio locale."
+                                status = "Documento eliminato dall'archivio locale. I risultati di ricerca precedenti sono stati rimossi."
                             }
                             .onFailure { status = it.message }
                     },
