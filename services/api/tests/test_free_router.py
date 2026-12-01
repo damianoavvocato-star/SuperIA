@@ -1363,3 +1363,59 @@ def test_retry_after_accepts_http_date_and_clamps_invalid_values(monkeypatch):
 
     excessive_response = httpx.Response(503, headers={"Retry-After": "999999"})
     assert _retry_after_seconds(excessive_response) == 3600.0
+
+
+
+def test_stream_chat_honors_retry_after_before_reusing_transient_provider(tmp_path, monkeypatch):
+    import app.providers.free_router as free_router_module
+
+    now = [2_000.0]
+    monkeypatch.setattr(free_router_module.time, "time", lambda: now[0])
+    env = free_env("groq")
+    env.update(free_env("openrouter", "example/free-model:free"))
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.host)
+        if request.url.host == "api.groq.com":
+            return httpx.Response(
+                503,
+                headers={"Retry-After": "120"},
+                json={"error": "temporarily unavailable"},
+            )
+        body = (
+            'data: {"choices":[{"delta":{"content":"Risposta gratuita"}}]}\\n\\n'
+            'data: [DONE]\\n\\n'
+        )
+        return httpx.Response(
+            200,
+            headers={"content-type": "text/event-stream"},
+            content=body,
+        )
+
+    transport = httpx.MockTransport(handler)
+
+    def client_factory(**kwargs):
+        return httpx.AsyncClient(transport=transport, **kwargs)
+
+    router = FreeOnlyRouter(
+        environ=env,
+        client_factory=client_factory,
+        state_db_path=str(tmp_path / "router-stream-retry-after.sqlite3"),
+    )
+
+    async def run():
+        events = [
+            item async for item in router.stream_chat([{"role": "user", "content": "Ciao"}])
+        ]
+        assert events[-1]["provider"] == "openrouter"
+        assert calls == ["api.groq.com", "openrouter.ai"]
+
+        now[0] += 16
+        events = [
+            item async for item in router.stream_chat([{"role": "user", "content": "Ancora"}])
+        ]
+        assert events[-1]["provider"] == "openrouter"
+        assert calls == ["api.groq.com", "openrouter.ai", "openrouter.ai"]
+
+    asyncio.run(run())
