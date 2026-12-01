@@ -2204,3 +2204,9 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Correzione: la lettura tramite `AtomicFile` è ora limitata a 1 MiB per documento; il controllo avviene durante la lettura, prima di allocare l'intero contenuto. Gli archivi oltre soglia causano errore fail-closed e non vengono cancellati.
 - Aggiunto test strumentale Android che crea un archivio oltre 1 MiB e verifica sia il rifiuto sia la conservazione del file originale.
 - Modifica e test salvati su main; test strumentale non eseguito. Nessun APK, provider reale o deploy.
+
+
+## Pulizia risultati documentali dopo modifiche all'archivio — 1 dicembre 2026
+- Audit privacy dell'interfaccia documenti: dopo una ricerca, i risultati recuperati restavano in memoria UI anche se il documento selezionato veniva eliminato; potevano quindi essere riaggiunti al contesto della chat.
+- Correzione: la cancellazione di un documento azzera query e risultati recuperati. Inoltre, una ricerca completata in ritardo viene scartata se nel frattempo cambia la query o l'insieme dei documenti dell'archivio.
+- Verifica statica del blocco UI e aggiornamento della documentazione; nessun test Compose eseguito e CI non verificata.
