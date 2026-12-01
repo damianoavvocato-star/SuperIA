@@ -61,7 +61,7 @@ class LocalDocumentRepository(context: Context, workspaceId: String? = null) {
      */
     fun list(): List<StoredDocument> = documentFiles().sortedByDescending { it.lastModified() }.map { file ->
         try {
-            val packed = AtomicFile(file).openRead().use { it.readBytes() }
+            val packed = AtomicFile(file).openRead().use { readBounded(it, MAX_ARCHIVE_BYTES) }
             require(packed.size > GCM_IV_BYTES) { "Archivio documento non valido." }
             val iv = packed.copyOfRange(0, GCM_IV_BYTES)
             val ciphertext = packed.copyOfRange(GCM_IV_BYTES, packed.size)
@@ -141,6 +141,22 @@ class LocalDocumentRepository(context: Context, workspaceId: String? = null) {
             .toList()
     }
 
+    private fun readBounded(input: java.io.InputStream, limit: Int): ByteArray {
+        val output = java.io.ByteArrayOutputStream(minOf(limit, 8 * 1024))
+        val buffer = ByteArray(8 * 1024)
+        var total = 0
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            total += count
+            require(total <= limit) {
+                "Archivio documento oltre il limite di ${limit / (1024 * 1024)} MB."
+            }
+            output.write(buffer, 0, count)
+        }
+        return output.toByteArray()
+    }
+
     private fun writeAtomically(file: File, encrypted: ByteArray) {
         val atomic = AtomicFile(file)
         var output: java.io.FileOutputStream? = null
@@ -186,6 +202,7 @@ class LocalDocumentRepository(context: Context, workspaceId: String? = null) {
         const val GCM_TAG_BITS = 128
         const val MAX_DOCUMENTS = 50
         const val MAX_TOTAL_BYTES = 200L * 1024L * 1024L
+        const val MAX_ARCHIVE_BYTES = 1 * 1024 * 1024
         val SUPPORTED_EXTENSIONS = setOf("pdf", "docx", "txt", "csv")
     }
 }
