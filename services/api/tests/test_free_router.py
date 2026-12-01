@@ -7,6 +7,7 @@ from app.providers.free_router import (
     FreeOnlyRouter,
     NoFreeProviderAvailable,
     _iter_bounded_sse_lines,
+    _retry_after_seconds,
 )
 
 
@@ -249,7 +250,7 @@ def test_provider_recovers_after_temporary_service_outage(tmp_path, monkeypatch)
     def handler(request: httpx.Request) -> httpx.Response:
         calls.append(request.url.host)
         if len(calls) == 1:
-            return httpx.Response(503, json={"error": "temporarily unavailable"})
+            return httpx.Response(503, headers={"Retry-After": "120"}, json={"error": "temporarily unavailable"})
         return httpx.Response(
             200,
             json={"choices": [{"message": {"content": "Servizio ripristinato"}}]},
@@ -270,13 +271,16 @@ def test_provider_recovers_after_temporary_service_outage(tmp_path, monkeypatch)
         with pytest.raises(NoFreeProviderAvailable):
             await router.chat([{"role": "user", "content": "Prima richiesta"}])
 
-        # A retry during cooldown must not contact the unavailable provider.
+        # Retry-After must be honored; a 15-second local default is too short.
         with pytest.raises(NoFreeProviderAvailable):
             await router.chat([{"role": "user", "content": "Retry anticipato"}])
+        now[0] += 16
+        with pytest.raises(NoFreeProviderAvailable):
+            await router.chat([{"role": "user", "content": "Ancora presto"}])
         assert len(calls) == 1
 
-        # Once the bounded cooldown expires, the same free provider can recover.
-        now[0] += 16
+        # Once the provider's requested delay expires, it can recover.
+        now[0] += 105
         result = await router.chat([{"role": "user", "content": "Riprovo"}])
         assert result["content"] == "Servizio ripristinato"
         assert result["provider"] == "groq"
@@ -1341,3 +1345,21 @@ def test_bounded_sse_parser_decodes_utf8_character_split_between_chunks():
         assert lines == ["x" * 8191 + "é"]
 
     asyncio.run(run())
+
+
+
+def test_retry_after_accepts_http_date_and_clamps_invalid_values(monkeypatch):
+    import app.providers.free_router as free_router_module
+
+    monkeypatch.setattr(free_router_module.time, "time", lambda: 1_000.0)
+    date_response = httpx.Response(
+        503,
+        headers={"Retry-After": "Thu, 01 Jan 1970 00:18:40 GMT"},
+    )
+    assert _retry_after_seconds(date_response) == 120.0
+
+    invalid_response = httpx.Response(503, headers={"Retry-After": "not-a-date"})
+    assert _retry_after_seconds(invalid_response) == 15.0
+
+    excessive_response = httpx.Response(503, headers={"Retry-After": "999999"})
+    assert _retry_after_seconds(excessive_response) == 3600.0
