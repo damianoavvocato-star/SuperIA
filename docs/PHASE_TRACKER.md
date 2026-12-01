@@ -2236,3 +2236,10 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Il test esistente che interrompe lo stream dopo il primo token verifica che il testo parziale venga emesso e che non avvenga failover su un secondo provider. La nuova CI sul commit correttivo è da attendere.
 - Il rispetto di `Retry-After` per 408/5xx è stato aggiunto sia al flusso streaming sia non-streaming; i test includono delta-secondi, data HTTP, valore invalido e limite massimo.
 - Nessun provider reale contattato, nessuna quota consumata, nessun servizio esterno attivato e nessun APK creato.
+
+
+## Verifica CI backend — 1 dicembre 2026
+- Il workflow GitHub Actions `Backend tests` sul commit `e63baf927c000e76059111f919fe2cfaab51bfe5` è terminato con esito `success`.
+- Il job `test` ha completato con successo installazione dipendenze e comando `PYTHONPATH=services/api pytest -q services/api/tests`; tutti i test backend previsti dalla suite sono passati.
+- Questo risultato verifica la suite backend automatizzata, non l'integrazione con provider reali, il deploy, il database remoto o il funzionamento su telefono.
+- Nessun provider reale contattato, nessuna quota consumata, nessun servizio esterno attivato e nessun APK creato.
