@@ -2184,3 +2184,9 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Audit della UI: la conferma di eliminazione progetto era disponibile anche mentre la richiesta online stava aggiornando e persistendo la cronologia. Questo poteva cancellare gli archivi e consentire allo stream ancora attivo di riscriverli.
 - Correzione: la conferma di eliminazione resta disabilitata durante la generazione; la finestra spiega che occorre attendere la fine o l'interruzione della risposta. La cancellazione torna disponibile quando lo stato di generazione è terminato.
 - Verifica effettuata sul codice e commit GitHub; test Android/CI non eseguiti in questa sessione. Nessun APK, provider reale o deploy.
+
+
+## Invariante singola richiesta pendente — 1 dicembre 2026
+- L'invio UI blocca già nuovi messaggi finché esiste una richiesta pendente; la validazione dell'archivio ora applica la stessa regola e rifiuta transcript corrotti con più richieste pendenti contemporanee.
+- Aggiunti test per rifiutare due richieste pendenti e accettare invece una richiesta pendente con il relativo output parziale dell'assistente.
+- Modifica e test salvati su main; test non eseguiti in questa sessione e CI da verificare. Nessun APK, provider reale o deploy.
