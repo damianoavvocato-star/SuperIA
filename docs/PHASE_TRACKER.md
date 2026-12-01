@@ -2219,7 +2219,7 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Codice e test salvati su main; test non eseguiti localmente, CI non verificata. Nessun provider reale contattato e nessuna quota consumata.
 
 ## Efficienza e confini dei blocchi nel parser SSE provider — 1 dicembre 2026
-- Ottimizzata la ricerca dei delimitatori: usa le primitive native bytearray.find per LF/CR invece di scandire il buffer Python da capo a ogni iterazione, evitando lavoro quadratico sulle righe lunghe.
+- Ottimizzata la ricerca dei delimitatori: usa bytearray.find con un cursore di scansione, così ogni blocco nuovo viene esaminato una sola volta (ri-controllando soltanto l'ultimo byte per delimitatori divisi tra blocchi); evita il costo quadratico sulle righe lunghe.
 - Gestito anche un CR finale come delimitatore valido a EOF; CRLF diviso tra due blocchi resta un singolo delimitatore.
 - Aggiunti test mirati per CRLF diviso tra blocchi, CR finale a EOF e carattere UTF-8 multibyte diviso tra letture.
 - Modifiche salvate su main; test non eseguiti localmente e CI da verificare. Nessun provider reale contattato, nessuna quota consumata, nessun servizio esterno attivato e nessun APK creato.
