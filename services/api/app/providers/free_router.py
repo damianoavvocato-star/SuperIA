@@ -1,5 +1,6 @@
 import hashlib
 import os
+from email.utils import parsedate_to_datetime
 import time
 from contextlib import closing
 from pathlib import Path
@@ -58,6 +59,27 @@ async def _iter_bounded_sse_lines(response: httpx.Response):
         raise ValueError("il provider ha inviato una riga SSE troppo grande (limite 64 KiB UTF-8).")
     if pending:
         yield bytes(pending).decode("utf-8")
+
+
+def _retry_after_seconds(response: httpx.Response, default: float = 15.0) -> float:
+    """Honor a valid Retry-After delta or HTTP date, with a bounded fallback."""
+    value = response.headers.get("Retry-After", "").strip()
+    if not value:
+        return max(1.0, min(default, 3600.0))
+    try:
+        delay = float(value)
+    except ValueError:
+        try:
+            retry_at = parsedate_to_datetime(value)
+            if retry_at.tzinfo is None:
+                from datetime import timezone
+                retry_at = retry_at.replace(tzinfo=timezone.utc)
+            delay = retry_at.timestamp() - time.time()
+        except (TypeError, ValueError, OverflowError):
+            delay = default
+    if not delay >= 0:
+        delay = default
+    return max(1.0, min(delay, 3600.0))
 
 
 def _cloudflare_daily_free_quota_exhausted(response: httpx.Response) -> bool:
@@ -468,7 +490,7 @@ class FreeOnlyRouter:
                             last_error = f"{provider.provider_id}: credenziali, billing o permessi non compatibili con il profilo gratuito; provider disabilitato."
                             continue
                         if response.status_code == 408 or response.status_code >= 500:
-                            self._set_cooldown(provider.provider_id, 15.0)
+                            self._set_cooldown(provider.provider_id, _retry_after_seconds(response))
                             last_error = f"{provider.provider_id}: servizio temporaneamente non disponibile."
                             continue
                         if response.status_code < 200 or response.status_code >= 300:
@@ -611,7 +633,7 @@ class FreeOnlyRouter:
                     )
                     continue
                 if response.status_code == 408 or response.status_code >= 500:
-                    self._set_cooldown(provider.provider_id, 15.0)
+                    self._set_cooldown(provider.provider_id, _retry_after_seconds(response))
                     last_error = f"{provider.provider_id}: servizio temporaneamente non disponibile."
                     continue
                 response.raise_for_status()
