@@ -1307,11 +1307,13 @@ def test_stream_chat_rejects_multibyte_upstream_sse_line_over_byte_limit(tmp_pat
 
 
 
+
+
 def test_bounded_sse_parser_handles_crlf_split_and_final_cr_delimiter():
     class ChunkedStream(httpx.AsyncByteStream):
         async def __aiter__(self):
-            yield b"x" * 8191 + b"\${ch}"
-            yield b"\\nlast\\r"
+            yield b"x" * 8191 + b"\r"
+            yield b"\nlast\r"
 
         async def aclose(self):
             return None
@@ -1327,8 +1329,8 @@ def test_bounded_sse_parser_handles_crlf_split_and_final_cr_delimiter():
 def test_bounded_sse_parser_decodes_utf8_character_split_between_chunks():
     class ChunkedStream(httpx.AsyncByteStream):
         async def __aiter__(self):
-            yield b"x" * 8191 + b"\${ch}"
-            yield b"\\xa9\\n"
+            yield b"x" * 8191 + b"\xc3"
+            yield b"\xa9\n"
 
         async def aclose(self):
             return None
