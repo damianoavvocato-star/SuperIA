@@ -16,17 +16,21 @@ MAX_PROVIDER_SSE_LINE_BYTES = 64 * 1024
 async def _iter_bounded_sse_lines(response: httpx.Response):
     """Decode SSE lines incrementally, enforcing the byte cap before buffering a full line."""
     pending = bytearray()
+    scan_from = 0
     async for chunk in response.aiter_bytes(chunk_size=8 * 1024):
         pending.extend(chunk)
         while True:
-            lf_index = pending.find(b"\n")
-            cr_index = pending.find(b"\r")
+            # Resume at the last byte inspected; only that byte can begin a
+            # delimiter split across chunks.
+            lf_index = pending.find(b"\n", scan_from)
+            cr_index = pending.find(b"\r", scan_from)
             delimiter_indexes = [
                 index for index in (lf_index, cr_index) if index >= 0
             ]
             if not delimiter_indexes:
                 if len(pending) > MAX_PROVIDER_SSE_LINE_BYTES:
                     raise ValueError("il provider ha inviato una riga SSE troppo grande (limite 64 KiB UTF-8).")
+                scan_from = max(0, len(pending) - 1)
                 break
             newline = min(delimiter_indexes)
             if newline > MAX_PROVIDER_SSE_LINE_BYTES:
@@ -35,11 +39,13 @@ async def _iter_bounded_sse_lines(response: httpx.Response):
             if pending[newline] == 13:
                 if newline + 1 == len(pending):
                     # A CR at the end of a chunk may be the first half of CRLF.
+                    scan_from = newline
                     break
                 if pending[newline + 1] == 10:
                     delimiter_size = 2
             line = bytes(pending[:newline])
             del pending[:newline + delimiter_size]
+            scan_from = 0
             yield line.decode("utf-8")
     # A final CR is a complete delimiter when the upstream closes the stream.
     if pending.endswith(b"\r"):
