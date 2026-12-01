@@ -494,3 +494,29 @@ Fonti ufficiali aggiornate:
 ### Controllo ulteriori candidati
 
 La ricognizione pubblica aggiornata non giustifica l'aggiunta di nuovi provider oltre a quelli già presenti/valutati nel registro. Gli elenchi indipendenti di API gratuite sono utili per individuare nomi, ma non sostituiscono termini ufficiali, permesso gateway, quota API effettiva e hard-stop. Typhoon e Synap restano sospesi/esclusi per i vincoli sui terzi e sulla condivisione delle chiavi; Requesty richiede consenso scritto contro il divieto di rivendita/sublicenza; SEA-LION è per POC e non produzione. Nessuna nuova integrazione runtime è autorizzata da questa ricognizione.
+
+
+## Verifica fonti provider e idoneità gateway — 1 dicembre 2026
+
+Controllo documentale aggiuntivo delle pagine ufficiali aggiornate. Nessun account creato, nessuna chiave generata e nessuna richiesta API inviata.
+
+| Provider | Evidenza ufficiale aggiornata | Decisione prudenziale per SuperIA |
+|---|---|---|
+| Cloudflare Workers AI | Workers Free include 10.000 Neurons al giorno; oltre soglia le richieste vengono rifiutate. Alcuni modelli richiedono Workers Paid/metodo di pagamento. I modelli @cf/zai-org/glm-4.7-flash e @cf/google/gemma-4-26b-a4b-it risultano ancora indicati come disponibili sul piano Free. | Candidato primario, ma solo con account Free senza metodo di pagamento e hard-stop verificato. Mantenere allowlist dei modelli e gestione esplicita dell'errore quota 3036. |
+| GroqCloud | La pagina ufficiale pubblica limiti Free per modello; i limiti sono a livello organizzazione. Il passaggio al Developer tier richiede un metodo di pagamento e introduce fatturazione. | Candidato, subordinato alla verifica account Free/no-card. Non effettuare upgrade. |
+| Gemini API | Il Free tier offre token gratuiti solo per modelli selezionati; Google dichiara che i contenuti del Free tier possono essere usati per migliorare i prodotti. Il tier Paid e alcuni strumenti/feature possono introdurre costi. | Candidato ammesso dalla preferenza dell'utente sull'uso dei prompt per migliorare i prodotti, ma solo con modelli Free verificati, nessun billing collegato e nessuno strumento a consumo. |
+| OpenRouter | I modelli con suffisso :free hanno prezzo modello zero e limiti Free (50 richieste/giorno); l'aumento della quota richiede acquisto crediti. Il gateway inoltra i prompt a provider sottostanti e il piano Free non garantisce policy dati uniformi o routing basato su policy. | Non usare per la chat privata predefinita finché non viene fissato un singolo provider/modello e verificata la policy dati upstream. Il router deve continuare a rifiutare alias dinamici e modelli senza suffisso :free. |
+| Cohere | La documentazione distingue trial key gratuite e production key a pagamento; la pagina prezzi dichiara che le trial key non sono consentite per uso production o commerciale. | Escluso dalla rotazione di produzione multiutente. L'adapter già presente è soltanto tecnico e non prova idoneità contrattuale. |
+| Synap402 | La pagina ufficiale conferma una quota gratuita limitata per qwen3-coder-30b, ma documenta anche crediti a pagamento; l'uso del singolo account/key come gateway multiutente non è autorizzato in modo sufficientemente chiaro dai documenti esaminati. | Non approvato finché non esiste autorizzazione scritta specifica per SuperIA. Non usare il percorso crediti e non creare account/chiavi. |
+| Z.AI | Non è stata reperita in questa verifica una documentazione ufficiale sufficiente a provare contemporaneamente API Free, assenza di carta, hard-stop e idoneità gateway multiutente per i modelli allowlisted. | Non approvato; mantenere disabilitato fino a prova documentale/account-level. |
+
+### Fonti ufficiali controllate
+- Cloudflare pricing: https://developers.cloudflare.com/workers-ai/platform/pricing/ ; changelog modelli: https://developers.cloudflare.com/changelog/post/2026-07-28-models-require-workers-paid/
+- Groq rate limits: https://console.groq.com/docs/rate-limits ; billing FAQ: https://console.groq.com/docs/billing-faqs
+- Gemini pricing e trattamento dati: https://ai.google.dev/gemini-api/docs/pricing
+- OpenRouter free models e pricing: https://openrouter.ai/collections/free-models/ ; https://openrouter.ai/pricing
+- Cohere rate limits e uso Trial/Production: https://docs.cohere.com/docs/rate-limits ; https://cohere.com/pricing
+- Synap free tier e condizioni: https://www.synap402.com/free.html ; https://www.synap402.com/terms.html
+
+### Esito operativo
+La presenza di un adapter nel codice non equivale ad approvazione o disponibilità effettiva. Per il pool privato restano candidati condizionati Cloudflare, Groq e Gemini Free; OpenRouter, Cohere, Synap e Z.AI non vanno considerati provider di produzione approvati. Nessuna attestazione runtime deve essere impostata prima della verifica del singolo account e del modello esatto. Nessun provider reale è stato contattato, nessuna quota è stata consumata e nessun servizio è stato attivato.
