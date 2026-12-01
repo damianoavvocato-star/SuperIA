@@ -78,6 +78,9 @@ data class ChatLine(
 
 /** Reject malformed transcript entries before they can be persisted or shown to the prompt builder. */
 internal fun validatePersistedChatLines(messages: List<ChatLine>) {
+    require(messages.count { it.pending } <= 1) {
+        "La cronologia contiene più di una richiesta pendente."
+    }
     val messageIds = HashSet<Long>(messages.size)
     val requestIds = HashSet<String>()
     messages.forEach { line ->
