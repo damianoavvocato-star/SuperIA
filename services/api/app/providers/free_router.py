@@ -13,6 +13,38 @@ from app.database import connect_database, validate_deployment_database_url
 MAX_PROVIDER_SSE_LINE_BYTES = 64 * 1024
 
 
+async def _iter_bounded_sse_lines(response: httpx.Response):
+    """Decode SSE lines incrementally, enforcing the byte cap before buffering a full line."""
+    pending = bytearray()
+    async for chunk in response.aiter_bytes(chunk_size=8 * 1024):
+        pending.extend(chunk)
+        while True:
+            newline = next(
+                (index for index, value in enumerate(pending) if value in (10, 13)),
+                None,
+            )
+            if newline is None:
+                if len(pending) > MAX_PROVIDER_SSE_LINE_BYTES:
+                    raise ValueError("il provider ha inviato una riga SSE troppo grande (limite 64 KiB UTF-8).")
+                break
+            if newline > MAX_PROVIDER_SSE_LINE_BYTES:
+                raise ValueError("il provider ha inviato una riga SSE troppo grande (limite 64 KiB UTF-8).")
+            delimiter_size = 1
+            if pending[newline] == 13:
+                if newline + 1 == len(pending):
+                    # A CR at the end of a chunk may be the first half of CRLF.
+                    break
+                if pending[newline + 1] == 10:
+                    delimiter_size = 2
+            line = bytes(pending[:newline])
+            del pending[:newline + delimiter_size]
+            yield line.decode("utf-8")
+    if len(pending) > MAX_PROVIDER_SSE_LINE_BYTES:
+        raise ValueError("il provider ha inviato una riga SSE troppo grande (limite 64 KiB UTF-8).")
+    if pending:
+        yield bytes(pending).decode("utf-8")
+
+
 def _cloudflare_daily_free_quota_exhausted(response: httpx.Response) -> bool:
     """Identify Cloudflare's exhausted 10,000-Neuron free allocation (error 3036)."""
     try:
@@ -430,10 +462,8 @@ class FreeOnlyRouter:
 
                         provider_done = False
                         provider_stream_error: str | None = None
-                        async for line in response.aiter_lines():
-                            if len(line.encode("utf-8")) > MAX_PROVIDER_SSE_LINE_BYTES:
-                                provider_stream_error = "il provider ha inviato una riga SSE troppo grande (limite 64 KiB UTF-8)."
-                                break
+                        try:
+                            async for line in _iter_bounded_sse_lines(response):
                             # Cohere v2 uses named SSE events (not OpenAI's [DONE]
                             # sentinel). Its message-end event marks successful completion.
                             if line.startswith("event:"):
@@ -478,6 +508,8 @@ class FreeOnlyRouter:
                             if isinstance(piece, str) and piece:
                                 emitted = True
                                 yield {"event": "delta", "text": piece, "provider": provider.provider_id, "model": provider.model}
+                        except (ValueError, UnicodeDecodeError) as exc:
+                            provider_stream_error = str(exc)[:300]
 
                 if provider_stream_error:
                     if emitted:
