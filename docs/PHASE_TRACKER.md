@@ -2197,3 +2197,10 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Correzione: il router misura ora la lunghezza effettiva in byte UTF-8 e rifiuta la riga oltre 64 KiB prima del parsing JSON.
 - Aggiunto un test di regressione con caratteri UTF-8 a due byte: il numero di caratteri resta sotto soglia, ma la dimensione in byte la supera.
 - Modifica e test salvati su main; test non eseguiti in questa sessione e CI da verificare. Nessun provider reale contattato, nessun servizio remoto, deploy o APK.
+
+
+## Limite lettura archivi documentali cifrati — 1 dicembre 2026
+- Audit della micro-fase 30: la lettura degli archivi documentali usava `readBytes()` senza limite, anche se l'importazione applica già soglie alla dimensione del file e all'archivio complessivo.
+- Correzione: la lettura tramite `AtomicFile` è ora limitata a 1 MiB per documento; il controllo avviene durante la lettura, prima di allocare l'intero contenuto. Gli archivi oltre soglia causano errore fail-closed e non vengono cancellati.
+- Aggiunto test strumentale Android che crea un archivio oltre 1 MiB e verifica sia il rifiuto sia la conservazione del file originale.
+- Modifica e test salvati su main; test strumentale non eseguito. Nessun APK, provider reale o deploy.
