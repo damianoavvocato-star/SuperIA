@@ -443,10 +443,17 @@ fun AssistantChatPanel(
                             "Verranno eliminati cronologia, memoria e documenti cifrati di «${activeWorkspace?.title ?: "questa chat"}». " +
                                 "L'operazione non si può annullare. File esportati in altre app e contenuti esterni non verranno toccati."
                         )
+                        if (generating) {
+                            Text(
+                                "Attendi la fine o l'interruzione della risposta online prima di eliminare questa chat.",
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
                     },
                     confirmButton = {
                         TextButton(
-                            enabled = !deletingWorkspace,
+                            enabled = !deletingWorkspace && !generating,
                             onClick = {
                                 val deletingId = selectedWorkspaceId
                                 deletingWorkspace = true
