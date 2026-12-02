@@ -1,23 +1,28 @@
-name: Kilo anonymous free inference probe
+name: AI Horde anonymous chat probe (one-time run)
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/kilo-anonymous-probe.yml'
 
 permissions:
   contents: read
 
 concurrency:
-  group: kilo-anonymous-probe
+  group: ai-horde-anonymous-probe
   cancel-in-progress: false
 
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 3
     steps:
       - name: Checkout
         uses: actions/checkout@v4
       - name: Run offline safety tests
-        run: python3 -m unittest discover -s tests -p 'test_probe_kilo_anonymous.py' -v
-      - name: Run one anonymous zero-price inference request
-        run: python3 scripts/probe_kilo_anonymous.py
+        run: python3 -m unittest discover -s tests -p 'test_probe_ai_horde_anonymous.py' -v
+      - name: Run one anonymous AI Horde chat request
+        run: python3 scripts/probe_ai_horde_anonymous.py
