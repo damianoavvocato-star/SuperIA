@@ -1,7 +1,7 @@
 # Microfase 52 — servizio PKCE OpenRouter
 
 Data: 2 dicembre 2026  
-Stato: servizio OAuth isolato e test unitari aggiunti; route HTTP e client Android non ancora collegati.
+Stato: servizio OAuth e route backend collegate; client Android/deep link e router chat ancora da integrare.
 
 ## Implementazione
 
@@ -20,9 +20,9 @@ OpenRouter dichiara che le richieste API vengono addebitate ai crediti dell'uten
 
 ## Mancanze / non dichiarato
 
-- La funzione è un servizio interno: non esistono ancora endpoint start/callback né schermata Android.
+- Route aggiunte: POST `/api/v1/providers/openrouter/connect` (autenticata), GET callback (codice + state one-time), GET status (autenticata), DELETE connect (autenticata). Il callback reindirizza a `superia://oauth/openrouter?status=connected`; il filtro Android per questo deep link non è ancora stato aggiunto.
 - `SUPERIA_PROVIDER_VAULT_KEY`, database condiviso e callback HTTPS devono essere configurati in un deployment reale. Non sono stati creati account, chiavi o deployment.
-- La suite test non è stata eseguita/CI verificata in questa microfase.
+- Aggiunti test di route per autenticazione, avvio PKCE, callback, status e disconnessione. I controlli GitHub sui commit aggiornati non espongono ancora un esito CI (`statuses: []`); test non dichiarati superati.
 - Nessuna chiamata OpenRouter reale, nessuna quota consumata, nessuna chat AI reale, nessun APK.
 
 ## Fonti ufficiali
