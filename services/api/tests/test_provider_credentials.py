@@ -93,9 +93,10 @@ def test_ciphertext_cannot_be_moved_to_another_device(vault):
         get_provider_credential(vault, "device-b", "openrouter")
 
 
-def test_postgres_vault_round_trip():
+def test_postgres_vault_round_trip(monkeypatch):
     import os
 
+    monkeypatch.setenv("SUPERIA_PROVIDER_VAULT_KEY", KEY)
     database_url = os.environ.get("SUPERIA_TEST_POSTGRES_URL")
     if not database_url:
         pytest.skip("PostgreSQL integration service is not configured")
