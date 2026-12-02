@@ -724,7 +724,7 @@ object OnlineResearchClient {
             connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
             val status = connection.responseCode
             if (status !in 200..299) {
-                val detail = connection.errorStream?.use { readBoundedHttpErrorBody(it) }.orEmpty()
+                val detail = connection.errorStream?.use { OnlineAssistantClient.readBoundedHttpErrorBody(it) }.orEmpty()
                 throw IllegalStateException(
                     when (status) {
                         401 -> "Token dispositivo non valido o scaduto: ricollega il dispositivo."
