@@ -6,10 +6,12 @@ import pytest
 
 from app.research import (
     JinaReaderClient,
+    OpenAlexResearchClient,
     ResearchQuotaExhausted,
     TavilyResearchClient,
     exhaust_tavily_budget,
     initialize_research_usage_store,
+    reserve_openalex_request,
     reserve_tavily_credit,
 )
 
@@ -251,3 +253,107 @@ def test_jina_reader_does_not_follow_redirects():
     )
     with pytest.raises(Exception, match="non è riuscita"):
         asyncio.run(reader.read("https://example.org/article"))
+
+
+
+def test_openalex_search_uses_keyless_endpoint_and_returns_bounded_metadata():
+    captured = {}
+
+    def handler(request):
+        captured["url"] = str(request.url)
+        captured["headers"] = dict(request.headers)
+        return httpx.Response(200, json={
+            "results": [{
+                "id": "https://openalex.org/W123",
+                "doi": "https://doi.org/10.1234/example",
+                "title": "Ricerca scientifica gratuita",
+                "publication_year": 2025,
+                "authorships": [
+                    {"author": {"display_name": "Ada Lovelace"}},
+                    {"author": {"display_name": "Alan Turing"}},
+                ],
+                "primary_location": {
+                    "landing_page_url": "https://example.org/paper",
+                    "pdf_url": "https://example.org/paper.pdf",
+                },
+                "open_access": {"is_oa": True},
+                "cited_by_count": 12,
+            }]
+        })
+
+    factory = lambda **kwargs: httpx.AsyncClient(
+        transport=httpx.MockTransport(handler), **kwargs
+    )
+    client = OpenAlexResearchClient(client_factory=factory)
+    result = asyncio.run(client.search("machine learning", max_results=3))
+
+    assert captured["url"].startswith("https://api.openalex.org/works?")
+    assert "api_key" not in captured["url"]
+    assert "authorization" not in captured["headers"]
+    assert "per-page=3" in captured["url"]
+    assert result["provider"] == "openalex"
+    assert result["results"][0]["authors"] == ["Ada Lovelace", "Alan Turing"]
+    assert result["results"][0]["open_access"] is True
+    assert result["results"][0]["pdf_url"] == "https://example.org/paper.pdf"
+
+
+def test_openalex_search_rejects_invalid_query_before_request():
+    called = False
+
+    def handler(request):
+        nonlocal called
+        called = True
+        return httpx.Response(200, json={"results": []})
+
+    factory = lambda **kwargs: httpx.AsyncClient(
+        transport=httpx.MockTransport(handler), **kwargs
+    )
+    client = OpenAlexResearchClient(client_factory=factory)
+    with pytest.raises(ValueError):
+        asyncio.run(client.search("x"))
+    assert called is False
+
+
+def test_openalex_quota_response_raises_hard_stop():
+    def handler(request):
+        return httpx.Response(429, json={"error": "daily budget"})
+
+    factory = lambda **kwargs: httpx.AsyncClient(
+        transport=httpx.MockTransport(handler), **kwargs
+    )
+    client = OpenAlexResearchClient(client_factory=factory)
+    with pytest.raises(ResearchQuotaExhausted):
+        asyncio.run(client.search("machine learning"))
+
+
+def test_openalex_response_size_is_bounded():
+    def handler(request):
+        return httpx.Response(200, content=b'{"results":[]}' + b" " * (64 * 1024))
+
+    factory = lambda **kwargs: httpx.AsyncClient(
+        transport=httpx.MockTransport(handler), **kwargs
+    )
+    client = OpenAlexResearchClient(client_factory=factory)
+    with pytest.raises(Exception, match="supera il limite"):
+        asyncio.run(client.search("machine learning"))
+
+
+def test_openalex_daily_budget_is_shared_and_fails_closed(tmp_path):
+    database = str(tmp_path / "openalex.sqlite3")
+    initialize_research_usage_store(database)
+
+    assert reserve_openalex_request(database, daily_limit=2)[0] is True
+    assert reserve_openalex_request(database, daily_limit=2)[0] is True
+    allowed, used = reserve_openalex_request(database, daily_limit=2)
+    assert allowed is False
+    assert used == 2
+
+
+def test_openalex_provider_quota_exhaustion_disables_daily_budget(tmp_path):
+    database = str(tmp_path / "openalex.sqlite3")
+    initialize_research_usage_store(database)
+    exhaust_openalex_budget(database, daily_limit=2)
+
+    allowed, used = reserve_openalex_request(database, daily_limit=2)
+    assert allowed is False
+    assert used == 2
