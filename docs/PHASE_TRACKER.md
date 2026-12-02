@@ -2475,3 +2475,13 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Verifiche locali: 11 test Node superati; query UPSERT/RETURNING verificata anche con SQLite locale. I test di concorrenza usano un mock e non equivalgono a una prova su D1 reale.
 - Workflow GitHub Actions dedicato aggiunto; stato remoto non ancora verificato. Il CI non va dichiarato superato finché non si acquisisce il run.
 - Non è stato creato database D1, non è stato impostato alcun segreto, il binding backend è un riferimento futuro e non è stato eseguito alcun deploy. Il gate pairing del backend esistente resta disabilitato.
+
+
+## Revisione hosting: Neon + Hyperdrive — 2 dicembre 2026
+- Nuova evidenza ufficiale: Cloudflare Hyperdrive supporta Python Workers e documenta psycopg come driver PostgreSQL testato. Questo può mantenere il backend SuperIA su PostgreSQL, evitando la migrazione sincrona/asincrona completa a D1.
+- Neon Free: 100 CU-hours/mese, 1 GB storage/progetto, 5 GB egress, scale-to-zero dopo 5 minuti; al limite compute/egress il compute viene sospeso e al limite storage le scritture vengono rifiutate. Piano Free dichiarato senza carta; non abilitare upgrade o billing.
+- Hyperdrive Free: 100.000 query/giorno e circa 20 connessioni origin per configurazione. Python Workers/Hyperdrive Python sono Beta.
+- Blocco da misurare: Workers Free ha 10 ms CPU per richiesta; FastAPI/Pydantic/crypto potrebbero superare il limite. Se l'overrun diventa costante, si scarta la soluzione senza passare a Workers Paid.
+- Le operazioni DB sincrone su Python Workers devono essere serializzate secondo la documentazione Cloudflare. Da implementare un adattamento per-request dei parametri Hyperdrive e test di concorrenza.
+- Architettura aggiornata: Neon+Hyperdrive candidato per DB principale; D1 resta dedicato al rate limit edge pairing. Nessun account, DB, Hyperdrive, secret o deployment creato.
+- CI edge guard: run 46857540170 concluso SUCCESS sul commit c600b4e33de9eb0582493f4111a2833bcac3712c; job pairing-edge-tests e step Run isolated edge guard tests entrambi SUCCESS. I test Node locali (11) e la verifica SQL SQLite locale sono superati; non è ancora una prova D1 reale.
