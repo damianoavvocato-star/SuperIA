@@ -2632,3 +2632,11 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - In wrangler.jsonc è impostato esplicitamente SUPERIA_PAIRING_EDGE_RATE_LIMIT_CONFIRMED=false.
 - Il pairing backend resta in 503 fail-closed finché D1 edge guard non sarà distribuito e verificato da Cloudflare con 429, fail-closed su errore/quota, Service Binding e IP header affidabile.
 - La CI verifica che il flag resti false; non attivarlo prima del test remoto.
+
+
+## Microfase 37 — checklist provisioning stack gratuito — 2 dicembre 2026
+- Creato `docs/FREE_STACK_PROVISIONING_CHECKLIST.md` con sequenza operativa controllata per Cloudflare Workers Free/Python Workers/Workers AI, Neon Free, Hyperdrive Free e D1 Free.
+- La checklist distingue test CI/locali da prove remote e stabilisce gate espliciti: nessun deployment senza ID/secret reali; pairing sempre disabilitato fino a test edge remoto; nessuna chat dichiarata online prima di inferenza reale; nessun APK prima dei test end-to-end.
+- Ordine di attivazione: verifica account Cloudflare senza carta → Neon Free in regione UE → Hyperdrive → D1/migrazione → Worker API privato e AI binding → edge guard pubblico → prove 429/fail-closed → inferenza reale → test Android.
+- Vincolo economico ribadito: interrompere se un servizio richiede carta, trial, upgrade, ricarica o billing; nessun fallback a pagamento.
+- Stato: documentazione di provisioning pronta; account, database, secret, binding remoti e deployment non creati/attivati. La prossima dipendenza è l'accesso esplicito agli account/servizi reali e la verifica senza metodo di pagamento.
