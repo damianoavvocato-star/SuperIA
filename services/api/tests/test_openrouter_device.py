@@ -66,7 +66,8 @@ def test_openrouter_adapter_uses_only_live_verified_free_model(monkeypatch):
     assert events[0]["model"] == "org/zero-free:free"
     assert len(requests) == 2
     assert requests[1].headers["authorization"] == "Bearer sk-or-v1-test"
-    assert b'"model":"org/zero-free:free"' in requests[1].content
+    import json
+    assert json.loads(requests[1].content)["model"] == "org/zero-free:free"
 
 
 def test_openrouter_adapter_stops_on_quota_without_retry(monkeypatch):
