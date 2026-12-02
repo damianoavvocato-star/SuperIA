@@ -12,10 +12,4 @@
     "SUPERIA_CHAT_IDEMPOTENCY_KEY": "local-ci-idempotency-secret-32-chars",
     "SUPERIA_FREE_ONLY": "true"
   },
-  "hyperdrive": [
-    {
-      "binding": "HYPERDRIVE",
-      "id": "00000000000000000000000000000000"
-    }
-  }
 }
