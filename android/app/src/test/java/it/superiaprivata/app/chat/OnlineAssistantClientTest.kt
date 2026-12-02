@@ -979,7 +979,7 @@ data: {}
 
             data: [DONE]
 
-        """.trimIndent() + "\\n"
+        """.trimIndent() + "\n"
         val answer = consumeOpenAiChatSse(stream.reader().buffered()) { deltas += it }
         assertEquals("Ciao SuperIA", answer)
         assertEquals(listOf("Ciao ", "SuperIA"), deltas)
