@@ -138,3 +138,28 @@ Render Postgres Free scade dopo 30 giorni, non offre backup e il Web Service Fre
 - Rischio bloccante: Workers Free consente 10 ms CPU per richiesta. FastAPI/Pydantic/crypto potrebbero superare la soglia; va misurato nel runtime reale. Se supera stabilmente il limite, questa strada non è adatta al piano Free.
 - Cloudflare indica che le operazioni DB sincrone Python devono essere serializzate con asyncio.Lock; l'adattamento per-request dei parametri Hyperdrive e la concorrenza del backend sono ancora da implementare e testare.
 - Decisione architetturale aggiornata: Neon+Hyperdrive candidato per DB principale; D1 rimane soltanto il contatore del Worker edge pairing già prototipato. Nessun account, DB, Hyperdrive, secret o deployment è stato creato.
+
+
+## Runtime Python Workers e backend FastAPI verificati localmente — 2 dicembre 2026
+
+### Prova dipendenze Pyodide/Workers
+- Workflow Cloudflare Python runtime compatibility probe: run 46859101996 SUCCESS.
+- Risposta verificata dal Worker locale: FastAPI 0.1.0, httpx 0.29.0, psycopg 3.3.5 e PyCryptodome AES-GCM funzionanti; nessuna connessione DB o richiesta esterna.
+- La prova ha rilevato che cryptography causava un crash del runtime Pyodide e che psycopg senza il componente binary non caricava libpq. SuperIA ora usa PyCryptodome AES-GCM e psycopg[binary], entrambi verificati nel runtime locale.
+- La serializzazione cifrata resta compatibile con il formato AES-GCM precedente: nonce da 12 byte + ciphertext + tag da 16 byte. Test backend aggiunti per round-trip, payload troncato e alterazione del tag.
+
+### Backend FastAPI esistente eseguito nel Worker locale
+- Aggiunto services/api/worker.py come entrypoint root; importa l'app FastAPI esistente, senza duplicare le route.
+- Aggiunto supporto request-scoped per il binding Hyperdrive in database.py: host, porta, utente, password e database vengono associati al ContextVar della singola richiesta; nessuna credenziale viene scritta in variabili globali.
+- La documentazione Cloudflare richiede serializzazione delle operazioni psycopg sincrone: il Worker usa un asyncio.Lock per serializzare le richieste complete, compreso lo stream SSE. È un compromesso deliberato per uso personale; impedisce richieste concorrenti durante una generazione lunga e va rivalutato se il prodotto richiederà parallelismo.
+- Senza binding Hyperdrive, le route /api/v1/* rispondono 503 prima di raggiungere il backend; /health e OpenAPI restano consultabili.
+- Workflow Cloudflare SuperIA API runtime tests: run 46860322968 SUCCESS. Il Worker locale ha avviato l'app reale, caricato 17 route (inclusi /api/v1/chat/stream e /api/v1/research/scholarly) e verificato il 503 fail-closed senza database.
+- Backend tests: run 46860322758 SUCCESS, inclusi test del binding Hyperdrive request-scoped e suite PostgreSQL effimera.
+
+### Configurazione e limiti
+- services/api/wrangler.jsonc definisce il Worker superia-api e il binding HYPERDRIVE, ma l'ID è un segnaposto; non è distribuibile finché non viene creato e collegato un database.
+- services/api/wrangler.probe.jsonc è solo per test locali senza database.
+- Le dipendenze sono ora centralizzate in services/api/pyproject.toml; i vecchi requirements.txt e requirements-dev.txt sono stati rimossi perché pywrangler li rifiuta. Il workflow backend usa uv.
+- render.yaml è stato rimosso perché Render Free non soddisfa i requisiti di persistenza e gratuità; la precedente documentazione Vercel è archiviata e non è il percorso attivo.
+- Restano da verificare nel piano Cloudflare reale il budget CPU Free di 10 ms, le quote Workers/Hyperdrive, Neon scale-to-zero, la connessione PostgreSQL e lo streaming SSE con database vero. La prova locale non verifica queste condizioni.
+- Nessun account Cloudflare/Neon, database, configurazione Hyperdrive o secret è stato creato; nessun deploy o provider live; nessun APK.
