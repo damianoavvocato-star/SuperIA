@@ -2355,3 +2355,15 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - CI precedente sul piano di espansione `b2c6a8bb64d7aa69f26d5de9330cd6aa5ffb6ad6`: run 46817529687 concluso `success`.
 - Fonti ufficiali: https://developers.cloudflare.com/workers-ai/models/ ; https://developers.cloudflare.com/workers-ai/platform/pricing/ ; https://developers.cloudflare.com/workers-ai/platform/errors/ ; https://www.tavily.com/pricing ; https://help.tavily.com/articles/8298987937-billing-credits-usage-limits ; https://exa.ai/pricing ; https://github.com/searxng/searxng ; https://github.com/openai/whisper .
 - Commit piano dettagliato: `9a9b62082235a44607414b70ef038b1cc6ddf0e2`; audit: `581fc66111548086df83386e3ab9667678543d73`.
+
+
+## Primo strumento di ricerca web: adapter Tavily free-only — 2 dicembre 2026
+- Aggiunto `services/api/app/research.py`: client Tavily limitato alla ricerca basic, chiave solo server-side, risposta massima 64 KiB, massimo 5 risultati, solo URL HTTPS, estratti limitati, nessuna risposta AI aggiuntiva e nessun raw content.
+- Aggiunta rotta autenticata `POST /api/v1/research/search`. Rimane disabilitata per default e richiede tutte le attestazioni: piano free approvato, nessun metodo di pagamento, hard-stop, Pay As You Go disabilitato, policy dati approvata e API key server-side.
+- Aggiunto contatore persistente e condiviso tra dispositivi: 900 crediti/mese come limite prudenziale rispetto ai 1.000 del piano Researcher. Una ricerca basic prenota un credito prima della chiamata; in caso di rete incerta si sacrifica disponibilità per evitare di oltrepassare la quota. Rate limit 10/minuto per device. Risposte provider 402/429/432/433 bloccano la ricerca per il mese corrente.
+- Aggiunti test HTTP mock, hard-stop, limiti risposta, autenticazione, disabilitazione senza tutte le attestazioni e budget mensile condiviso. Nessun test live.
+- Creato `docs/FREE_WEB_RESEARCH_IMPLEMENTATION.md` con le condizioni di configurazione e il contratto della rotta.
+- L'adapter non è ancora collegato all'app Android e non può essere usato finché non esistono endpoint HTTPS, database remoto e chiave Tavily configurata manualmente. Nessun account o chiave creati, nessuna richiesta reale inviata, nessuna quota consumata.
+- Prime esecuzioni CI hanno rilevato errori di sintassi/import durante l'aggiunta; le correzioni sono state inviate a `main`. Non dichiarare i test superati finché il run sul commit più recente termina con successo.
+- Commit codice iniziale `3e9c0bed84c58cc00dfc3c799836694074833278`; rotta `f79f5c194f4b52a881a39f621a56f560e28d2335`; test client `d35e6766361bdd5caf709883afb53595cbbf43cd`; test API `cb13f2659b943b2f7fa9c73949979d054177d61a`; correzioni successive `5c237904b4ceea4d2793d426caf4b35d7f8b107e`, `21f9805aaaa50166d50fc3537834ad43bbd62717`, `e9bbc433141d9e9039481cdd24dd7a3153d97ff3`, `bf320919dd4d19779dcd2b1d80bd72030b64de22`, `8f47c3ca924c22735d47ecedac109ba578a9e4c6`, `f8dea9d527d00096ccbe51d934ec98358316ff85`.
+- Documentazione rotta: `34b7c4affc632cb69b16abd3a6d33adf5097a693`.
