@@ -22,7 +22,7 @@ Consentire alla schermata principale di provare una chat online gratuita anche q
 ## Verifiche e limiti
 - La prima esecuzione Android CI (run 46965667342 e 46965695825) ha trovato riferimenti non qualificati alle costanti/helper SSE condivisi. La correzione è stata committata in `ffc2b5b4e5ac0d1ec6c7e08f3f2a116007fb23cc`.
 - Sono stati aggiunti ulteriori test e corretta la selezione dei record malformati nel catalogo.
-- Dopo le correzioni, GitHub non ha restituito nuove run associate ai commit successivi; quindi la compilazione/test aggiornati non sono ancora confermati da CI. Non dichiarare la microfase validata.
+- La prima correzione dei riferimenti SSE è stata seguita da una revisione manuale dei test; corretto anche un errore di parentesi nel test del limite prompt. GitHub non ha restituito nuove run associate ai commit successivi; quindi la compilazione/test aggiornati non sono ancora confermati da CI. Non dichiarare la microfase validata.
 - La rete del runtime di sviluppo non risolve host esterni; non è stato possibile eseguire qui una richiesta live verso AI Horde.
 - Nessuna risposta AI reale è stata ancora ricevuta da SuperIA. Il catalogo live, il formato reale del flusso e la disponibilità di worker vanno verificati da Android/CI con rete abilitata.
 - AI Horde è un servizio volontario: priorità anonima bassa, disponibilità variabile e operatori worker possono elaborare/vedere i prompt. Non è adatto a contenuti riservati.
