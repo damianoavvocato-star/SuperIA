@@ -169,3 +169,65 @@ Le variabili di configurazione non costituiscono prova di account gratuito. Ness
 - La suite backend del run GitHub Actions 46817161856, commit `34eaaf137a4571fb50fcb5a4cdfb419d143528fb`, è conclusa con successo.
 - Nessuna chiave/account/provider attivato, nessuna quota consumata, nessun servizio remoto creato, nessun APK o deploy.
 - Questo documento è una mappa di copertura e un piano: non dichiara le funzioni elencate già implementate.
+
+
+## 9. Ricognizione tecnica dettagliata — 2 dicembre 2026
+
+### Cloudflare Workers AI: un pool condiviso, non 76 API gratis separate
+
+Il catalogo ufficiale mostra 76 modelli e le seguenti famiglie: generazione testo, embeddings, classificazione/reranking, image-to-text/vision, text-to-image, ASR, TTS, traduzione e rilevamento attività vocale. La presenza nel catalogo non garantisce da sola l'accesso Free: la tariffa è misurata in Neurons per modello e tutte le richieste consumano l'allocazione giornaliera comune di 10.000 Neurons del piano Workers Free.
+
+Esempi di prezzi ufficiali espressi in Neurons:
+- GLM-4.7-Flash: 5.500 Neurons per milione di token input e 36.400 per milione di token output.
+- EmbeddingGemma 2: 154 Neurons per milione di token input.
+- BGE-M3: 1.075 Neurons per milione di token input.
+- Whisper: 41,14 Neurons per minuto audio.
+- Whisper Large v3 Turbo: 46,63 Neurons per minuto audio.
+- MeloTTS: 18,63 Neurons per minuto audio.
+- FLUX.1 Schnell: 4,8 Neurons per tile 512x512 e 9,6 per step.
+
+Questi esempi sono prezzi/consumi del pool, non una conferma che il singolo account SuperIA sia già abilitato. Il piano Free blocca le richieste quando si supera l'allocazione; non attivare Workers Paid o AI Gateway prepaid. I modelli contrassegnati come paid-only sono vietati. Prima di ampliare la allowlist servono verifica account-level senza metodo di pagamento, verifica del modello esatto sul piano Free e test simulati di hard-stop. Il modello chat attualmente configurato resta invariato; non aggiungere modelli alternativi solo sulla base del catalogo.
+
+### Ricerca web e lettura URL
+
+| Servizio | Dati ufficiali | Decisione |
+|---|---|---|
+| Tavily Researcher | 1.000 crediti API/mese, nessuna carta richiesta; il fornitore dichiara che le chiamate si fermano quando i crediti finiscono e che non viene addebitato nulla a meno che l'utente abiliti Pay As You Go. | CANDIDATO forte per ricerca/estrazione web. Integrare solo con piano Researcher, Pay As You Go disabilitato e test di esaurimento quota. |
+| Exa Starter | 10 crediti al mese più bonus iniziale, nessun metodo di pagamento richiesto; piano Developer separato con Pay As You Go e pagamento. | CANDIDATO condizionato: verificare che l'account Starter si fermi e non possa passare automaticamente al piano Developer. Non abilitarlo ora. |
+| SearXNG | Metamotore open source AGPL-3.0 che aggrega motori esterni; si può auto-ospitare. | Il software è gratuito, ma l'hosting pubblico richiede risorse. Le istanze pubbliche non sono una dipendenza affidabile o garantita per un'app. Valutare solo un'istanza pubblica con API e condizioni d'uso esplicite; non creare hosting a pagamento. |
+| DuckDuckGo Instant Answer | Risposte istantanee/riassunti di alcune query, non un'API generale di ricerca web completa. | Possibile fallback limitato, non sostituisce ricerca web completa; verificare endpoint e limiti prima di usarlo in produzione. |
+
+Tavily ed Exa richiedono chiave/account e non sono ancora attivati. Nessuna chiave deve essere inserita nel client Android. Ricerca e fetch URL devono avere limiti per dominio, dimensione, timeout, SSRF protection, rispetto robots/termini e nessun bypass di login/paywall/CAPTCHA.
+
+### Funzioni gratuite senza API AI
+
+Queste capacità possono essere realizzate con codice e librerie aperte, senza consumare la quota LLM:
+- parsing e indicizzazione PDF/DOCX/XLSX/PPTX/CSV/HTML;
+- ricerca testuale, filtri, ordinamento, estrazione metadati e tabelle;
+- calcoli, conversioni unità, date, statistiche e grafici;
+- compressione/estrazione archivi, hashing, checksum e conversione formati;
+- taglio, unione, ridimensionamento e conversione media con FFmpeg, nel rispetto della licenza/build scelta;
+- operazioni immagine classiche (crop, rotate, resize, compressione, filtri e rimozione metadati);
+- OCR tramite Tesseract (licenza Apache 2.0) solo se eseguito su risorse già disponibili e con licenza/dipendenze verificate;
+- generazione di documenti, fogli, presentazioni e PDF tramite librerie open source;
+- sottotitoli e sincronizzazione da trascrizioni già ottenute.
+
+Queste operazioni non sono inferenza AI e non devono essere presentate come tali. Anche se il software non costa, hosting, storage, banda, elaborazione server e licenze di componenti commerciali possono introdurre costi: usare l'elaborazione Android o infrastruttura già disponibile quando possibile, senza reintrodurre LLM locali.
+
+### Decisione immediata
+
+1. Tavily è il primo candidato da portare alla fase di verifica tecnica/account-level per la ricerca web.
+2. Exa resta candidato secondario, subordinato alla prova del blocco a quota zero.
+3. Cloudflare resta la base per chat; le funzioni non-chat verranno aggiunte per gradi dopo verifica del pool Neurons e dei modelli specifici.
+4. Le funzioni deterministiche e i parser saranno implementati senza chiamate AI e senza consumo di token.
+5. Nessun servizio viene attivato o chiamato dal vivo senza autorizzazione esplicita; nessuna chiave o account viene creato automaticamente.
+
+### Fonti ufficiali
+- Cloudflare catalogo modelli: https://developers.cloudflare.com/workers-ai/models/
+- Cloudflare prezzi e quote: https://developers.cloudflare.com/workers-ai/platform/pricing/
+- Cloudflare errori e hard-stop: https://developers.cloudflare.com/workers-ai/platform/errors/
+- Tavily prezzi: https://www.tavily.com/pricing
+- Tavily crediti e limiti: https://help.tavily.com/articles/8298987937-billing-credits-usage-limits
+- Exa prezzi: https://exa.ai/pricing
+- SearXNG repository/licenza: https://github.com/searxng/searxng
+- Whisper repository/licenza: https://github.com/openai/whisper
