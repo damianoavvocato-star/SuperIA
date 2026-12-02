@@ -2499,3 +2499,12 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Dipendenze centralizzate in services/api/pyproject.toml; workflow backend migrato a uv. Rimossi requirements.txt/requirements-dev.txt legacy; rimosso render.yaml obsoleto; guida Vercel archiviata.
 - Nessun account/database/Hyperdrive/secret Cloudflare o Neon creato; nessun deploy, nessuna chiamata provider reale, nessun APK.
 - Gate ancora aperti: misura del budget CPU Free reale (10 ms), connessione Hyperdrive/Neon vera, quote e scale-to-zero Neon, concorrenza SSE con DB vero, rate limit D1 reale e test sul dispositivo Android.
+
+
+## Verifica end-to-end locale Python Worker + PostgreSQL — 2 dicembre 2026
+- Il workflow Cloudflare SuperIA API runtime tests run 46861592128 è concluso SUCCESS sul commit 9410403c39134342f5163a056f95a5169746a9af.
+- Il workflow avvia il Worker Python con l'app FastAPI esistente, carica 17 route (chat SSE e ricerca incluse) e interroga /health e /openapi.json.
+- Hyperdrive binding in modalità locale collegato al PostgreSQL effimero del job tramite CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE; la route admin /api/v1/readiness verifica database, tabelle auth, idempotenza e store condivisi. La risposta HTTP resta 503 perché non è configurato alcun provider AI, condizione prevista e verificata.
+- Il workflow Backend tests run 46861592107 è concluso SUCCESS sullo stesso commit.
+- Questi risultati verificano il runtime locale Wrangler/Pyodide e il percorso DB simulato localmente; non sono una prova su Cloudflare remoto, Neon o Hyperdrive reale.
+- Nessun account o servizio attivato, nessun DB persistente creato, nessun provider contattato, nessun APK generato.
