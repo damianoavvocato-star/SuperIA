@@ -145,3 +145,14 @@ Un servizio entra nella rotazione di produzione solo se offre un'API realmente u
 - [Speechmatics pricing](https://www.speechmatics.com/pricing)
 
 Le condizioni cambiano: verificare di nuovo prima di ogni rilascio e durante l'esercizio.
+
+
+## Rivalutazione NVIDIA NIM hosted — 2 dicembre 2026
+
+- La dicitura pubblica “Free Endpoint” e l'accesso gratuito al NVIDIA Developer Program riguardano endpoint hosted per prototipazione e sviluppo, non un servizio gratuito idoneo all'uso quotidiano in produzione.
+- La FAQ ufficiale NVIDIA definisce produzione qualsiasi uso diverso da sviluppo, test, ricerca o valutazione, includendo espressamente attività non di test che servono utenti finali. La stessa FAQ richiede una licenza NVIDIA AI Enterprise per la produzione; la pagina Run NIM Anywhere ribadisce che l'accesso Developer Program è gratuito per prototipazione, ricerca, sviluppo e test.
+- Anche se SuperIA è personale e usata da un solo utente, la chat online continuativa è attività reale non di test che serve un utente finale: non è quindi coperta dal tier gratuito Developer Program.
+- Decisione: **NVIDIA NIM hosted escluso dalla rotazione di produzione**. Non chiedere crediti trial/enterprise e non aggiungere endpoint al router. Il self-hosting NIM è una strada distinta ma non applicabile perché SuperIA è stata decisa online-only e senza modelli locali.
+- La pagina del catalogo mostra ancora modelli etichettati “Free Endpoint”, ma questa etichetta non supera il limite contrattuale di prototipazione indicato dalla FAQ.
+- Fonti ufficiali: [NVIDIA NIM General FAQ](https://docs.api.nvidia.com/nim/docs/product) (accesso gratuito per prototipazione; definizione di produzione e licenza richiesta); [Run NIM Anywhere](https://docs.api.nvidia.com/nim/docs/run-anywhere) (API hosted preview e Developer Program limitato a ricerca/sviluppo/test); [NVIDIA API Catalog](https://build.nvidia.com/explore/discover) (etichette Free Endpoint).
+- Nessun account o API key creati, nessuna chiamata live, nessuna quota consumata e nessun provider attivato.
