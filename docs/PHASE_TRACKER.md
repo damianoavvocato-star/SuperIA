@@ -2266,3 +2266,16 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Audit del router: il pool di produzione è ristretto ai candidati condizionati Groq e Cloudflare. Gemini Free è escluso per il vincolo EEA; Cohere, Synap, Z.AI e OpenRouter restano adapter per test isolati, non provider selezionabili in produzione.
 - Separata la lista di test degli adapter dalla allowlist runtime di produzione; aggiunto test dedicato per verificare la allowlist e aggiornato il test status che ancora si aspettava Gemini.
 - Nessun provider reale contattato, nessuna chiave/account creati, nessuna quota consumata, nessun servizio remoto attivato e nessun APK creato. CI da verificare.
+
+
+## Ricognizione provider aggiuntivi — 2 dicembre 2026
+- Verificati nuovi servizi tramite documentazione ufficiale: NVIDIA NIM, Alibaba Cloud Model Studio, Cerebras, SambaNova, Mistral, Hugging Face e GitHub Models.
+- NVIDIA NIM espone endpoint gratuiti per sviluppo, ma non sono stati verificati limiti account-level, requisiti carta e hard-stop; rimane candidato da verificare, non integrato.
+- Alibaba Model Studio concede quote nuovi utenti soltanto in Singapore, per 90 giorni; alla scadenza/esaurimento passa automaticamente a pay-as-you-go se non è stata attivata manualmente la modalità Free Quota Only. Escluso dalla rotazione continua.
+- Cerebras offre soltanto crediti Free Trial da 5 USD con scadenza a 30 giorni; nessuna quota permanente. Escluso.
+- SambaNova richiede un metodo di pagamento e l'acquisto di crediti per iniziare le chiamate API. Escluso.
+- Mistral La Plateforme Free non include chiamate API; l'API risponde 402 finché non si abilita pay-as-you-go o un piano con API. Escluso.
+- Hugging Face Inference Providers non offre crediti agli account Free; occorre acquistare crediti o piano a pagamento. Escluso.
+- GitHub Models risulta ritirato dal 30 luglio 2026, inclusa l'API. Escluso.
+- Nessun provider aggiunto alla allowlist. Nessun account/chiave/metodo di pagamento creato, nessuna chiamata API e nessuna quota consumata.
+- CI per la separazione allowlist/test adapter: workflow Backend tests completato con successo per commit 3957dc2acaabd6a4258d5e864523b238b32fe2d0 e tracker c0cc27f39a530cce69d67910c93aa40c0f1e3da0. Il workflow sul solo commit router 9241a30763a3321e04d4640bc19ffd521bc28ccb era fallito perché il test aggiornato non era ancora presente a quel commit; i commit successivi di test e documentazione hanno superato la suite.
