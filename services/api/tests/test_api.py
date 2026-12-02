@@ -1691,3 +1691,22 @@ def test_research_read_rate_limit_is_shared_across_devices(auth_environment):
         assert response.status_code == 429
     finally:
         app.dependency_overrides.pop(get_jina_reader_client, None)
+
+
+def test_research_read_is_disabled_without_manual_approval(auth_environment, monkeypatch):
+    from app.main import get_jina_reader_client
+
+    for name in (
+        "SUPERIA_JINA_READER_APPROVED_FREE",
+        "SUPERIA_JINA_READER_NO_API_KEY",
+        "SUPERIA_JINA_READER_TERMS_APPROVED",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    _, token_data = auth_environment
+    client = TestClient(app, headers={"Authorization": "Bearer " + token_data["access_token"]})
+    response = client.post(
+        "/api/v1/research/read",
+        json={"url": "https://example.org/article"},
+    )
+    assert response.status_code == 503
+    assert "non configurata" in response.json()["detail"]
