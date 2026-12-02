@@ -433,6 +433,8 @@ async def research_read(
     reader: JinaReaderClient = Depends(get_jina_reader_client),
 ) -> dict[str, object]:
     """Read one public HTTPS URL through Jina Reader's keyless free endpoint."""
+    if not reader.enabled:
+        raise HTTPException(status_code=503, detail="Lettura URL gratuita non configurata o non approvata.")
     database_url = _auth_database_path()
     try:
         device_allowed, device_retry_after, _ = consume_rate_limit(
