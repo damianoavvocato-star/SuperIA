@@ -2816,3 +2816,12 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Le run precedenti fallite erano anteriori alle correzioni; i successivi controlli sono verdi.
 - Backend non pubblicato, callback HTTPS reale non configurata, nessun OAuth/inferenza reale. Nessuna APK creata.
 - Report: `docs/MICROFASE_54_ANDROID_OPENROUTER_OAUTH_LINK.md`.
+
+
+## Microfase 55 — inizializzazione stato OpenRouter (2 dicembre 2026)
+- Risolto il caso in cui il pannello chiedeva lo stato prima del primo collegamento e la tabella vault non esisteva ancora.
+- Gli endpoint di stato/disconnessione inizializzano il vault prima di leggere o cancellare; nessuna chiave viene creata e nessun account è richiesto.
+- Aggiunto test per stato iniziale non collegato.
+- Commit backend `a03d084`, test `437773e`.
+- Backend run `46918416626` e Worker runtime run `46918416527` in corso all'ultimo controllo.
+- Report: `docs/MICROFASE_55_OPENROUTER_STATUS_INITIALIZATION.md`.
