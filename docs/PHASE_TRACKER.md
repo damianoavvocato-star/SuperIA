@@ -2699,3 +2699,14 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Creato `docs/MICROFASE_43_AUTH_AUDIT_KILO_OPENROUTER_HORDE.md`.
 - Nessuna inferenza live, nessun provider attivato, nessun account/chiave creati, nessun deploy o APK. Prossimo gate: testare Kilo anonimo con singola richiesta gratuita, poi test PKCE OpenRouter.
 - Commit documento: `293378158a835820e68dff43eb43cbff15f2e697`.
+
+
+## Microfase 44 — probe anonima Kilo e test di sicurezza — 2 dicembre 2026
+- Aggiunto `scripts/probe_kilo_anonymous.py`: catalogo pubblico, selezione deterministica di un solo modello `:free` con prezzi input/output esplicitamente zero e una sola richiesta anonima senza Authorization.
+- Hardening: rifiuta prezzi mancanti/ambigui e valori booleani, redirect, payload oltre i limiti e risposte vuote; nessun retry, fallback, credenziale o log del prompt.
+- Aggiunti test offline `tests/test_probe_kilo_anonymous.py`: selezione modello, prezzi ambigui, header assente, singola POST e stop senza POST quando non c'è un modello gratuito dimostrabile.
+- Il workflow manuale esegue prima i test offline e poi la singola probe live.
+- Verificata la documentazione Kilo aggiornata: catalogo `GET /models` pubblico e prezzi inclusi; modelli `:free` disponibili anche anonimamente; limite 200 richieste/ora/IP. Kilo segnala che alcuni modelli gratuiti possono registrare prompt/output e usarli per migliorare i servizi: non inviare dati personali o riservati.
+- Fonti ufficiali: https://kilo.ai/docs/gateway/models-and-providers ; https://kilo.ai/docs/gateway/authentication ; https://kilo.ai/docs/gateway/api-reference ; https://kilo.ai/docs/gateway/usage-and-billing .
+- **Stato:** implementazione e test offline aggiunti; workflow non ancora dispatchato e inferenza live non confermata. Nessun provider attivo in produzione, nessun deploy e nessun APK.
+- Commit script: `2d61d25fd556a139117b22cba001ec2930ba4bb0`; commit test: `11259d19dc86ee7e7b085ca3f22021cb0482b9f8`.
