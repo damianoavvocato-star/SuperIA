@@ -483,8 +483,10 @@ async def openrouter_status(
     device_id: str = Depends(require_api_token),
 ) -> dict[str, object]:
     try:
+        database_url = _auth_database_path()
+        initialize_provider_credential_store(database_url)
         connected = has_provider_credential(
-            _auth_database_path(), device_id, "openrouter"
+            database_url, device_id, "openrouter"
         )
     except Exception as exc:
         raise HTTPException(status_code=503, detail="Stato collegamento non disponibile.") from exc
@@ -496,8 +498,10 @@ async def disconnect_openrouter(
     device_id: str = Depends(require_api_token),
 ) -> dict[str, object]:
     try:
+        database_url = _auth_database_path()
+        initialize_provider_credential_store(database_url)
         deleted = delete_provider_credential(
-            _auth_database_path(), device_id, "openrouter"
+            database_url, device_id, "openrouter"
         )
     except Exception as exc:
         raise HTTPException(status_code=503, detail="Disconnessione non disponibile.") from exc
