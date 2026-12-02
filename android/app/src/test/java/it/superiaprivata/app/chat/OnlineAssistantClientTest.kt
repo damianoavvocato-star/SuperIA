@@ -1007,5 +1007,24 @@ data: {}
         assertTrue(error.message!!.contains("interrotto"))
     }
 
+    @Test
+    fun anonymousHordeRejectsEmptyConversationBeforeNetwork() {
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { OnlineAssistantClient.streamAnonymousHorde(emptyList()) {} }
+        }
+    }
+
+    @Test
+    fun anonymousHordeRejectsOversizedConversationBeforeNetwork() {
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking {
+                OnlineAssistantClient.streamAnonymousHorde(
+                    listOf(ChatPromptMessage("user", "x".repeat(32_001))
+                ) {}
+            }
+        }
+    }
+
+
 
 }
