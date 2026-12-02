@@ -2400,3 +2400,12 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Aggiunto pannello Ricerca alla schermata chat con query web, ricerca pubblicazioni e lettura URL HTTPS. I risultati restano visualizzati nel pannello e non vengono iniettati automaticamente nella conversazione.
 - Aggiunti test JVM per rifiuto HTTP, token mancante e query troppo breve. Non eseguiti build/test Android; nessun APK creato.
 - Commit client: 5b5c648bf584185b21183cf88516530c33f684ed; UI: 35dc89fe4388cd082404197eedac44a740dae835; test: 534488a470f6a77db68017f2f60dd576b37cd763; documentazione: 57e870b8b090b3554edd0e306cc12e6f2664aaa7.
+
+
+## Collegamento strumenti di ricerca alla chat Android — 2 dicembre 2026
+- Il pannello Ricerca ora invoca le rotte backend per Tavily (ricerca web, se abilitata), Jina Reader (lettura URL, se abilitata) e OpenAlex keyless (ricerca bibliografica gratuita).
+- I risultati sono mostrati in un pannello separato e non vengono ancora inseriti automaticamente nel contesto della conversazione; il collegamento al backend richiede pairing e servizio HTTPS/database effettivamente attivi.
+- Corretto il riferimento Kotlin alla funzione condivisa di lettura limitata dei corpi HTTP di errore: dentro OnlineAssistantClient è richiamata come membro, dall'oggetto OnlineResearchClient è qualificata come OnlineAssistantClient.readBoundedHttpErrorBody.
+- CI backend: suite Python completata con successo sul commit 76575294 (run 46848391396). CI Android del commit 514479db in corso al momento dell'aggiornamento; precedenti run Android hanno rilevato errori di qualificazione Kotlin poi corretti. Non dichiarare ancora superata la CI Android.
+- Nessun APK creato; nessun provider live contattato, nessuna quota consumata, nessun account/chiave o servizio attivato.
+- Commit Android fix: 514479dbadb9754a9f2b61e580eaeeed773ce1ab.
