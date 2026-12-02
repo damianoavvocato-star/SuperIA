@@ -2626,3 +2626,9 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Il runtime locale passa con il cap CPU configurato a 10 ms; ciò non misura il CPU time reale su Cloudflare remoto e non sostituisce la prova remota.
 - Edge guard test run 46867985289 SUCCESS; D1 Free hard-stop verificato documentalmente. D1, Service Binding, Neon e AI binding reali non sono ancora attivati.
 - Nessun deploy, nessun account/secret/DB reale creato, nessuna inferenza live, nessuna quota consumata e nessun APK generato.
+
+
+## Pairing backend mantenuto disabilitato — 2 dicembre 2026
+- In wrangler.jsonc è impostato esplicitamente SUPERIA_PAIRING_EDGE_RATE_LIMIT_CONFIRMED=false.
+- Il pairing backend resta in 503 fail-closed finché D1 edge guard non sarà distribuito e verificato da Cloudflare con 429, fail-closed su errore/quota, Service Binding e IP header affidabile.
+- La CI verifica che il flag resti false; non attivarlo prima del test remoto.
