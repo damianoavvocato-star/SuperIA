@@ -81,3 +81,12 @@ Il limite globale è condiviso nel database e quindi protegge più dispositivi c
 - La risoluzione è limitata a 5 secondi. Il client HTTP non segue redirect, così una risposta 3xx non può trasformarsi in una seconda richiesta verso una destinazione differente.
 - Aggiunti test mock per DNS misto pubblico/privato, DNS non risolvibile e redirect; i test usano un resolver deterministico e non effettuano query DNS reali.
 - Limite residuo: la risoluzione locale non può garantire contro ogni possibile DNS rebinding tra il controllo del backend e la risoluzione effettuata dal servizio proxy Jina. L'endpoint resta disabilitato finché non è approvato e la funzione non va considerata un proxy per URL non fidati.
+
+
+## Ricerca scientifica gratuita OpenAlex (senza chiave) — 2 dicembre 2026
+
+- Aggiunta la rotta autenticata POST /api/v1/research/scholarly, che interroga esclusivamente l'API keyless OpenAlex: nessun account, chiave, carta o billing configurato da SuperIA.
+- Restituisce fino a 5 record bibliografici compatti (titolo, DOI, anno, autori, stato open access, link HTTPS e citazioni), senza scaricare PDF o full text.
+- Risposta limitata a 64 KiB; rate limit condiviso 20/minuto e 5/minuto per dispositivo; budget prudenziale persistente di 80 richieste al giorno UTC per tutti i dispositivi. Una risposta upstream 429 blocca OpenAlex fino al giorno UTC successivo.
+- Nessuna chiave OpenAlex viene creata o richiesta; non viene usato il percorso API con budget giornaliero a pagamento/prepagato. Non è un motore di ricerca generale del web, ma un indice scientifico.
+- Test unitari e API mock; nessuna richiesta reale e nessuna quota consumata.
