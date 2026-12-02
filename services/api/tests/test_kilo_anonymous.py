@@ -187,3 +187,61 @@ def test_stream_chat_fails_closed_when_stream_is_incomplete_or_empty(body):
                 pass
 
     asyncio.run(run())
+
+
+@pytest.mark.parametrize("status", [401, 402, 403, 429, 500])
+def test_stream_chat_http_failure_never_retries_or_uses_authorization(status):
+    from app.providers.kilo_anonymous import KiloAnonymousClient
+
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.method, request.url.path, request.headers.get("authorization")))
+        if request.method == "GET":
+            return httpx.Response(200, json={"data": [
+                {"id": "vendor/model:free", "pricing": {"prompt": "0", "completion": "0"}}
+            ]})
+        return httpx.Response(status, json={"error": {"message": "blocked"}})
+
+    transport = httpx.MockTransport(handler)
+
+    def factory(**kwargs):
+        return httpx.AsyncClient(transport=transport, **kwargs)
+
+    async def run():
+        with pytest.raises(KiloAnonymousUnavailable):
+            async for _ in KiloAnonymousClient(client_factory=factory).stream_chat(
+                [{"role": "user", "content": "test"}]
+            ):
+                pass
+        assert [item[0] for item in seen] == ["GET", "POST"]
+        assert all(item[2] is None for item in seen)
+
+    asyncio.run(run())
+
+
+def test_stream_chat_rejects_catalog_without_explicit_zero_price_before_post():
+    from app.providers.kilo_anonymous import KiloAnonymousClient
+
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.method)
+        return httpx.Response(200, json={"data": [
+            {"id": "vendor/model:free", "pricing": {"prompt": "0", "completion": None}}
+        ]})
+
+    transport = httpx.MockTransport(handler)
+
+    def factory(**kwargs):
+        return httpx.AsyncClient(transport=transport, **kwargs)
+
+    async def run():
+        with pytest.raises(KiloAnonymousUnavailable):
+            async for _ in KiloAnonymousClient(client_factory=factory).stream_chat(
+                [{"role": "user", "content": "test"}]
+            ):
+                pass
+        assert seen == ["GET"]
+
+    asyncio.run(run())
