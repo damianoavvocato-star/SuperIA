@@ -41,10 +41,10 @@ def select_chat_model(payload: object) -> str:
     raise RuntimeError("Nessun modello chat online è disponibile.")
 
 
-def build_chat_payload(model: str) -> dict:
+def build_chat_payload(model: str, messages: list[dict] | None = None) -> dict:
     return {
         "model": model,
-        "messages": [{"role": "user", "content": PROMPT}],
+        "messages": messages if messages is not None else [{"role": "user", "content": PROMPT}],
         "stream": True,
         "max_tokens": 32,
         "temperature": 0.0,
@@ -116,10 +116,8 @@ def consume_sse(response) -> str:
     return result
 
 
-def run_probe(opener) -> dict:
-    catalog = request_json(opener, "GET", BASE + "/models")
-    model = select_chat_model(catalog)
-    body = json.dumps(build_chat_payload(model), separators=(",", ":")).encode("utf-8")
+def run_completion(opener, model: str, messages: list[dict]) -> str:
+    body = json.dumps(build_chat_payload(model, messages), separators=(",", ":")).encode("utf-8")
     request = Request(
         BASE + "/chat/completions",
         data=body,
@@ -138,8 +136,20 @@ def run_probe(opener) -> dict:
         content_type = response.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
         if content_type != "text/event-stream":
             raise RuntimeError("Il provider non ha restituito uno stream SSE.")
-        reply = consume_sse(response)
-        return {"model": model, "reply": reply}
+        return consume_sse(response)
+
+
+def run_probe(opener) -> dict:
+    catalog = request_json(opener, "GET", BASE + "/models")
+    model = select_chat_model(catalog)
+    first_messages = [{"role": "user", "content": "Rispondi con una breve frase di saluto."}]
+    first_reply = run_completion(opener, model, first_messages)
+    continued_messages = first_messages + [
+        {"role": "assistant", "content": first_reply},
+        {"role": "user", "content": "Continuiamo la stessa conversazione. Rispondi soltanto: SECONDA_RISPOSTA_OK"},
+    ]
+    second_reply = run_completion(opener, model, continued_messages)
+    return {"model": model, "first_reply": first_reply, "second_reply": second_reply}
 
 
 def main() -> int:
@@ -149,9 +159,11 @@ def main() -> int:
         print("RESULT=PASS")
         print("PROVIDER=ai-horde-anonymous-openai-front")
         print(f"MODEL={result['model']}")
-        print(f"RESPONSE_TEXT={result['reply'][:160]!r}")
+        print(f"FIRST_RESPONSE_TEXT={result['first_reply'][:160]!r}")
+        print(f"SECOND_RESPONSE_TEXT={result['second_reply'][:160]!r}")
         print("APIKEY=public-anonymous-key")
-        print("INFERENCE_SUBMISSIONS=1")
+        print("INFERENCE_SUBMISSIONS=2")
+        print("CONVERSATION_TURNS=2")
         print("RETRIES=0")
         print("PAID_FALLBACK=disabled")
         return 0
