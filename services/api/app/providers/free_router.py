@@ -414,6 +414,17 @@ class FreeOnlyRouter:
         prefix = f"SUPERIA_PROVIDER_{provider_id.upper()}_"
         if env.get("SUPERIA_FREE_ONLY", "").lower() != "true":
             return None
+        if provider_id == "cloudflare":
+            binding = _WORKERS_AI_BINDING.get()
+            if binding is not None:
+                return ProviderConfig(
+                    "cloudflare",
+                    "workers-ai-binding://" + WORKERS_AI_BINDING_MODEL,
+                    "",
+                    WORKERS_AI_BINDING_MODEL,
+                    {},
+                )
+
         if env.get(prefix + "APPROVED_FREE", "").lower() != "true":
             return None
         if env.get(prefix + "NO_PAYMENT_METHOD", "").lower() != "true":
@@ -427,17 +438,6 @@ class FreeOnlyRouter:
         # configuration is changed or partially reloaded.
         if env.get(prefix + "DATA_POLICY_APPROVED", "").lower() != "true":
             return None
-
-        if provider_id == "cloudflare":
-            binding = _WORKERS_AI_BINDING.get()
-            if binding is not None:
-                return ProviderConfig(
-                    "cloudflare",
-                    "workers-ai-binding://" + WORKERS_AI_BINDING_MODEL,
-                    "",
-                    WORKERS_AI_BINDING_MODEL,
-                    {},
-                )
 
         api_key = env.get(prefix + "API_KEY", "").strip()
         model = env.get(prefix + "MODEL", "").strip()
