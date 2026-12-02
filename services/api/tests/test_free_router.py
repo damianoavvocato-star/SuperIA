@@ -1513,3 +1513,97 @@ def test_stream_chat_honors_retry_after_before_reusing_transient_provider(tmp_pa
         assert calls == ["api.groq.com", "openrouter.ai", "openrouter.ai"]
 
     asyncio.run(run())
+
+
+
+def test_workers_ai_binding_is_used_without_api_key_and_yields_one_sse_delta(tmp_path):
+    from types import SimpleNamespace
+
+    from app.providers.free_router import (
+        WORKERS_AI_BINDING_MODEL,
+        bind_workers_ai_binding,
+        reset_workers_ai_binding,
+    )
+
+    class FakeWorkersAI:
+        def __init__(self):
+            self.calls = []
+
+        async def run(self, model, inputs):
+            self.calls.append((model, inputs))
+            return SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        message=SimpleNamespace(content="Risposta dal binding gratuito")
+                    )
+                ]
+            )
+
+    async def run_test():
+        binding = FakeWorkersAI()
+        token = bind_workers_ai_binding(binding)
+        try:
+            router = FreeOnlyRouter(
+                environ={"SUPERIA_FREE_ONLY": "true"},
+                state_db_path=str(tmp_path / "workers-ai-binding.sqlite3"),
+            )
+            assert await router.list_models() == [f"cloudflare:{WORKERS_AI_BINDING_MODEL}"]
+            events = [
+                event async for event in router.stream_chat(
+                    [{"role": "user", "content": "Ciao"}]
+                )
+            ]
+            assert events == [
+                {
+                    "event": "delta",
+                    "text": "Risposta dal binding gratuito",
+                    "provider": "cloudflare",
+                    "model": WORKERS_AI_BINDING_MODEL,
+                },
+                {
+                    "event": "done",
+                    "provider": "cloudflare",
+                    "model": WORKERS_AI_BINDING_MODEL,
+                },
+            ]
+            assert binding.calls == [(
+                WORKERS_AI_BINDING_MODEL,
+                {
+                    "messages": [{"role": "user", "content": "Ciao"}],
+                    "max_completion_tokens": 2048,
+                },
+            )]
+        finally:
+            reset_workers_ai_binding(token)
+
+    asyncio.run(run_test())
+
+
+def test_workers_ai_binding_quota_exhaustion_disables_provider(tmp_path):
+    from app.providers.free_router import bind_workers_ai_binding, reset_workers_ai_binding
+
+    class QuotaWorkersAI:
+        async def run(self, model, inputs):
+            raise RuntimeError("AiError 3036: daily free allocation exhausted")
+
+    async def run_test():
+        token = bind_workers_ai_binding(QuotaWorkersAI())
+        try:
+            router = FreeOnlyRouter(
+                environ={"SUPERIA_FREE_ONLY": "true"},
+                state_db_path=str(tmp_path / "workers-ai-quota.sqlite3"),
+            )
+            with pytest.raises(NoFreeProviderAvailable, match="quota gratuita Workers AI esaurita"):
+                async for _ in router.stream_chat([{"role": "user", "content": "Ciao"}]):
+                    pass
+            assert router.provider_status() == [{
+                "id": "cloudflare",
+                "enabled": True,
+                "available": False,
+                "state": "disabled",
+                "cooldown_seconds": 0,
+            }]
+        finally:
+            reset_workers_ai_binding(token)
+
+    asyncio.run(run_test())
