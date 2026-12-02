@@ -2649,3 +2649,12 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Audit ufficiale Cloudflare aggiornato: Workers Free prevede 100.000 richieste/giorno e 10 ms CPU per richiesta; Workers AI include 10.000 Neurons/giorno gratuite. Oltre la quota AI, sul piano Free le richieste falliscono; l'uso oltre soglia richiede Workers Paid, quindi SuperIA deve fermarsi o passare soltanto a un altro provider gratuito approvato. `@cf/zai-org/glm-4.7-flash` risulta elencato tra i modelli accessibili sul piano Free, ma l'abilitazione dell'account e l'inferenza reale restano da verificare.
 - Fonte ufficiale: https://developers.cloudflare.com/workers/platform/limits/ ; https://developers.cloudflare.com/workers-ai/platform/pricing/ ; https://developers.cloudflare.com/changelog/product/workers-ai/ . Rapporto: [MICROFASE_38_PREFLIGHT_AND_FREE_QUOTA.md](MICROFASE_38_PREFLIGHT_AND_FREE_QUOTA.md).
 - Stato: controllo aggiunto; run CI del nuovo commit da verificare. Nessun deploy, nessuna inferenza live, nessun APK. Obiettivo invariato: prima risposta reale dell'AI nella chat online.
+
+
+## Microfase 39 — runbook prima risposta AI reale — 2 dicembre 2026
+- Verificati i workflow della microfase 38: Backend tests e Cloudflare API runtime tests completati con successo sul commit `204d7ee`; i run successivi dei backend tests sui commit `d80450d` e `6138f68` sono anch'essi SUCCESS.
+- Creato `docs/LIVE_CHAT_FIRST_RESPONSE_RUNBOOK.md` con la sequenza operativa account gratuiti → Neon/Hyperdrive/D1 → deploy privato API + edge pubblico → readiness → singola probe Workers AI → test pairing edge → pairing Android → prima risposta SSE reale → seconda domanda nella stessa chat.
+- Il runbook chiarisce che la probe consuma una piccola quota reale, che il binding Workers AI è nativo (`env.AI`) e che non va inventata una API key per esso.
+- Criterio APK invariato: probe reale superata, readiness ready, pairing edge verificato, risposta Android con delta/done e seconda domanda riuscita; nessun pagamento.
+- Stato: documentazione pronta; account/risorse/deploy/probe reale non eseguiti. Nessun APK.
+- Rapporto: [LIVE_CHAT_FIRST_RESPONSE_RUNBOOK.md](LIVE_CHAT_FIRST_RESPONSE_RUNBOOK.md).
