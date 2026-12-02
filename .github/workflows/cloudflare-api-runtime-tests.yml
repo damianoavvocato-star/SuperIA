@@ -63,3 +63,5 @@ jobs:
             exit 1
           fi
           curl --silent --show-error --fail --max-time 10 http://127.0.0.1:8789/openapi.json | python -c 'import json,sys; d=json.load(sys.stdin); paths=d.get("paths",{}); assert "/api/v1/chat/stream" in paths; assert "/api/v1/research/scholarly" in paths; print("FastAPI routes loaded:", len(paths))'
+          status=$(curl --silent --show-error --max-time 10 -o /tmp/superia-api-no-db.json -w "%{http_code}" -X POST http://127.0.0.1:8789/api/v1/device/pair -H "content-type: application/json" -d '{"pairing_code":"not-a-real-code","device_name":"ci-probe"}')
+          test "$status" = "503"
