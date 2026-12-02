@@ -1,0 +1,57 @@
+name: Cloudflare Python runtime compatibility probe
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/cloudflare-python-probe/**"
+      - ".github/workflows/cloudflare-python-probe.yml"
+  pull_request:
+    paths:
+      - "services/cloudflare-python-probe/**"
+      - ".github/workflows/cloudflare-python-probe.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python-workers-probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Setup uv and Python
+        uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+          enable-cache: true
+          cache-dependency-glob: "services/cloudflare-python-probe/pyproject.toml"
+      - name: Install probe dependencies
+        working-directory: services/cloudflare-python-probe
+        run: uv sync --group dev
+      - name: Run local Python Worker and verify FastAPI dependencies
+        working-directory: services/cloudflare-python-probe
+        shell: bash
+        run: |
+          set -euo pipefail
+          uv run pywrangler dev --ip 127.0.0.1 --port 8787 > /tmp/superia-python-probe.log 2>&1 &
+          worker_pid=$!
+          trap 'kill "$worker_pid" 2>/dev/null || true' EXIT
+          ready=0
+          for attempt in $(seq 1 45); do
+            if curl --silent --fail http://127.0.0.1:8787/health >/tmp/superia-health.json; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          if [ "$ready" -ne 1 ]; then
+            cat /tmp/superia-python-probe.log
+            exit 1
+          fi
+          curl --silent --show-error --fail http://127.0.0.1:8787/compat | python -c 'import json,sys; d=json.load(sys.stdin); assert d["cryptography"] == "AES-GCM-ok"; assert d["external_requests"] is False; assert d["database"] == "not-connected"; print(json.dumps(d, sort_keys=True))'
