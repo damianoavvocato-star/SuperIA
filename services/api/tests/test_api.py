@@ -43,8 +43,10 @@ def auth_environment(tmp_path, monkeypatch):
     app.dependency_overrides[get_provider] = lambda: FakeProvider()
     from app.rate_limits import initialize_rate_limit_store
     from app.chat_requests import initialize_chat_request_store
+    from app.research import initialize_research_usage_store
     initialize_rate_limit_store(database)
     initialize_chat_request_store(database)
+    initialize_research_usage_store(database)
     token_data = issue_device_token(database, "test-device")
     yield database, token_data
     app.dependency_overrides.pop(get_provider, None)
