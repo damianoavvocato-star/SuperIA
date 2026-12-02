@@ -268,5 +268,5 @@ Queste operazioni non sono inferenza AI e non devono essere presentate come tali
 - Workers Free dispone di 10.000 Neurons/giorno; superata la quota, le richieste vengono rifiutate. SuperIA non deve attivare Workers Paid o billing automatico.
 - Il router ha un hard-stop persistente su errore quota 3036 e cooldown per errore temporaneo 3040. Errore che indica piano a pagamento disabilita il provider.
 - Stato codice: binding collegato all'entrypoint Python, configurazione AI nel Wrangler di produzione, test mock per risposta e quota. Nessuna chiamata live o attivazione Cloudflare.
-- Limite attuale: l'inferenza è non-streaming internamente e produce un solo delta SSE; collegare lo stream del binding al parser Android/Backend prima del gate online.
+- Streaming nativo implementato: il binding restituisce un ReadableStream; il backend Python lo consuma con il reader JS e inoltra i delta attraverso il parser SSE limitato. Test mock superati; manca la prova live autorizzata del binding e la verifica CPU remota.
 - Fonti: https://developers.cloudflare.com/workers/languages/python/ ; https://developers.cloudflare.com/workers-ai/models/glm-4.7-flash/ ; https://developers.cloudflare.com/workers-ai/platform/pricing/ .
