@@ -1,0 +1,21 @@
+name: Kilo anonymous free inference probe
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kilo-anonymous-probe
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Run one anonymous zero-price inference request
+        run: python3 scripts/probe_kilo_anonymous.py
