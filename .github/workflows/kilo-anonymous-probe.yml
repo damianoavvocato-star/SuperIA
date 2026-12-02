@@ -2,11 +2,6 @@ name: Kilo anonymous free inference probe
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-    paths:
-      - '.github/workflows/kilo-anonymous-probe.yml'
 
 permissions:
   contents: read
