@@ -898,4 +898,13 @@ data: {}
     }
 
 
+
+    @Test
+    fun arxivClientValidatesQueryBeforeNetwork() {
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { OnlineResearchClient.searchArxiv(OnlineConnectionConfig("https://example.test", "token"), "x") }
+        }
+    }
+
+
 }
