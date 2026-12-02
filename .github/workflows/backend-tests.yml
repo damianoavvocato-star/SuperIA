@@ -40,14 +40,3 @@ jobs:
         env:
           PYTHONPATH: src
         run: uv run pytest -q tests
-
-  ai-horde-anonymous-probe:
-    if: github.event_name == 'push' && contains(github.event.head_commit.message, 'AI Horde probe run')
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
-    steps:
-      - uses: actions/checkout@v4
-      - name: Run AI Horde probe safety tests
-        run: python3 -m unittest discover -s tests -p 'test_probe_ai_horde_anonymous.py' -v
-      - name: Submit one anonymous AI Horde chat request
-        run: python3 scripts/probe_ai_horde_anonymous.py
