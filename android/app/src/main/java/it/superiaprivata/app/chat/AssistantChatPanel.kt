@@ -142,6 +142,14 @@ fun AssistantChatPanel(
     var exportStatus by remember { mutableStateOf<String?>(null) }
     var generationError by remember { mutableStateOf<String?>(null) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showResearchTools by rememberSaveable { mutableStateOf(false) }
+    var researchQuery by rememberSaveable { mutableStateOf("") }
+    var researchUrl by rememberSaveable { mutableStateOf("") }
+    var researchBusy by remember { mutableStateOf(false) }
+    var researchError by remember { mutableStateOf<String?>(null) }
+    var webResearchResults by remember { mutableStateOf<List<WebResearchHit>>(emptyList()) }
+    var scholarlyResearchResults by remember { mutableStateOf<List<ScholarlyResearchHit>>(emptyList()) }
+    var readResearchContent by remember { mutableStateOf<String?>(null) }
     var attachedDocumentContext by remember { mutableStateOf<String?>(null) }
     var attachmentStatus by remember { mutableStateOf<String?>(null) }
     var importingDocument by remember { mutableStateOf(false) }
@@ -279,8 +287,65 @@ fun AssistantChatPanel(
                             }
                         ) { Text("Svuota") }
                     }
+                    OutlinedButton(onClick = { showResearchTools = !showResearchTools }) {
+                        Text(if (showResearchTools) "Chiudi ricerca" else "Ricerca")
+                    }
                     OutlinedButton(onClick = { showSettings = !showSettings }) {
                         Text(if (showSettings) "Chiudi" else "Impostazioni")
+                    }
+                }
+            }
+            if (showResearchTools) {
+                Card {
+                    Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Ricerca online gratuita", style = MaterialTheme.typography.titleSmall)
+                        Text("Ricerca web, lettura di pagine HTTPS e ricerca di pubblicazioni scientifiche. Le funzioni dipendono dall'attivazione gratuita del backend.", style = MaterialTheme.typography.bodySmall)
+                        OutlinedTextField(value = researchQuery, onValueChange = { researchQuery = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Cosa vuoi cercare?") }, singleLine = true)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            OutlinedButton(enabled = onlineConfigured && !researchBusy && !generating && researchQuery.trim().length >= 3, onClick = {
+                                scope.launch {
+                                    researchBusy = true; researchError = null; readResearchContent = null; scholarlyResearchResults = emptyList()
+                                    try { webResearchResults = OnlineResearchClient.searchWeb(OnlineConnectionConfig(pairedEndpoint, backendToken), researchQuery) }
+                                    catch (error: Exception) { researchError = error.message ?: "Ricerca web non riuscita." }
+                                    finally { researchBusy = false }
+                                }
+                            }) { Text("Cerca sul web") }
+                            OutlinedButton(enabled = onlineConfigured && !researchBusy && !generating && researchQuery.trim().length >= 3, onClick = {
+                                scope.launch {
+                                    researchBusy = true; researchError = null; readResearchContent = null; webResearchResults = emptyList()
+                                    try { scholarlyResearchResults = OnlineResearchClient.searchScholarly(OnlineConnectionConfig(pairedEndpoint, backendToken), researchQuery) }
+                                    catch (error: Exception) { researchError = error.message ?: "Ricerca scientifica non riuscita." }
+                                    finally { researchBusy = false }
+                                }
+                            }) { Text("Studi scientifici") }
+                        }
+                        OutlinedTextField(value = researchUrl, onValueChange = { researchUrl = it }, modifier = Modifier.fillMaxWidth(), label = { Text("URL HTTPS da leggere") }, singleLine = true)
+                        OutlinedButton(enabled = onlineConfigured && !researchBusy && !generating && researchUrl.startsWith("https://"), onClick = {
+                            scope.launch {
+                                researchBusy = true; researchError = null; webResearchResults = emptyList(); scholarlyResearchResults = emptyList()
+                                try { readResearchContent = OnlineResearchClient.readUrl(OnlineConnectionConfig(pairedEndpoint, backendToken), researchUrl.trim()) }
+                                catch (error: Exception) { researchError = error.message ?: "Lettura URL non riuscita." }
+                                finally { researchBusy = false }
+                            }
+                        }) { Text(if (researchBusy) "Ricerca in corso…" else "Leggi pagina") }
+                        researchError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                        webResearchResults.forEach { hit ->
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(hit.title.ifBlank { hit.url }, style = MaterialTheme.typography.titleSmall)
+                                Text(hit.url, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                Text(hit.excerpt, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                        scholarlyResearchResults.forEach { hit ->
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(hit.title.ifBlank { "Pubblicazione senza titolo" }, style = MaterialTheme.typography.titleSmall)
+                                Text(listOfNotNull(hit.year?.toString(), hit.authors.joinToString(", ").takeIf { it.isNotBlank() }).joinToString(" · "), style = MaterialTheme.typography.labelSmall)
+                                Text(if (hit.openAccess) "Open Access" else "Accesso non verificato", style = MaterialTheme.typography.labelSmall)
+                                hit.pdfUrl?.let { Text("PDF: $it", style = MaterialTheme.typography.bodySmall) }
+                                hit.landingPageUrl?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+                            }
+                        }
+                        readResearchContent?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                     }
                 }
             }
