@@ -73,3 +73,11 @@ La funzione:
 - non effettua retry automatici in caso di 429 o errore.
 
 Il limite globale è condiviso nel database e quindi protegge più dispositivi che usano lo stesso backend. La rotta non è ancora collegata all'app Android. Nessuna chiamata live eseguita.
+
+
+## Hardening SSRF per Jina Reader — 2 dicembre 2026
+
+- La validazione ora risolve il nome host prima di inviare la richiesta a Jina e rifiuta il dominio se almeno un indirizzo A/AAAA restituito non è globale/pubblico; anche gli errori DNS e le risposte DNS vuote falliscono in modo chiuso.
+- La risoluzione è limitata a 5 secondi. Il client HTTP non segue redirect, così una risposta 3xx non può trasformarsi in una seconda richiesta verso una destinazione differente.
+- Aggiunti test mock per DNS misto pubblico/privato, DNS non risolvibile e redirect; i test usano un resolver deterministico e non effettuano query DNS reali.
+- Limite residuo: la risoluzione locale non può garantire contro ogni possibile DNS rebinding tra il controllo del backend e la risoluzione effettuata dal servizio proxy Jina. L'endpoint resta disabilitato finché non è approvato e la funzione non va considerata un proxy per URL non fidati.
