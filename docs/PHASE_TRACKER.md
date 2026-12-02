@@ -2426,3 +2426,12 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Test route commit `1caa2f98` e adapter commit `01c04d3c` hanno completato con successo i rispettivi workflow (run 46848912111 e 46848887752).
 - Workflow Android per i nuovi client/UI/test è ancora in esecuzione (run 46848969704, 46848990870, 46849003582); non dichiarare completata la verifica Android finché non termina.
 - Nessuna chiamata reale ai provider, nessun account/chiave/pagamento, nessun APK o deploy.
+
+
+## Integrazione arXiv — 2 dicembre 2026
+- Backend: adapter Atom arXiv keyless e endpoint autenticato `/api/v1/research/arxiv`; massimo 5 risultati e 64 KiB, User-Agent identificativo, HTTPS, redirect disabilitati, parser XML che rifiuta DOCTYPE/ENTITY.
+- Limite condiviso globale 1 richiesta ogni 3 secondi (non distribuito tra macchine) e 5/minuto per dispositivo; non scarica PDF.
+- Android: client, pulsante arXiv e visualizzazione titolo, abstract, autori, data e link nel pannello Ricerca.
+- Test mock per parsing Atom, User-Agent, assenza credenziali, XML non sicuro, 429 e route autenticata; test Android di validazione input.
+- Commit adapter: 8ca2da213db675e1719f352577163db4e79d8653; endpoint: 5ffef1821df357dac22c7ba8d3072306987e5581; test adapter: 43f6cecffb2e0d26911b27c9186bb1e033285b44; test route: bed908d56d866485bc9623b1715ac5a232c5dcdd; client Android: ef826c4231c3bef54987ed3aac509613364d2742; UI: 6dbe0d25bc5aaa8b327fac77106008e06331aff2; test Android: 39d71344c93ed8e008fe7ab2c54ffd438d118451.
+- CI Android/backend ancora in corso; nessun APK, nessuna chiamata live, nessuna quota consumata.
