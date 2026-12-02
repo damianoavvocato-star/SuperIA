@@ -255,3 +255,8 @@ Queste operazioni non sono inferenza AI e non devono essere presentate come tali
 - Crossref REST API pubblica anonima: metadati bibliografici senza registrazione e senza chiave; pool Plus premium escluso. Limite applicato da SuperIA: massimo una ricerca bibliografica al secondo globalmente, più 5/minuto per dispositivo.
 - Wikipedia italiana: API pubblica MediaWiki, con User-Agent identificativo e limite globale interno 8/minuto per rimanere sotto il limite anonimo documentato. Risultati enciclopedici estratti in forma testuale; contenuti riutilizzabili secondo la licenza della singola pagina e con attribuzione/link.
 - Entrambe le fonti sono ricerca di metadati/enciclopedia, non provider di modelli linguistici e non sostituiscono il motore web generale.
+
+
+### arXiv: preprint e metadati scientifici
+- Integrata l'API Atom pubblica di arXiv senza account o API key; metadati, abstract, autori e link. Nessun download PDF automatico.
+- Il limite di un accesso ogni tre secondi e una sola connessione è rispettato globalmente per l'intero backend; le regole vietano di distribuire le richieste su più macchine per aggirare il limite. Nessuna quota commerciale.
