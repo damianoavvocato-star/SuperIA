@@ -2464,3 +2464,14 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 ## Aggiornamento stato ricerca — 2 dicembre 2026
 - La Fase 4 non è più “non integrata”: OpenAlex, Crossref, Wikipedia italiana e arXiv sono collegate al backend e al pannello Ricerca Android; ricerca Tavily e lettura Jina sono presenti ma disabilitate finché non vengono approvate e configurate. I risultati restano separati dalla chat e non vengono iniettati automaticamente nel prompt.
 - Le integrazioni di ricerca sono codice verificato da CI, non servizi già operativi sul telefono: richiedono backend HTTPS, database e pairing.
+
+
+## Prototipo Cloudflare edge per il pairing — 2 dicembre 2026
+- Aggiunto `services/cloudflare-edge`: Worker indipendente con Service Binding verso il futuro backend `superia-api`, migrazione D1 e configurazione Wrangler senza credenziali.
+- Protegge esclusivamente `POST /api/v1/device/pair`: massimo 5 tentativi per IP ogni 10 secondi; finestra fissa.
+- Il contatore usa un singolo UPSERT D1 con `RETURNING`; il client IP è letto da `CF-Connecting-IP` e trasformato in HMAC-SHA-256 con segreto server-side. L'IP grezzo non viene persistito.
+- Superata la soglia: HTTP 429 + `Retry-After`. D1/secret/header mancanti o errore DB: HTTP 503 e pairing non inoltrato (fail-closed). Le altre route vengono inoltrate senza consumare il contatore.
+- Pulizia pianificata delle righe inattive da 24 ore.
+- Verifiche locali: 11 test Node superati; query UPSERT/RETURNING verificata anche con SQLite locale. I test di concorrenza usano un mock e non equivalgono a una prova su D1 reale.
+- Workflow GitHub Actions dedicato aggiunto; stato remoto non ancora verificato. Il CI non va dichiarato superato finché non si acquisisce il run.
+- Non è stato creato database D1, non è stato impostato alcun segreto, il binding backend è un riferimento futuro e non è stato eseguito alcun deploy. Il gate pairing del backend esistente resta disabilitato.
