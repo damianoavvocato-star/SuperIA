@@ -1,0 +1,10 @@
+# Host/development environments are not part of the deployed Worker.
+.venv/
+.venv-workers/lib/
+tests/
+.pytest_cache/
+__pycache__/
+ai_stream_probe.py
+wrangler.probe.jsonc
+wrangler.probe.toml
+wrangler.ai-stream-probe.toml
