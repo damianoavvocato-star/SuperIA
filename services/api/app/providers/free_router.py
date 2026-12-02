@@ -556,6 +556,11 @@ class FreeOnlyRouter:
                 raise NoFreeProviderAvailable(
                     "Il modello richiesto non è tra quelli gratuiti attualmente configurati."
                 )
+            cooldown_until, disabled = self._state("cloudflare")
+            if disabled or cooldown_until > time.time():
+                raise NoFreeProviderAvailable(
+                    "Workers AI è temporaneamente disabilitato o in cooldown; nessun tentativo automatico verrà eseguito."
+                )
             try:
                 response = await binding.run(
                     WORKERS_AI_BINDING_MODEL,
@@ -747,6 +752,11 @@ class FreeOnlyRouter:
             if model is not None and model != f"cloudflare:{WORKERS_AI_BINDING_MODEL}":
                 raise NoFreeProviderAvailable(
                     "Il modello richiesto non è tra quelli gratuiti attualmente configurati."
+                )
+            cooldown_until, disabled = self._state("cloudflare")
+            if disabled or cooldown_until > time.time():
+                raise NoFreeProviderAvailable(
+                    "Workers AI è temporaneamente disabilitato o in cooldown; nessun tentativo automatico verrà eseguito."
                 )
             try:
                 response = await binding.run(
