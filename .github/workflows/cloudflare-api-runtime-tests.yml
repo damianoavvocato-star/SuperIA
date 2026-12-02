@@ -37,7 +37,7 @@ jobs:
           cache-dependency-glob: "services/api/pyproject.toml"
       - name: Install API Worker dependencies
         working-directory: services/api
-        run: uv sync --group dev
+        run: uv sync --group workers
       - name: Run existing FastAPI app in local Python Worker
         working-directory: services/api
         shell: bash
