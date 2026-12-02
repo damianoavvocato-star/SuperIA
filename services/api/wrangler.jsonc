@@ -8,7 +8,8 @@
   "vars": {
     "SUPERIA_ENVIRONMENT": "production",
     "SUPERIA_DATABASE_URL": "postgresql://hyperdrive.invalid/superia",
-    "SUPERIA_FREE_ONLY": "true"
+    "SUPERIA_FREE_ONLY": "true",
+    "SUPERIA_PAIRING_EDGE_RATE_LIMIT_CONFIRMED": "false"
   },
   "ai": {
     "binding": "AI"
