@@ -406,7 +406,7 @@ object OnlineAssistantClient {
             connection.outputStream.use { it.write(body) }
             val status = connection.responseCode
             if (status !in 200..299) {
-                val raw = connection.errorStream?.use { readBoundedHttpErrorBody(it) }.orEmpty()
+                val raw = connection.errorStream?.use { OnlineAssistantClient.readBoundedHttpErrorBody(it) }.orEmpty()
                 val detail = runCatching { JSONObject(raw).optString("detail") }.getOrNull()
                     ?.let(::sanitizeBackendErrorDetail)
                 val message = detail?.takeIf { it.isNotBlank() } ?: when (status) {
