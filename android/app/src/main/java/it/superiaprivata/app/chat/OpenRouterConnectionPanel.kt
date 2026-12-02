@@ -62,8 +62,8 @@ fun OpenRouterConnectionPanel(callbackStatus: String? = null) {
     LaunchedEffect(config?.endpoint, config?.deviceId, callbackStatus) {
         if (callbackStatus == "connected") {
             status = "Autorizzazione completata: verifico il collegamento…"
-        } else if (callbackStatus == "error" || callbackStatus == "denied") {
-            status = "Collegamento non completato. Puoi riprovare quando vuoi."
+        } else if (callbackStatus == "cancelled" || callbackStatus == "failed" || callbackStatus == "error" || callbackStatus == "denied") {
+            status = if (callbackStatus == "cancelled" || callbackStatus == "denied") "Hai annullato il collegamento. Puoi riprovare quando vuoi." else "Il collegamento non è riuscito. Puoi riprovare quando vuoi."
         }
         refreshStatus()
     }
