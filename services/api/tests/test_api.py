@@ -1779,3 +1779,23 @@ def test_research_read_is_disabled_without_manual_approval(auth_environment, mon
     )
     assert response.status_code == 503
     assert "non configurata" in response.json()["detail"]
+
+
+def test_scholarly_search_fails_closed_if_quota_stop_cannot_be_persisted(auth_environment, monkeypatch):
+    _, token_data = auth_environment
+    fake = FakeOpenAlex(fail_with_quota=True)
+    app.dependency_overrides[get_openalex_client] = lambda: fake
+    def fail_budget_write(database_url):
+        raise RuntimeError("database unavailable")
+    monkeypatch.setattr("app.main.exhaust_openalex_budget", fail_budget_write)
+    try:
+        response = TestClient(
+            app,
+            headers={"Authorization": "Bearer " + token_data["access_token"]},
+        ).post(
+            "/api/v1/research/scholarly",
+            json={"query": "intelligenza artificiale"},
+        )
+        assert response.status_code == 503
+    finally:
+        app.dependency_overrides.pop(get_openalex_client, None)
