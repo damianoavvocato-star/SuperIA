@@ -13,6 +13,9 @@
   "ai": {
     "binding": "AI"
   },
+  "limits": {
+    "cpu_ms": 10
+  },
   "hyperdrive": [
     {
       "binding": "HYPERDRIVE",
