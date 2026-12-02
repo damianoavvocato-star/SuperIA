@@ -1,0 +1,8 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "superia-python-runtime-probe",
+  "main": "src/main.py",
+  "compatibility_date": "2026-12-02",
+  "compatibility_flags": ["python_workers"],
+  "workers_dev": true
+}
