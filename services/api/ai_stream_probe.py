@@ -1,6 +1,7 @@
 """Offline runtime probe for the Workers AI ReadableStream-to-Python bridge."""
 
-from pyodide.code import run_js
+from js import ReadableStream, Uint8Array
+from pyodide.ffi import create_proxy, to_js
 from workers import Response, WorkerEntrypoint
 
 from app.providers.free_router import (
@@ -8,31 +9,28 @@ from app.providers.free_router import (
     _stream_workers_ai_binding,
 )
 
-_STREAM_FACTORY = run_js(
-    """
-    () => {
-      const encoder = new TextEncoder();
-      const chunks = [
-        'data: {"choices":[{"delta":{"content":"Risposta "}}]}\\n\\n',
-        'data: {"choices":[{"delta":{"content":"in streaming"}}]}\\n\\n',
-        'data: [DONE]\\n\\n',
-      ];
-      return new ReadableStream({
-        start(controller) {
-          for (const chunk of chunks) controller.enqueue(encoder.encode(chunk));
-          controller.close();
-        },
-      });
-    }
-    """
+_CHUNKS = (
+    b'data: {"choices":[{"delta":{"content":"Risposta "}}]}\\n\\n',
+    b'data: {"choices":[{"delta":{"content":"in streaming"}}]}\\n\\n',
+    b'data: [DONE]\\n\\n',
 )
+
+
+def _start_stream(controller):
+    for chunk in _CHUNKS:
+        controller.enqueue(Uint8Array.new(to_js(list(chunk))))
+    controller.close()
+
+
+# Keep the PyProxy alive for as long as the Worker isolate exists.
+_STREAM_START = create_proxy(_start_stream)
 
 
 class _FakeWorkersAI:
     async def run(self, model, inputs):
         if model != WORKERS_AI_BINDING_MODEL or inputs.get("stream") is not True:
             raise AssertionError("Unexpected Workers AI probe request")
-        return _STREAM_FACTORY()
+        return ReadableStream.new({"start": _STREAM_START})
 
 
 class Default(WorkerEntrypoint):
