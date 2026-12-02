@@ -286,3 +286,11 @@ Nessun provider aggiunto alla allowlist, nessun account/chiave attivato, nessuna
 
 ### Nota di attivazione binding Workers AI
 Wrangler espone il binding AI come risorsa remote anche in ambiente locale e richiede CLOUDFLARE_API_TOKEN per avviare il proxy. Per non creare token o contattare Cloudflare senza autorizzazione, la CI usa un binding mock e non esegue inferenze live. Il binding resta configurato solo in wrangler.jsonc per il futuro deployment; la prova reale del binding e della quota è ancora pendente.
+
+
+## D1 Free per il pairing edge guard — 2 dicembre 2026
+- D1 Free: 5 milioni di righe lette/giorno, 100.000 righe scritte/giorno, 5 GB storage totale/account e massimo 500 MB per database; 10 database/account; 50 read subrequests per invocazione Worker.
+- Al raggiungimento dei limiti giornalieri read/write, le query falliscono fino al reset a mezzanotte UTC. Lo storage oltre il limite blocca nuove scritture. Nessun overage automatico sul piano Free.
+- Il pairing edge guard usa una sola upsert atomica per tentativo, salva solo HMAC-SHA-256 dell'IP, 5 tentativi/10 secondi per IP; D1 error/quota/missing secret/IP fail-closed con 503. Quota D1 esaurita non apre il pairing.
+- Test edge guard CI run 46867985289 SUCCESS: concorrenza, 429/Retry-After, reset finestra, no raw IP, D1 failure 503, secret mancante/corto, altre route forward senza consumo.
+- Fonte ufficiale: https://developers.cloudflare.com/d1/platform/pricing/ ; https://developers.cloudflare.com/d1/platform/limits/ ; https://developers.cloudflare.com/changelog/post/2026-09-01-d1-free-tier-limit-enforcement/ .
