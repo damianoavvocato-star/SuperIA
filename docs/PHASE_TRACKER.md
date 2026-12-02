@@ -2721,3 +2721,14 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Workflow Backend tests configurato per push su main; risultato CI del commit non ancora acquisito in questa sessione. Nessuna inferenza live, nessun deploy, nessun account/chiave e nessun APK.
 - Rapporto: [MICROFASE_45_KILO_BACKEND_ADAPTER_PROTOTYPE.md](MICROFASE_45_KILO_BACKEND_ADAPTER_PROTOTYPE.md).
 - Commit adapter: `32926e542f6cbf871858a05da344bd485276a686`; commit test: `6a984694edbd94fb48326d07ad1f8846e4c1fb7a`.
+
+
+## Microfase 46 — streaming SSE Kilo e test di protocollo — 2 dicembre 2026
+- Esteso il prototipo isolato `services/api/src/app/providers/kilo_anonymous.py` con `stream_chat()`: legge il catalogo gratuito, invia una sola richiesta SSE anonima e produce eventi `delta` progressivi seguiti da `done` solo dopo il terminatore `[DONE]` e almeno un token testuale.
+- Riutilizza il parser SSE bounded già presente nel router per limitare la dimensione delle righe; nessun Authorization, retry, modello alternativo o fallback a pagamento.
+- Aggiunti test mock per delta multipli, header assente, modalità streaming e stop su stream vuoto/incompleto. Corrette le fixture SSE con terminatori newline reali.
+- **Limite:** test aggiunti ma non eseguiti in questa sessione; la CI Backend tests si avvia al push su main ma il relativo esito non è stato letto. La probe anonima live della microfase 44 resta da eseguire.
+- Kilo resta escluso dal router di produzione: streaming implementato nel prototipo, ma non ancora collegato al router né verificato contro un'inferenza live.
+- Nessun deploy, nessun account/chiave e nessun APK. Gate invariato: risposta AI reale in SuperIA, poi secondo turno nella stessa chat.
+- Commit adapter streaming: `6592aab830406e9eee6d1cbff6b98bc937bd1fba`; commit test streaming: `de70d4cbdfdd7b8027710bf8716c7a9e429d2f5c` (fixture newline corretta in commit successivo).
+- Rapporto: [MICROFASE_45_KILO_BACKEND_ADAPTER_PROTOTYPE.md](MICROFASE_45_KILO_BACKEND_ADAPTER_PROTOTYPE.md).
