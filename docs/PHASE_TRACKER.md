@@ -2769,3 +2769,14 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Probe live non eseguita: nessuna inferenza AI Horde inviata. AI Horde non è approvato né incluso nel router di produzione; Kilo resta escluso dopo HTTP 429.
 - Privacy: i job sono eseguiti da worker volontari che possono potenzialmente vedere i prompt; nessun dato riservato nella probe.
 - Rapporto: [MICROFASE_50_AI_HORDE_ANONYMOUS_PROBE.md](MICROFASE_50_AI_HORDE_ANONYMOUS_PROBE.md).
+
+
+## Microfase 51 — vault cifrato per credenziali provider — 2 dicembre 2026
+- Verificata la struttura backend esistente: autenticazione dispositivo con ID separati, database SQLite/PostgreSQL e dipendenza PyCryptodome già presente. Non esisteva ancora un archivio cifrato per credenziali provider per singolo dispositivo.
+- Aggiunto `services/api/src/app/provider_credentials.py`: vault AES-256-GCM con chiave master `SUPERIA_PROVIDER_VAULT_KEY` (32 byte/64 caratteri esadecimali), AAD vincolata a device ID e provider, chiave OpenRouter cifrata nel database, isolamento per dispositivo, sostituzione e cancellazione per disconnessione.
+- Il vault si blocca se la chiave master manca o è malformata; non memorizza la chiave OpenRouter in chiaro e non registra segreti nei log. Per ora accetta esclusivamente il provider `openrouter` e credenziali con prefisso `sk-or-v1-`.
+- Aggiunti test in `services/api/tests/test_provider_credentials.py` per cifratura a riposo, round-trip, isolamento tra dispositivi, upsert, cancellazione, chiave master errata/mancante, autenticazione AAD e PostgreSQL opzionale.
+- Creato `docs/MICROFASE_51_ENCRYPTED_PROVIDER_CREDENTIAL_VAULT.md`.
+- Commit vault: `45b5319232a5c2cb438155d25b59e14705268fc6`; test: `0b3e668a5f21b59e30d12968f56dfc8b7c9649e5`; rapporto: `c7f49b42f5bda05afea70831700ae6ded0c4e1c1`.
+- I test non sono ancora dichiarati superati: i controlli GitHub del commit documentale non riportavano status. Il vault non è ancora collegato agli endpoint OAuth né al router chat; nessuna chiave/account è stata creata, nessuna inferenza live, nessun deploy e nessun APK.
+- Nota economica: OpenRouter PKCE collega un account e restituisce una chiave utente, ma non rende gratuita l'inferenza. SuperIA dovrà restare limitata ai modelli `:free` e interrompere il servizio alla fine della quota, senza acquisti o fallback a pagamento.
