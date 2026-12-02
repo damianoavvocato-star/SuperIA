@@ -156,7 +156,7 @@ class KiloAnonymousClient:
     async def stream_chat(self, messages: list[dict[str, str]]):
         """Yield OpenAI-compatible SSE deltas; never retry or switch to paid models."""
         import json
-        from app.providers.free_router import _iter_bounded_sse_lines
+        from app.providers.sse import _iter_bounded_sse_lines
 
         if not messages or any(
             not isinstance(item, dict)
