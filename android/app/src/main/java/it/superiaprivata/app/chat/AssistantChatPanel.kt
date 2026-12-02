@@ -829,7 +829,7 @@ fun AssistantChatPanel(
                         Text("Richiesta non completata", style = MaterialTheme.typography.titleSmall)
                         Text("L'app è stata chiusa o la richiesta online si è interrotta prima della risposta. Puoi riprovare senza reinserire il messaggio.")
                         OutlinedButton(
-                            enabled = onlineConfigured && initialHistory.isSuccess && !generating,
+                            enabled = initialHistory.isSuccess && !generating,
                             onClick = {
                                 scope.launch {
                                     generating = true
@@ -864,11 +864,7 @@ fun AssistantChatPanel(
                                         // Recovery after process death then sees a consistent transcript.
                                         persistChatHistory(historyStore, messages)
                                         var receivedNewOutput = false
-                                        OnlineAssistantClient.stream(
-                                            OnlineConnectionConfig(pairedEndpoint, backendToken),
-                                            retryMessages,
-                                            requestId = retryRequestId
-                                        ) { piece ->
+                                        val onRetryDelta: suspend (String) -> Unit = { piece ->
                                             val index = messages.indexOfFirst { it.id == assistantLine.id }
                                             if (index >= 0) {
                                                 val previous = messages[index].text
@@ -878,6 +874,16 @@ fun AssistantChatPanel(
                                                 receivedNewOutput = true
                                                 streamPersister.onDelta(messages.toList())
                                             }
+                                        }
+                                        if (onlineConfigured) {
+                                            OnlineAssistantClient.stream(
+                                                OnlineConnectionConfig(pairedEndpoint, backendToken),
+                                                retryMessages,
+                                                requestId = retryRequestId,
+                                                onDelta = onRetryDelta
+                                            )
+                                        } else {
+                                            OnlineAssistantClient.streamAnonymousHorde(retryMessages, onRetryDelta)
                                         }
                                         val pendingIndex = messages.indexOfFirst { it.id == pendingLine.id }
                                         if (pendingIndex >= 0) messages[pendingIndex] = messages[pendingIndex].copy(pending = false, requestMessages = null)
@@ -968,7 +974,7 @@ fun AssistantChatPanel(
                     maxLines = 3
                 )
                 IconButton(
-                    enabled = draft.isNotBlank() && onlineConfigured && initialHistory.isSuccess && !generating && messages.none { it.pending },
+                    enabled = draft.isNotBlank() && initialHistory.isSuccess && !generating && messages.none { it.pending },
                     onClick = {
                         val request = draft.trim()
                         if (request.isNotEmpty()) {
@@ -998,16 +1004,22 @@ fun AssistantChatPanel(
                                     messages.add(assistantLine)
                                     // Save the user pending state and assistant placeholder before network I/O.
                                     persistChatHistory(historyStore, messages)
-                                    OnlineAssistantClient.stream(
-                                        OnlineConnectionConfig(pairedEndpoint, backendToken),
-                                        messagesWithHistory,
-                                        requestId = userLine.requestId ?: java.util.UUID.randomUUID().toString()
-                                    ) { piece ->
+                                    val onChatDelta: suspend (String) -> Unit = { piece ->
                                         val index = messages.indexOfFirst { it.id == assistantLine.id }
                                         if (index >= 0) {
                                             messages[index] = messages[index].copy(text = messages[index].text + piece)
                                             streamPersister.onDelta(messages.toList())
                                         }
+                                    }
+                                    if (onlineConfigured) {
+                                        OnlineAssistantClient.stream(
+                                            OnlineConnectionConfig(pairedEndpoint, backendToken),
+                                            messagesWithHistory,
+                                            requestId = userLine.requestId ?: java.util.UUID.randomUUID().toString(),
+                                            onDelta = onChatDelta
+                                        )
+                                    } else {
+                                        OnlineAssistantClient.streamAnonymousHorde(messagesWithHistory, onChatDelta)
                                     }
                                     val pendingIndex = messages.indexOfFirst { it.id == userLine.id }
                                     if (pendingIndex >= 0) messages[pendingIndex] = userLine.copy(pending = false, requestMessages = null)
@@ -1040,7 +1052,7 @@ fun AssistantChatPanel(
             }
             if (!onlineConfigured) {
                 Text(
-                    "Configura un backend HTTPS e associa questo dispositivo per usare la chat online.",
+                    "Chat gratuita anonima AI Horde attiva: le richieste sono elaborate da volontari. Evita password e dati sensibili. Le altre funzioni online richiedono il backend SuperIA.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
