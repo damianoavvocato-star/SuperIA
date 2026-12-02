@@ -894,7 +894,7 @@ internal suspend fun consumeOpenAiChatSse(
 
     val boundedReader = java.io.PushbackReader(reader, 1)
     while (true) {
-        val line = readBoundedSseLine(boundedReader, MAX_SSE_LINE_CHARACTERS) ?: break
+        val line = OnlineAssistantClient.readBoundedSseLine(boundedReader, OnlineAssistantClient.MAX_SSE_LINE_CHARACTERS) ?: break
         when {
             line.isEmpty() -> {
                 dispatch()
@@ -905,7 +905,7 @@ internal suspend fun consumeOpenAiChatSse(
                 if (hasData) eventData.append('\n')
                 val value = line.substringAfter("data:")
                 eventData.append(if (value.startsWith(" ")) value.drop(1) else value)
-                if (eventData.length > MAX_SSE_EVENT_CHARACTERS) {
+                if (eventData.length > OnlineAssistantClient.MAX_SSE_EVENT_CHARACTERS) {
                     throw IllegalStateException("AI Horde ha inviato un evento SSE troppo grande.")
                 }
                 hasData = true
