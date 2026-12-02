@@ -2617,3 +2617,12 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Il Worker edge superia-pairing-edge resta pubblico su workers.dev e inoltra al backend esclusivamente tramite Service Binding API.
 - CI verifica staticamente: backend privato, edge pubblico, Service Binding coerente, Workers AI binding configurato, SUPERIA_FREE_ONLY=true e limits.cpu_ms=10.
 - Nessun deploy effettuato; il Service Binding e D1 restano placeholder fino all'attivazione autorizzata.
+
+
+## Verifica configurazione privata e cap CPU Free — 2 dicembre 2026
+- Cloudflare API runtime run 46868646664 SUCCESS e backend tests run 46868646551 SUCCESS sul commit fdfb12737c058e5c64599162136a868c15b622e7.
+- CI verifica 17 route FastAPI, PostgreSQL/Hyperdrive locale, SSE bridge JS ReadableStream/Pyodide/FastAPI, configurazione privata del backend, edge pubblico, Workers AI binding dichiarato, SUPERIA_FREE_ONLY=true, limits.cpu_ms=10 e bundle dry-run 28,82 MiB.
+- API backend ha workers_dev=false: non può essere raggiunta direttamente da Internet; il solo Worker pubblico è l'edge guard, che inoltra tramite Service Binding.
+- Il runtime locale passa con il cap CPU configurato a 10 ms; ciò non misura il CPU time reale su Cloudflare remoto e non sostituisce la prova remota.
+- Edge guard test run 46867985289 SUCCESS; D1 Free hard-stop verificato documentalmente. D1, Service Binding, Neon e AI binding reali non sono ancora attivati.
+- Nessun deploy, nessun account/secret/DB reale creato, nessuna inferenza live, nessuna quota consumata e nessun APK generato.
