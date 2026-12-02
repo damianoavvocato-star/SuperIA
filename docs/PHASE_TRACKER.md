@@ -2666,3 +2666,12 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - La probe richiede infrastruttura operativa e provider `configured_not_probed`; dopo l'inferenza verifica `status=ready` e `fresh_probe_passed`.
 - Documentazione: [MICROFASE_40_LIVE_PROBE.md](MICROFASE_40_LIVE_PROBE.md).
 - Stato: codice e procedura preparati; non eseguiti su servizi remoti, nessuna quota consumata, nessun pairing/deploy e nessun APK. Il test Android con risposta SSE e seconda domanda resta obbligatorio.
+
+
+## Microfase 41 — nuova regola: nessun account esterno — 2 dicembre 2026
+- L'utente ha stabilito che SuperIA deve poter essere aperta e usata senza creare account presso provider/hosting/database, senza installare altre app, senza inserire API key e senza pagare.
+- Verifica iniziale: UsingOpen offre chat guest con 10 prompt/giorno ma non documenta un'API pubblica; ROK offre chat guest ma l'API richiede una chiave rilasciata manualmente e le funzioni avanzate richiedono account; Carpathian offre chat guest senza quota messaggi dichiarata ma la sua API è a pagamento per token e richiede chiave; Duck.ai offre chat consumer gratuita senza account ma non è stata trovata un'API pubblica ufficiale.
+- Decisione: sospendere il provisioning Cloudflare/Neon/D1/Hyperdrive, perché richiede account esterni. Escludere API a pagamento, chiavi da inserire, scraping e bridge non ufficiali dei siti consumer.
+- Prossimo passo: verificare la fattibilità di schermate guest/WebView dentro SuperIA. Questo percorso non va confuso con un'integrazione API nativa: cookie, CSP/X-Frame-Options, login, limiti e termini del provider possono impedirlo.
+- Nessun account creato, nessuna chiave richiesta, nessun deploy, nessuna inferenza live e nessun APK.
+- Rapporto: [MICROFASE_41_NO_EXTERNAL_ACCOUNTS.md](MICROFASE_41_NO_EXTERNAL_ACCOUNTS.md).
