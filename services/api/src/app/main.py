@@ -4,8 +4,8 @@ import json
 import os
 from functools import lru_cache
 
-from fastapi import Depends, FastAPI, Header, HTTPException
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
@@ -30,6 +30,17 @@ from app.research import (
     initialize_research_usage_store,
     reserve_openalex_request,
     reserve_tavily_credit,
+)
+from app.provider_credentials import (
+    delete_provider_credential,
+    has_provider_credential,
+    initialize_provider_credential_store,
+)
+from app.provider_oauth import (
+    ProviderOAuthError,
+    complete_openrouter_authorization,
+    create_openrouter_authorization,
+    initialize_provider_oauth_store,
 )
 from app.provider_probe_state import (
     has_fresh_provider_probe,
@@ -427,6 +438,69 @@ async def revoke_current_device_token(
     if not revoked:
         raise HTTPException(status_code=401, detail="Dispositivo già revocato o non più attivo.")
     return {"revoked": True}
+
+
+@app.post("/api/v1/providers/openrouter/connect", tags=["providers"])
+async def connect_openrouter(
+    device_id: str = Depends(require_api_token),
+) -> dict[str, object]:
+    """Start official OpenRouter PKCE; the authorization URL contains no secret."""
+    callback_url = os.environ.get("SUPERIA_OPENROUTER_CALLBACK_URL", "").strip()
+    if not callback_url:
+        raise HTTPException(status_code=503, detail="Collegamento OpenRouter non configurato.")
+    database_url = _auth_database_path()
+    try:
+        initialize_provider_credential_store(database_url)
+        initialize_provider_oauth_store(database_url)
+        return create_openrouter_authorization(database_url, device_id, callback_url)
+    except ProviderOAuthError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Collegamento OpenRouter temporaneamente non disponibile.") from exc
+
+
+@app.get("/api/v1/providers/openrouter/callback", tags=["providers"])
+async def openrouter_callback(
+    code: str = Query(min_length=1, max_length=512),
+    state: str = Query(min_length=32, max_length=256),
+) -> RedirectResponse:
+    """Exchange one PKCE code and return to the SuperIA Android deep link."""
+    try:
+        await complete_openrouter_authorization(_auth_database_path(), state, code)
+    except ProviderOAuthError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Collegamento OpenRouter non riuscito.") from exc
+    return RedirectResponse(
+        url="superia://oauth/openrouter?status=connected",
+        status_code=303,
+    )
+
+
+@app.get("/api/v1/providers/openrouter/status", tags=["providers"])
+async def openrouter_status(
+    device_id: str = Depends(require_api_token),
+) -> dict[str, object]:
+    try:
+        connected = has_provider_credential(
+            _auth_database_path(), device_id, "openrouter"
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Stato collegamento non disponibile.") from exc
+    return {"provider": "openrouter", "connected": connected, "free_models_only": True}
+
+
+@app.delete("/api/v1/providers/openrouter/connect", tags=["providers"])
+async def disconnect_openrouter(
+    device_id: str = Depends(require_api_token),
+) -> dict[str, object]:
+    try:
+        deleted = delete_provider_credential(
+            _auth_database_path(), device_id, "openrouter"
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Disconnessione non disponibile.") from exc
+    return {"provider": "openrouter", "disconnected": deleted or True}
 
 
 @app.get("/api/v1/capabilities", tags=["system"])
