@@ -2485,3 +2485,17 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Le operazioni DB sincrone su Python Workers devono essere serializzate secondo la documentazione Cloudflare. Da implementare un adattamento per-request dei parametri Hyperdrive e test di concorrenza.
 - Architettura aggiornata: Neon+Hyperdrive candidato per DB principale; D1 resta dedicato al rate limit edge pairing. Nessun account, DB, Hyperdrive, secret o deployment creato.
 - CI edge guard: run 46857540170 concluso SUCCESS sul commit c600b4e33de9eb0582493f4111a2833bcac3712c; job pairing-edge-tests e step Run isolated edge guard tests entrambi SUCCESS. I test Node locali (11) e la verifica SQL SQLite locale sono superati; non è ancora una prova D1 reale.
+
+
+## Python Workers: runtime e backend FastAPI — 2 dicembre 2026
+- Cloudflare Python runtime compatibility probe run 46859101996 SUCCESS: FastAPI, httpx, psycopg 3.3.5 e PyCryptodome AES-GCM caricati nel runtime locale; nessun DB o servizio esterno chiamato.
+- Rimosso cryptography, che causava crash Pyodide; sostituito con PyCryptodome AES-GCM. Formato dati compatibile con il precedente AES-GCM: 12-byte nonce + ciphertext + 16-byte tag. Test round-trip, troncamento e manomissione tag aggiunti.
+- psycopg senza componente binary non caricava libpq; il runtime probe ora usa psycopg[binary], verificato nel runtime locale.
+- Aggiunto services/api/worker.py come entrypoint root del Worker: importa l'app FastAPI esistente. Aggiunto ContextVar per i parametri Hyperdrive per-request e connessione psycopg tramite binding (senza URL o password globali).
+- Le richieste Worker vengono serializzate con asyncio.Lock per rispettare la cautela Cloudflare sulle operazioni psycopg sincrone. La serializzazione comprende lo stream SSE e impedisce richieste parallele durante la generazione; limite accettato provvisoriamente per l'uso personale.
+- Senza binding Hyperdrive le route /api/v1/* rispondono 503 fail-closed; /health e OpenAPI restano disponibili.
+- Cloudflare SuperIA API runtime tests run 46860322968 SUCCESS: FastAPI reale avviato localmente, 17 route caricate (incluse chat SSE e ricerca OpenAlex), 503 senza DB verificato.
+- Backend tests run 46860322758 SUCCESS: suite backend e PostgreSQL effimero superati, inclusi test di iniezione Hyperdrive.
+- Dipendenze centralizzate in services/api/pyproject.toml; workflow backend migrato a uv. Rimossi requirements.txt/requirements-dev.txt legacy; rimosso render.yaml obsoleto; guida Vercel archiviata.
+- Nessun account/database/Hyperdrive/secret Cloudflare o Neon creato; nessun deploy, nessuna chiamata provider reale, nessun APK.
+- Gate ancora aperti: misura del budget CPU Free reale (10 ms), connessione Hyperdrive/Neon vera, quote e scale-to-zero Neon, concorrenza SSE con DB vero, rate limit D1 reale e test sul dispositivo Android.
