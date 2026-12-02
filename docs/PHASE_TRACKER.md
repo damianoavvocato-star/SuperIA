@@ -2393,3 +2393,10 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Nessuna richiesta live e nessuna quota consumata; endpoint non ancora collegato ad Android e non utilizzabile dall'app sul telefono.
 - Fonti ufficiali: https://help.openalex.org/api/authentication/ ; https://help.openalex.org/api/ .
 - Commit adapter: 0094f5903bb708bd475c1f92ad861f7e38729457; route: 46dc4d325fb22c88b90156d5f90ed63bf06fe1bd; hardening metadata: 8b90ec67353cacfe8b119936343c0062cccaf21f; test client: 9035d556adfaca7f1226f8f52c0163d65d44cd2c; test API: 3ca716066413253bb18c157df2da58665cc97dd7; docs implementation: 81ad81b6ce24466a12e92de887735bd5a3e89956; plan: 0bef650e1c1e084f8ed1c984e8acd0b4843ca86b; audit: 6743cf1ee489e60ceb2b615155cc3b985e92eb70.
+
+
+## Client Android e pannello Ricerca online — 2 dicembre 2026
+- Aggiunto OnlineResearchClient nel client Android: chiamate autenticate a ricerca web Tavily, lettura URL Jina e ricerca scientifica OpenAlex; solo HTTPS, token dispositivo, nessun redirect, risposta massima 64 KiB, nessuna chiave provider sul telefono.
+- Aggiunto pannello Ricerca alla schermata chat con query web, ricerca pubblicazioni e lettura URL HTTPS. I risultati restano visualizzati nel pannello e non vengono iniettati automaticamente nella conversazione.
+- Aggiunti test JVM per rifiuto HTTP, token mancante e query troppo breve. Non eseguiti build/test Android; nessun APK creato.
+- Commit client: 5b5c648bf584185b21183cf88516530c33f684ed; UI: 35dc89fe4388cd082404197eedac44a740dae835; test: 534488a470f6a77db68017f2f60dd576b37cd763; documentazione: 57e870b8b090b3554edd0e306cc12e6f2664aaa7.
