@@ -2435,3 +2435,10 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Test mock per parsing Atom, User-Agent, assenza credenziali, XML non sicuro, 429 e route autenticata; test Android di validazione input.
 - Commit adapter: 8ca2da213db675e1719f352577163db4e79d8653; endpoint: 5ffef1821df357dac22c7ba8d3072306987e5581; test adapter: 43f6cecffb2e0d26911b27c9186bb1e033285b44; test route: bed908d56d866485bc9623b1715ac5a232c5dcdd; client Android: ef826c4231c3bef54987ed3aac509613364d2742; UI: 6dbe0d25bc5aaa8b327fac77106008e06331aff2; test Android: 39d71344c93ed8e008fe7ab2c54ffd438d118451.
 - CI Android/backend ancora in corso; nessun APK, nessuna chiamata live, nessuna quota consumata.
+
+
+### CI arXiv e correzione fixture SSE — 2 dicembre 2026
+- Backend: tutti i workflow verificati per adapter, endpoint e test arXiv sono riusciti (run 46853044599, 46853066281, 46853082022, 46853096540 e 46853185945).
+- Corretto un test Android preesistente: la connessione fittizia del test di cancellazione SSE non dichiarava `Content-Type: text/event-stream`, quindi il client la rifiutava prima di raggiungere la lettura bloccata. La fixture ora dichiara il tipo SSE corretto.
+- La CI backend del commit fixture `122159ab` è riuscita; CI Android per lo stesso commit è ancora in esecuzione (run 46853185765). I precedenti workflow Android hanno rilevato quel difetto di fixture, non errori di compilazione delle nuove schermate.
+- Nessun APK creato, nessun servizio esterno contattato dal vivo, nessuna quota consumata.
