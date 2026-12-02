@@ -249,3 +249,9 @@ Queste operazioni non sono inferenza AI e non devono essere presentate come tali
 ### Ricerca scientifica gratuita senza chiave — OpenAlex
 - Aggiunta l'integrazione keyless OpenAlex per metadati scientifici e pubblicazioni: accesso di base gratuito senza account o API key, dati CC0. Sono esclusi chiavi, prepaid usage e piani a pagamento.
 - L'adapter restituisce solo metadati compatti e link HTTPS; non scarica full text e non genera risposte AI. Budget interno 80 richieste/giorno UTC e rate limit condiviso.
+
+
+### Nuove fonti gratuite: Crossref e Wikipedia
+- Crossref REST API pubblica anonima: metadati bibliografici senza registrazione e senza chiave; pool Plus premium escluso. Limite applicato da SuperIA: massimo una ricerca bibliografica al secondo globalmente, più 5/minuto per dispositivo.
+- Wikipedia italiana: API pubblica MediaWiki, con User-Agent identificativo e limite globale interno 8/minuto per rimanere sotto il limite anonimo documentato. Risultati enciclopedici estratti in forma testuale; contenuti riutilizzabili secondo la licenza della singola pagina e con attribuzione/link.
+- Entrambe le fonti sono ricerca di metadati/enciclopedia, non provider di modelli linguistici e non sostituiscono il motore web generale.
