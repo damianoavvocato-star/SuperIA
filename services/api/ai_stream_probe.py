@@ -4,7 +4,7 @@ import json
 
 from fastapi import FastAPI
 from fastapi.responses import StreamingResponse
-from js import ReadableStream, Uint8Array
+from js import Object, ReadableStream, Uint8Array
 from pyodide.ffi import create_proxy, to_js
 from workers import WorkerEntrypoint, asgi
 
@@ -37,7 +37,9 @@ class _FakeWorkersAI:
     async def run(self, model, inputs):
         if model != WORKERS_AI_BINDING_MODEL or inputs.get("stream") is not True:
             raise AssertionError("Unexpected Workers AI probe request")
-        return ReadableStream.new({"start": _STREAM_START})
+        source = Object.new()
+        source.start = _STREAM_START
+        return ReadableStream.new(source)
 
 
 app = FastAPI()
