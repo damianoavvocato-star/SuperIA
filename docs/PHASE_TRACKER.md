@@ -2732,3 +2732,13 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Nessun deploy, nessun account/chiave e nessun APK. Gate invariato: risposta AI reale in SuperIA, poi secondo turno nella stessa chat.
 - Commit adapter streaming: `6592aab830406e9eee6d1cbff6b98bc937bd1fba`; commit test streaming: `de70d4cbdfdd7b8027710bf8716c7a9e429d2f5c` (fixture newline corretta in commit successivo).
 - Rapporto: [MICROFASE_45_KILO_BACKEND_ADAPTER_PROTOTYPE.md](MICROFASE_45_KILO_BACKEND_ADAPTER_PROTOTYPE.md).
+
+
+## Microfase 47 — hardening test streaming Kilo — 2 dicembre 2026
+- Estesi i test mock di `KiloAnonymousClient.stream_chat()` per HTTP 401/402/403/429/500: un solo GET catalogo e una sola POST, senza Authorization e senza retry.
+- Aggiunto test che verifica lo stop prima della POST quando il catalogo non espone entrambi i prezzi esplicitamente pari a zero.
+- I test usano `httpx.MockTransport`, quindi non dimostrano disponibilità live né risposta del modello.
+- Test aggiunti ma non eseguiti in questa sessione; CI non verificata. Probe live della microfase 44 ancora da eseguire.
+- Kilo resta fuori dal router di produzione; nessun deploy, nessun provider attivo e nessun APK.
+- Commit test: `44a3d00fbcbab05ff54c1cb37db82e15c5bda43a`.
+- Rapporto: [MICROFASE_47_KILO_STREAM_FAIL_CLOSED_TESTS.md](MICROFASE_47_KILO_STREAM_FAIL_CLOSED_TESTS.md).
