@@ -2658,3 +2658,11 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Criterio APK invariato: probe reale superata, readiness ready, pairing edge verificato, risposta Android con delta/done e seconda domanda riuscita; nessun pagamento.
 - Stato: documentazione pronta; account/risorse/deploy/probe reale non eseguiti. Nessun APK.
 - Rapporto: [LIVE_CHAT_FIRST_RESPONSE_RUNBOOK.md](LIVE_CHAT_FIRST_RESPONSE_RUNBOOK.md).
+
+
+## Microfase 40 — probe live protetta per la prima risposta AI — 2 dicembre 2026
+- Aggiunto `scripts/probe_live_free_chat.py`: verifica HTTPS/health, readiness DB e store, configurazione provider e, solo con flag esplicito `--run-inference`, invia una singola probe breve al provider gratuito.
+- Token admin e URL sono letti esclusivamente da variabili d'ambiente; mai stampati o salvati nel repository. Redirect rifiutati, risposta limitata a 256 KiB, nessun retry e nessun fallback a pagamento.
+- La probe richiede infrastruttura operativa e provider `configured_not_probed`; dopo l'inferenza verifica `status=ready` e `fresh_probe_passed`.
+- Documentazione: [MICROFASE_40_LIVE_PROBE.md](MICROFASE_40_LIVE_PROBE.md).
+- Stato: codice e procedura preparati; non eseguiti su servizi remoti, nessuna quota consumata, nessun pairing/deploy e nessun APK. Il test Android con risposta SSE e seconda domanda resta obbligatorio.
