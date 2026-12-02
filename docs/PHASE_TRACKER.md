@@ -2554,3 +2554,9 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - La precedente dimensione di 65 MiB era causata da .venv/.venv-workers e file di test inclusi con entrypoint root. Il layout src risolve il problema.
 - Nessun deploy, nessun account/secret/DB reale creato, nessuna inferenza AI live o quota consumata.
 - Gate ancora aperto: limite 10 ms CPU del piano Workers Free da verificare su Cloudflare remoto; non passare a un piano Paid se non basta.
+
+
+## Hyperdrive Free quota audit — 2 dicembre 2026
+- Hyperdrive disponibile sul piano Workers Free: 100.000 query DB/giorno, reset UTC 00:00; superata la quota, le query successive falliscono (hard-stop). Egress gratuito.
+- Neon Free + Hyperdrive Free sono compatibili come percorso PostgreSQL gratuito; query cache-hit contano comunque nella quota.
+- Nessun binding Hyperdrive reale o progetto Neon attivato. Fonti ufficiali Cloudflare pricing/limits verificate.
