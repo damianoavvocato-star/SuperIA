@@ -233,10 +233,12 @@ class FreeOnlyRouter:
     and hard-stops at quota exhaustion. No paid model is selected automatically.
     """
 
-    # Gemini Free is not eligible for an API client made available to EEA users.
-    # SuperIA's launch audience includes Italy; keep Gemini's adapter/model
-    # validation for isolated tests, but never expose it to production routing.
-    PROVIDER_ORDER = ("groq", "cohere", "zai", "synap", "openrouter", "cloudflare")
+    # The personal app remains online-only. Production routing is restricted to
+    # providers whose free-tier terms are plausible candidates pending account
+    # verification. Gemini Free is excluded for EEA API clients; Cohere Trial,
+    # Synap, Z.AI and OpenRouter remain adapter-only until their use is approved.
+    PRODUCTION_PROVIDER_ORDER = ("groq", "cloudflare")
+    PROVIDER_ORDER = PRODUCTION_PROVIDER_ORDER
 
     def __init__(
         self,
