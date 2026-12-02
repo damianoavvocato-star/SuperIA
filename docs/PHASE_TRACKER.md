@@ -2323,3 +2323,9 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Test allowlist GLM-4.7 Flash e rifiuto Gemma 4: `988a5f1d1779cbaf15744116d7c5243e02f635f9`.
 - Audit: `f662d258298f481cfc4ac015c9152d07e6a967af`; tracker: `44e7b80f8b5c9445bda4da2e3e5bd4949c646155`.
 - Verifica GitHub combined status sui sei commit: `statuses: []` in tutti i casi; nessun esito CI disponibile al momento. I file aggiornati su `main` sono stati riletti e le modifiche chiave risultano presenti; i test non vanno considerati eseguiti.
+
+
+### Allineamento test API alla allowlist Cloudflare — 2 dicembre 2026
+- CI run 46816836344 e 46817047894 ha individuato un test API obsoleto: `test_provider_endpoint_reports_safe_operational_state` cercava ancora Groq nell'elenco runtime, causando StopIteration. Il run 46817047894 riportava 232 test superati e 1 fallito; il fallimento era il test non aggiornato, non un errore dell'adapter Cloudflare.
+- Aggiornato `services/api/tests/test_api.py` per configurare Cloudflare con GLM-4.7 Flash e verificare lo stato operativo senza esporre la chiave: commit `34eaaf137a4571fb50fcb5a4cdfb419d143528fb`.
+- Nuovo Backend tests run `46817161856` sul commit di correzione avviato; esito ancora in corso al momento dell'annotazione. Non dichiarare la suite superata fino a `completed/success`.
