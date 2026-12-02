@@ -1,7 +1,8 @@
 """Local-only runtime compatibility probe; it does not connect to external services."""
 
 from fastapi import FastAPI
-from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from Crypto.Cipher import AES
+from Crypto.Random import get_random_bytes
 import httpx
 import psycopg
 from workers import asgi
@@ -16,11 +17,12 @@ async def health() -> dict[str, str]:
 
 @app.get("/compat")
 async def compatibility() -> dict[str, object]:
-    key = AESGCM.generate_key(bit_length=128)
-    cipher = AESGCM(key)
-    nonce = b"superia-probe"
-    encrypted = cipher.encrypt(nonce, b"runtime-ok", None)
-    decrypted = cipher.decrypt(nonce, encrypted, None)
+    key = get_random_bytes(16)
+    nonce = get_random_bytes(12)
+    cipher = AES.new(key, AES.MODE_GCM, nonce=nonce, mac_len=16)
+    encrypted, tag = cipher.encrypt_and_digest(b"runtime-ok")
+    verifier = AES.new(key, AES.MODE_GCM, nonce=nonce, mac_len=16)
+    decrypted = verifier.decrypt_and_verify(encrypted, tag)
     if decrypted != b"runtime-ok":
         raise RuntimeError("AES-GCM self-test failed")
 
@@ -28,7 +30,7 @@ async def compatibility() -> dict[str, object]:
         "fastapi": app.version or "imported",
         "httpx": httpx.__version__,
         "psycopg": psycopg.__version__,
-        "cryptography": "AES-GCM-ok",
+        "pycryptodome": "AES-GCM-ok",
         "database": "not-connected",
         "external_requests": False,
     }
