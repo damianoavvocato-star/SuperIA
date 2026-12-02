@@ -9,6 +9,7 @@ from app.research import (
     OpenAlexResearchClient,
     CrossrefResearchClient,
     WikipediaResearchClient,
+    ArxivResearchClient,
     ResearchQuotaExhausted,
     TavilyResearchClient,
     exhaust_openalex_budget,
@@ -427,3 +428,48 @@ def test_wikipedia_429_requests_backoff():
     factory = lambda **kwargs: httpx.AsyncClient(transport=httpx.MockTransport(handler), **kwargs)
     with pytest.raises(ResearchQuotaExhausted):
         asyncio.run(WikipediaResearchClient(client_factory=factory).search("storia italiana"))
+
+
+def test_arxiv_search_parses_bounded_atom_metadata_without_api_key():
+    captured = {}
+
+    def handler(request):
+        captured["url"] = str(request.url)
+        captured["headers"] = dict(request.headers)
+        return httpx.Response(200, content=b'''<?xml version="1.0" encoding="UTF-8"?>
+        <feed xmlns="http://www.w3.org/2005/Atom">
+          <entry>
+            <id>https://arxiv.org/abs/2401.12345</id>
+            <title>  Un   articolo di prova </title>
+            <summary>Un abstract di prova.</summary>
+            <published>2024-01-20T00:00:00Z</published>
+            <author><name>Ada Lovelace</name></author>
+            <link href="https://arxiv.org/abs/2401.12345" rel="alternate" type="text/html"/>
+          </entry>
+        </feed>''', headers={"Content-Type": "application/atom+xml"})
+
+    factory = lambda **kwargs: httpx.AsyncClient(transport=httpx.MockTransport(handler), **kwargs)
+    result = asyncio.run(ArxivResearchClient(client_factory=factory).search("intelligenza artificiale"))
+    assert "search_query=all%3Aintelligenza" in captured["url"]
+    assert captured["headers"]["user-agent"].startswith("SuperIA/")
+    assert "authorization" not in captured["headers"]
+    assert result["provider"] == "arxiv"
+    assert result["results"][0]["title"] == "Un articolo di prova"
+    assert result["results"][0]["authors"] == ["Ada Lovelace"]
+    assert result["results"][0]["arxiv_id"] == "2401.12345"
+
+
+def test_arxiv_rejects_doctype_and_entity_declarations():
+    def handler(request):
+        return httpx.Response(200, content=b'<!DOCTYPE feed [<!ENTITY x "boom">]><feed/>')
+    factory = lambda **kwargs: httpx.AsyncClient(transport=httpx.MockTransport(handler), **kwargs)
+    with pytest.raises(Exception, match="dichiarazioni XML"):
+        asyncio.run(ArxivResearchClient(client_factory=factory).search("test articolo"))
+
+
+def test_arxiv_429_requests_backoff():
+    def handler(request):
+        return httpx.Response(429)
+    factory = lambda **kwargs: httpx.AsyncClient(transport=httpx.MockTransport(handler), **kwargs)
+    with pytest.raises(ResearchQuotaExhausted):
+        asyncio.run(ArxivResearchClient(client_factory=factory).search("test articolo"))
