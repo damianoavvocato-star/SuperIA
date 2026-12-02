@@ -2719,7 +2719,7 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Aggiunti test offline mock in `services/api/tests/test_kilo_anonymous.py` per catalogo, prezzi, assenza credenziali, richieste e gestione errori.
 - **Non attivato nel router di produzione** e non inserito in `PRODUCTION_PROVIDER_ORDER`: attendere probe live riuscita, audit privacy del modello selezionato e test streaming/quota prima dell'eventuale attivazione.
 - Workflow Backend tests configurato per push su main; risultato CI del commit non ancora acquisito in questa sessione. Nessuna inferenza live, nessun deploy, nessun account/chiave e nessun APK.
-- Rapporto: [MICROFASE_45_KILO_BACKEND_ADAPTER_PROTOTYPE.md](MICROFASE_45_KILO_BACKEND_ADAPTER_PROTOTYPE.md).
+- Rapporto: [MICROFASE_46_KILO_ANONYMOUS_SSE_STREAMING.md](MICROFASE_46_KILO_ANONYMOUS_SSE_STREAMING.md).
 - Commit adapter: `32926e542f6cbf871858a05da344bd485276a686`; commit test: `6a984694edbd94fb48326d07ad1f8846e4c1fb7a`.
 
 
