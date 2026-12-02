@@ -1601,3 +1601,29 @@ def test_research_search_stops_when_monthly_free_budget_is_exhausted(auth_enviro
     finally:
         app.dependency_overrides.pop(get_research_client, None)
 
+
+
+def test_research_provider_quota_error_locks_the_month(auth_environment):
+    from app.research import ResearchQuotaExhausted
+
+    _, token_data = auth_environment
+
+    class QuotaResearch:
+        enabled = True
+        calls = 0
+
+        async def search(self, *args, **kwargs):
+            self.calls += 1
+            raise ResearchQuotaExhausted("quota")
+
+    fake = QuotaResearch()
+    app.dependency_overrides[get_research_client] = lambda: fake
+    try:
+        client = TestClient(app, headers={"Authorization": "Bearer " + token_data["access_token"]})
+        first = client.post("/api/v1/research/search", json={"query": "notizie tecnologia"})
+        second = client.post("/api/v1/research/search", json={"query": "notizie tecnologia"})
+        assert first.status_code == 429
+        assert second.status_code == 429
+        assert fake.calls == 1
+    finally:
+        app.dependency_overrides.pop(get_research_client, None)
