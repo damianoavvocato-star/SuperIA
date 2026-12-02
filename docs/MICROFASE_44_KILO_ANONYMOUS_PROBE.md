@@ -34,7 +34,7 @@ Un errore 401/402/403/429/5xx o una risposta ambigua è FAIL. Non vengono tentat
 
 ## Stato
 
-- Script e workflow aggiunti al repository.
+- Script, workflow e test automatici offline aggiunti al repository. I test verificano selezione esclusiva dei modelli `:free` con prezzi esplicitamente zero, rifiuto di prezzi ambigui/booleani, assenza dell'header Authorization e massimo una richiesta POST; il workflow esegue questi test prima della probe live.
 - **Probe live non ancora eseguita**: il workflow è manuale e questo ambiente non espone l'azione di dispatch GitHub Actions.
 - Nessun provider attivato in produzione, nessun account/chiave richiesti, nessun deploy e nessun APK.
 - Prossimo gate: eseguire il workflow manuale e acquisire il risultato; solo dopo valutare l'adapter backend e la continuità multi-turno.
