@@ -7,6 +7,7 @@ from urllib.parse import urlsplit
 from workers import Response, WorkerEntrypoint, asgi
 
 from app.database import bind_hyperdrive_config, reset_hyperdrive_config
+from app.providers.free_router import bind_workers_ai_binding, reset_workers_ai_binding
 from app.main import app
 
 # psycopg synchronous operations must not overlap inside a Python Worker isolate.
@@ -80,6 +81,10 @@ class Default(WorkerEntrypoint):
         async with _DATABASE_REQUEST_LOCK:
             previous_environment = _install_worker_environment(self.env)
             token = None
+            ai_token = None
+            ai_binding = getattr(self.env, "AI", None)
+            if ai_binding is not None:
+                ai_token = bind_workers_ai_binding(ai_binding)
             if hyperdrive is not None:
                 token = bind_hyperdrive_config(
                     host=hyperdrive.host,
@@ -93,4 +98,6 @@ class Default(WorkerEntrypoint):
             finally:
                 if token is not None:
                     reset_hyperdrive_config(token)
+                if ai_token is not None:
+                    reset_workers_ai_binding(ai_token)
                 _restore_worker_environment(previous_environment)
