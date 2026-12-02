@@ -11,6 +11,16 @@ from app.providers.free_router import (
 )
 
 
+TEST_ADAPTER_PROVIDER_ORDER = ("groq", "cohere", "zai", "synap", "openrouter", "cloudflare")
+
+
+@pytest.fixture(autouse=True)
+def _enable_unapproved_adapters_for_isolated_unit_tests(monkeypatch):
+    # Exercise protocol adapters in isolation without adding them to the
+    # production provider allowlist.
+    monkeypatch.setattr(FreeOnlyRouter, "PROVIDER_ORDER", TEST_ADAPTER_PROVIDER_ORDER)
+
+
 def free_env(provider_id="groq", model="openai/gpt-oss-120b"):
     prefix = f"SUPERIA_PROVIDER_{provider_id.upper()}_"
     return {
@@ -299,8 +309,7 @@ def test_provider_status_distinguishes_unconfigured_ready_cooldown_and_disabled(
     router._disable("openrouter")
     status = {item["id"]: item for item in router.provider_status()}
 
-    assert status["gemini"]["state"] == "not_configured"
-    assert status["gemini"]["available"] is False
+    assert "gemini" not in status
     assert status["groq"]["state"] == "cooldown"
     assert status["groq"]["available"] is False
     assert status["groq"]["cooldown_seconds"] > 0
@@ -1084,6 +1093,17 @@ def test_provider_is_removed_if_data_policy_attestation_changes_at_runtime(tmp_p
 
     asyncio.run(run())
 
+
+
+
+
+def test_production_provider_allowlist_excludes_unapproved_adapters():
+    assert FreeOnlyRouter.PRODUCTION_PROVIDER_ORDER == ("groq", "cloudflare")
+    assert "gemini" not in FreeOnlyRouter.PRODUCTION_PROVIDER_ORDER
+    assert "cohere" not in FreeOnlyRouter.PRODUCTION_PROVIDER_ORDER
+    assert "synap" not in FreeOnlyRouter.PRODUCTION_PROVIDER_ORDER
+    assert "zai" not in FreeOnlyRouter.PRODUCTION_PROVIDER_ORDER
+    assert "openrouter" not in FreeOnlyRouter.PRODUCTION_PROVIDER_ORDER
 
 
 def test_gemini_free_is_not_routable_for_eea_app_users(tmp_path):
