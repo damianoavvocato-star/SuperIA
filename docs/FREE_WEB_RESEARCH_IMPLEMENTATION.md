@@ -53,3 +53,23 @@ I test simulano il provider con HTTP mock e verificano:
 - blocco mensile condiviso e blocco persistente dopo risposta quota esaurita.
 
 Non viene eseguito alcun test live.
+
+
+## Lettura URL gratuita Jina Reader (seconda funzione, ancora disabilitata)
+
+È stata aggiunta anche la rotta `POST /api/v1/research/read`, che usa l'endpoint pubblico Jina Reader senza API key per convertire una pagina HTTPS pubblica (anche PDF supportati dal servizio) in testo leggibile.
+
+Per evitare qualunque chiamata esterna prima dell'approvazione manuale, la rotta resta disabilitata finché non sono impostate tutte queste attestazioni server:
+- `SUPERIA_JINA_READER_APPROVED_FREE=true`
+- `SUPERIA_JINA_READER_NO_API_KEY=true`
+- `SUPERIA_JINA_READER_TERMS_APPROVED=true`
+
+La funzione:
+- richiede token dispositivo;
+- accetta solo URL HTTPS pubblici, rifiuta localhost, suffissi locali, credenziali nell'URL e IP non pubblici;
+- non invia chiavi API o dati di autenticazione a Jina;
+- limita il testo estratto a 64 KiB;
+- applica un limite globale di 15 richieste/minuto e 5/minuto per dispositivo, più prudente dei 20 RPM documentati per l'uso senza chiave;
+- non effettua retry automatici in caso di 429 o errore.
+
+Il limite globale è condiviso nel database e quindi protegge più dispositivi che usano lo stesso backend. La rotta non è ancora collegata all'app Android. Nessuna chiamata live eseguita.
