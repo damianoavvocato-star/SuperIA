@@ -9,6 +9,7 @@ on:
       - "services/api/src/ai_stream_probe.py"
       - "services/api/wrangler.ai-stream-probe.toml"
       - "services/api/pyproject.toml"
+      - "services/api/.wranglerignore"
       - "services/api/wrangler*.jsonc"
       - ".github/workflows/cloudflare-api-runtime-tests.yml"
   pull_request:
