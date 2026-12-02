@@ -15,7 +15,7 @@ from app.chat_requests import claim_chat_request, complete_chat_request, fail_ch
 from app.schemas import ChatRequest
 from app.database import connect_database, validate_deployment_database_url
 from app.rate_limits import consume_rate_limit, initialize_rate_limit_store, prune_rate_limit_store
-from app.provider_probe_state import (
+from app.research import (\n    ResearchQuotaExhausted,\n    ResearchUnavailable,\n    ResearchUpstreamError,\n    TavilyResearchClient,\n    exhaust_tavily_budget,\n    initialize_research_usage_store,\n    reserve_tavily_credit,\n)\nfrom app.provider_probe_state import (
     has_fresh_provider_probe,
     initialize_provider_probe_store,
     invalidate_provider_probes,
@@ -391,6 +391,56 @@ async def models(
     provider: FreeOnlyRouter = Depends(get_provider),
 ) -> dict[str, object]:
     return {"provider": "free-only-router", "models": await provider.list_models()}
+
+
+@app.post("/api/v1/research/search", tags=["research"])
+async def research_search(
+    request: ResearchSearchRequest,
+    device_id: str = Depends(require_api_token),
+    research: TavilyResearchClient = Depends(get_research_client),
+) -> dict[str, object]:
+    """Run one basic Tavily search only when the no-payment free-plan gates are explicit."""
+    if not research.enabled:
+        raise HTTPException(status_code=503, detail="Ricerca web gratuita non configurata o non approvata.")
+    database_url = _auth_database_path()
+    try:
+        allowed, retry_after, _ = consume_rate_limit(
+            database_url,
+            f"research-device:{device_id}",
+            limit=RESEARCH_RATE_LIMIT_PER_MINUTE,
+            window_seconds=RESEARCH_RATE_LIMIT_WINDOW_SECONDS,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Limite di ricerca temporaneamente non disponibile.") from exc
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail="Limite temporaneo di ricerche raggiunto.",
+            headers={"Retry-After": str(retry_after)},
+        )
+    try:
+        reserved, _ = reserve_tavily_credit(database_url)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Contatore della quota gratuita non disponibile.") from exc
+    if not reserved:
+        raise HTTPException(status_code=429, detail="Quota mensile gratuita di ricerca esaurita.")
+    try:
+        return await research.search(
+            request.query,
+            max_results=request.max_results,
+            topic=request.topic,
+            time_range=request.time_range,
+        )
+    except ResearchQuotaExhausted as exc:
+        try:
+            exhaust_tavily_budget(database_url)
+        except Exception:
+            pass
+        raise HTTPException(status_code=429, detail="Il provider ha esaurito la quota o il limite gratuito; ricerca sospesa fino al reset mensile.") from exc
+    except ResearchUnavailable as exc:
+        raise HTTPException(status_code=503, detail="Ricerca web gratuita non disponibile.") from exc
+    except ResearchUpstreamError as exc:
+        raise HTTPException(status_code=502, detail="Il servizio di ricerca non è disponibile al momento.") from exc
 
 
 @app.post("/api/v1/chat/stream", tags=["assistant"])
