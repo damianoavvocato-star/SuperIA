@@ -2742,3 +2742,12 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Kilo resta fuori dal router di produzione; nessun deploy, nessun provider attivo e nessun APK.
 - Commit test: `44a3d00fbcbab05ff54c1cb37db82e15c5bda43a`.
 - Rapporto: [MICROFASE_47_KILO_STREAM_FAIL_CLOSED_TESTS.md](MICROFASE_47_KILO_STREAM_FAIL_CLOSED_TESTS.md).
+
+
+## Microfase 48 — parser SSE condiviso — 2 dicembre 2026
+- Estratto il decoder SSE bounded in `services/api/src/app/providers/sse.py` per renderlo indipendente dagli adapter.
+- `free_router.py` e `kilo_anonymous.py` usano ora il modulo comune; eliminato l'import di Kilo da un helper privato del router, prevenendo accoppiamento e rischio di import circolare durante la futura integrazione.
+- Aggiornato il test router per importare il parser condiviso; restano validi i test esistenti su frammentazione SSE e limite 64 KiB.
+- Nessuna modifica alla allowlist: Kilo resta escluso dalla produzione. Nessuna chiamata live, nessun account/chiave, deploy o APK.
+- I test non sono stati eseguiti in questa sessione; CI da verificare.
+- Rapporto: [MICROFASE_48_SHARED_SSE_DECODER.md](MICROFASE_48_SHARED_SSE_DECODER.md).
