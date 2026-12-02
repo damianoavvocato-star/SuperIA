@@ -2576,3 +2576,10 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Il binding AI in Wrangler viene esposto come risorsa remote anche in locale; Wrangler richiede CLOUDFLARE_API_TOKEN per avviare il proxy remoto.
 - Nessun token è stato creato o fornito e non è stata effettuata alcuna chiamata/inferenza remota. Il binding AI è presente soltanto nella configurazione di produzione; il probe CI resta offline e usa un binding mock per verificare il flusso SSE.
 - L'integrazione Python/AI binding è coperta da test mock e la compatibilità del runtime locale/streaming è verificata; il binding Cloudflare reale, la quota e il CPU time remoto restano da verificare dopo autorizzazione esplicita e disponibilità di un account Free.
+
+
+## Riconferma CI dopo isolamento del binding AI remoto — 2 dicembre 2026
+- Backend tests run 46867723019 SUCCESS e Cloudflare SuperIA API runtime tests run 46867722772 SUCCESS sul commit e9b74185585d4566514a050df7d6da90bc03c3d7.
+- Test runtime: 17 route FastAPI, PostgreSQL/Hyperdrive locale, SSE bridge JS ReadableStream → Pyodide → FastAPI e dry-run bundle 28,82 MiB.
+- Il probe locale non include il binding AI reale: Wrangler lo classifica come remote e richiede CLOUDFLARE_API_TOKEN per aprire il proxy. Per mantenere il test offline e non usare token, è stato escluso dal probe; resta presente solo nella configurazione di produzione.
+- Nessun token, account, deploy, inferenza remota o quota consumata.
