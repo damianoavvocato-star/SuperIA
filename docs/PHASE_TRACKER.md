@@ -2508,3 +2508,13 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Il workflow Backend tests run 46861592107 è concluso SUCCESS sullo stesso commit.
 - Questi risultati verificano il runtime locale Wrangler/Pyodide e il percorso DB simulato localmente; non sono una prova su Cloudflare remoto, Neon o Hyperdrive reale.
 - Nessun account o servizio attivato, nessun DB persistente creato, nessun provider contattato, nessun APK generato.
+
+
+## Workers AI binding gratuito senza API key — 2 dicembre 2026
+- Integrato il binding nativo Cloudflare Workers AI nell'entrypoint Python; Wrangler di produzione dichiara AI binding e SUPERIA_FREE_ONLY=true. Nessun API key/account token Cloudflare viene inserito nell'app o nel repository.
+- Router attiva il binding soltanto quando il binding runtime è presente e free-only è true; modello fissato e allowlistato: @cf/zai-org/glm-4.7-flash.
+- Implementata risposta dal binding, esposizione del modello nella lista modelli e stato provider. Errore quota 3036 disabilita il provider fino a verifica manuale; 3040 applica cooldown; errore 5035/piano a pagamento disabilita senza upgrade.
+- Test mock risposta e hard-stop quota superati: Backend tests run 46862402088 SUCCESS sul commit 0ea08fe8ae5088ca715fc89d67233e7152e94abc.
+- Il runtime Worker con nuovo entrypoint è stato verificato in CI run 46862320016 SUCCESS; il binding AI è configurato ma non è stata inviata alcuna inferenza reale.
+- Limite attuale: il binding viene chiamato senza stream nativo e la risposta completa diventa un singolo delta SSE; collegare lo stream reale prima del gate online.
+- Nessun account, servizio, database o segreto creato/attivato; nessuna quota consumata; nessun deploy o APK.
