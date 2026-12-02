@@ -604,3 +604,89 @@ class WikipediaResearchClient:
                     "extract": page.get("extract", "")[:1800] if isinstance(page.get("extract"), str) else "",
                 })
         return {"provider": "wikipedia", "results": results}
+
+
+ARXIV_ENDPOINT = "https://export.arxiv.org/api/query"
+MAX_ARXIV_RESPONSE_BYTES = 64 * 1024
+
+
+class ArxivResearchClient:
+    """arXiv legacy Atom API; public metadata only, serial calls at >=3-second intervals."""
+
+    def __init__(self, *, client_factory: Callable = httpx.AsyncClient) -> None:
+        self.client_factory = client_factory
+
+    async def search(self, query: str, max_results: int = 5) -> dict[str, object]:
+        if not isinstance(query, str) or not 3 <= len(query.strip()) <= 300:
+            raise ValueError("La ricerca arXiv deve contenere da 3 a 300 caratteri.")
+        if not 1 <= max_results <= 5:
+            raise ValueError("Il numero di risultati deve essere compreso tra 1 e 5.")
+        params = {
+            "search_query": f"all:{query.strip()}",
+            "start": "0",
+            "max_results": str(max_results),
+            "sortBy": "relevance",
+            "sortOrder": "descending",
+        }
+        try:
+            async with self.client_factory(
+                timeout=httpx.Timeout(20.0, connect=5.0), follow_redirects=False
+            ) as client:
+                async with client.stream(
+                    "GET", ARXIV_ENDPOINT, params=params,
+                    headers={
+                        "Accept": "application/atom+xml",
+                        "User-Agent": "SuperIA/0.1 (https://github.com/damianoavvocato-star/SuperIA)",
+                    },
+                ) as response:
+                    if response.status_code == 429:
+                        raise ResearchQuotaExhausted("arXiv ha chiesto di rallentare le richieste.")
+                    if response.status_code < 200 or response.status_code >= 300:
+                        raise ResearchUpstreamError("arXiv non è disponibile.")
+                    body = bytearray()
+                    async for chunk in response.aiter_bytes():
+                        body.extend(chunk)
+                        if len(body) > MAX_ARXIV_RESPONSE_BYTES:
+                            raise ResearchUpstreamError("La risposta arXiv supera il limite consentito.")
+            raw_xml = bytes(body)
+            upper_xml = raw_xml.upper()
+            if b"<!DOCTYPE" in upper_xml or b"<!ENTITY" in upper_xml:
+                raise ResearchUpstreamError("La risposta arXiv contiene dichiarazioni XML non consentite.")
+            import xml.etree.ElementTree as ET
+            root = ET.fromstring(raw_xml)
+        except (ResearchQuotaExhausted, ResearchUpstreamError):
+            raise
+        except (httpx.HTTPError, UnicodeDecodeError, ValueError) as exc:
+            raise ResearchUpstreamError("La ricerca arXiv non è riuscita.") from exc
+        except Exception as exc:
+            # ElementTree parse failures are intentionally normalized for the API client.
+            if exc.__class__.__module__ == "xml.etree.ElementTree":
+                raise ResearchUpstreamError("La risposta arXiv non è XML Atom valido.") from exc
+            raise
+        ns = {"atom": "http://www.w3.org/2005/Atom"}
+        results = []
+        for entry in root.findall("atom:entry", ns)[:max_results]:
+            title = " ".join((entry.findtext("atom:title", default="", namespaces=ns)).split())
+            summary = " ".join((entry.findtext("atom:summary", default="", namespaces=ns)).split())
+            authors = [
+                " ".join((author.findtext("atom:name", default="", namespaces=ns)).split())[:120]
+                for author in entry.findall("atom:author", ns)[:5]
+            ]
+            published = entry.findtext("atom:published", default="", namespaces=ns)
+            entry_id = entry.findtext("atom:id", default="", namespaces=ns)
+            abstract_url = next(
+                (link.attrib.get("href") for link in entry.findall("atom:link", ns)
+                 if link.attrib.get("rel") == "alternate"
+                 and isinstance(link.attrib.get("href"), str)
+                 and link.attrib["href"].startswith("https://")),
+                entry_id if entry_id.startswith("https://") else None,
+            )
+            results.append({
+                "title": title[:500],
+                "summary": summary[:2400],
+                "authors": [author for author in authors if author],
+                "published": published[:40],
+                "url": abstract_url,
+                "arxiv_id": entry_id.rsplit("/", 1)[-1][:80] if entry_id else "",
+            })
+        return {"provider": "arxiv", "results": results}
