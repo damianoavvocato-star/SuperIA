@@ -1,0 +1,204 @@
+"""Free-tier web research adapter with explicit no-billing gates and a shared quota guard."""
+from __future__ import annotations
+
+import json
+import os
+from contextlib import closing
+from datetime import datetime, timezone
+from typing import Callable
+
+import httpx
+
+TAVILY_ENDPOINT = "https://api.tavily.com/search"
+TAVILY_MONTHLY_FREE_CREDITS = 1000
+TAVILY_MONTHLY_SAFETY_BUDGET = 900
+MAX_TAVILY_RESPONSE_BYTES = 64 * 1024
+MAX_TAVILY_RESULT_TEXT = 2400
+
+
+class ResearchUnavailable(RuntimeError):
+    """Research is disabled or not configured for a verified free-only account."""
+
+
+class ResearchQuotaExhausted(RuntimeError):
+    """The provider or local safety budget has no free credits left."""
+
+
+class ResearchUpstreamError(RuntimeError):
+    """The upstream research service failed or returned an invalid response."""
+
+
+def initialize_research_usage_store(database_url: str) -> None:
+    with closing(__import__("app.database", fromlist=["connect_database"]).connect_database(database_url)) as connection:
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS research_usage_counters (
+                provider_id TEXT NOT NULL,
+                month_key TEXT NOT NULL,
+                credits_used BIGINT NOT NULL,
+                PRIMARY KEY (provider_id, month_key)
+            )
+            """
+        )
+        connection.commit()
+
+
+def reserve_tavily_credit(
+    database_url: str,
+    *,
+    monthly_limit: int = TAVILY_MONTHLY_SAFETY_BUDGET,
+    now: datetime | None = None,
+) -> tuple[bool, int]:
+    """Atomically reserve one basic-search credit across all devices."""
+    if monthly_limit < 1:
+        raise ValueError("Research monthly budget must be positive.")
+    timestamp = now or datetime.now(timezone.utc)
+    month_key = timestamp.astimezone(timezone.utc).strftime("%Y-%m")
+    from app.database import connect_database
+
+    with closing(connect_database(database_url)) as connection:
+        row = connection.execute(
+            """
+            INSERT INTO research_usage_counters (provider_id, month_key, credits_used)
+            VALUES ('tavily', ?, 1)
+            ON CONFLICT (provider_id, month_key) DO UPDATE SET
+                credits_used = research_usage_counters.credits_used + 1
+            WHERE research_usage_counters.credits_used < ?
+            RETURNING credits_used
+            """,
+            (month_key, monthly_limit),
+        ).fetchone()
+        connection.commit()
+        if row is None:
+            current = connection.execute(
+                "SELECT credits_used FROM research_usage_counters WHERE provider_id = 'tavily' AND month_key = ?",
+                (month_key,),
+            ).fetchone()
+            used = int(current["credits_used"]) if current else monthly_limit
+            return False, used
+        return True, int(row["credits_used"])
+
+
+def exhaust_tavily_budget(
+    database_url: str,
+    *,
+    monthly_limit: int = TAVILY_MONTHLY_SAFETY_BUDGET,
+    now: datetime | None = None,
+) -> None:
+    """Fail closed for the rest of the month after an upstream quota/rate error."""
+    timestamp = now or datetime.now(timezone.utc)
+    month_key = timestamp.astimezone(timezone.utc).strftime("%Y-%m")
+    from app.database import connect_database
+
+    with closing(connect_database(database_url)) as connection:
+        connection.execute(
+            """
+            INSERT INTO research_usage_counters (provider_id, month_key, credits_used)
+            VALUES ('tavily', ?, ?)
+            ON CONFLICT (provider_id, month_key) DO UPDATE SET
+                credits_used = MAX(research_usage_counters.credits_used, excluded.credits_used)
+            """,
+            (month_key, monthly_limit),
+        )
+        connection.commit()
+
+
+class TavilyResearchClient:
+    """Tavily basic search, disabled unless all free/no-payment safety flags are explicit."""
+
+    def __init__(
+        self,
+        *,
+        environ: dict[str, str] | None = None,
+        client_factory: Callable[..., httpx.AsyncClient] = httpx.AsyncClient,
+    ) -> None:
+        self.environ = os.environ if environ is None else environ
+        self.client_factory = client_factory
+
+    @property
+    def enabled(self) -> bool:
+        required_flags = (
+            "SUPERIA_TAVILY_APPROVED_FREE",
+            "SUPERIA_TAVILY_NO_PAYMENT_METHOD",
+            "SUPERIA_TAVILY_HARD_STOP",
+            "SUPERIA_TAVILY_PAYG_DISABLED",
+            "SUPERIA_TAVILY_DATA_POLICY_APPROVED",
+        )
+        return (
+            all(self.environ.get(name, "").strip().lower() == "true" for name in required_flags)
+            and bool(self.environ.get("SUPERIA_TAVILY_API_KEY", "").strip())
+        )
+
+    async def search(
+        self,
+        query: str,
+        *,
+        max_results: int = 5,
+        topic: str = "general",
+        time_range: str | None = None,
+    ) -> dict[str, object]:
+        if not self.enabled:
+            raise ResearchUnavailable("Ricerca web gratuita non configurata.")
+        if not isinstance(query, str) or not 3 <= len(query.strip()) <= 400:
+            raise ValueError("La ricerca deve contenere da 3 a 400 caratteri.")
+        if max_results < 1 or max_results > 5:
+            raise ValueError("Il numero di risultati deve essere compreso tra 1 e 5.")
+        if topic not in {"general", "news", "finance"}:
+            raise ValueError("Categoria di ricerca non valida.")
+        if time_range not in {None, "day", "week", "month", "year"}:
+            raise ValueError("Intervallo temporale non valido.")
+
+        payload: dict[str, object] = {
+            "query": query.strip(),
+            "search_depth": "basic",
+            "topic": topic,
+            "max_results": max_results,
+            "include_answer": False,
+            "include_raw_content": False,
+            "include_images": False,
+        }
+        if time_range:
+            payload["time_range"] = time_range
+
+        headers = {
+            "Authorization": "Bearer " + self.environ["SUPERIA_TAVILY_API_KEY"].strip(),
+            "Content-Type": "application/json",
+        }
+        try:
+            async with self.client_factory(timeout=httpx.Timeout(15.0, connect=5.0)) as client:
+                async with client.stream("POST", TAVILY_ENDPOINT, headers=headers, json=payload) as response:
+                    if response.status_code in {402, 429, 432, 433}:
+                        raise ResearchQuotaExhausted("La quota gratuita di ricerca non è disponibile.")
+                    if response.status_code < 200 or response.status_code >= 300:
+                        raise ResearchUpstreamError("Il servizio di ricerca non è disponibile.")
+                    chunks = bytearray()
+                    async for chunk in response.aiter_bytes():
+                        chunks.extend(chunk)
+                        if len(chunks) > MAX_TAVILY_RESPONSE_BYTES:
+                            raise ResearchUpstreamError("La risposta del servizio di ricerca è troppo grande.")
+            data = json.loads(bytes(chunks).decode("utf-8"))
+        except (ResearchQuotaExhausted, ResearchUpstreamError):
+            raise
+        except (httpx.HTTPError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+            raise ResearchUpstreamError("La ricerca web non è riuscita.") from exc
+
+        raw_results = data.get("results") if isinstance(data, dict) else None
+        if not isinstance(raw_results, list):
+            raise ResearchUpstreamError("Il servizio di ricerca ha restituito un formato non valido.")
+        results: list[dict[str, object]] = []
+        for item in raw_results[:max_results]:
+            if not isinstance(item, dict):
+                continue
+            url = item.get("url")
+            if not isinstance(url, str) or not url.startswith("https://"):
+                continue
+            title = item.get("title")
+            content = item.get("content")
+            score = item.get("score")
+            results.append({
+                "title": title[:300] if isinstance(title, str) else "",
+                "url": url[:2048],
+                "content": content[:MAX_TAVILY_RESULT_TEXT] if isinstance(content, str) else "",
+                "score": float(score) if isinstance(score, (int, float)) else None,
+            })
+        return {"provider": "tavily", "query": query.strip(), "results": results}
