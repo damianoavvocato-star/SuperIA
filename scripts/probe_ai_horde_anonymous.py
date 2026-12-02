@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One-shot anonymous AI Horde text-chat probe.
 
-This revision triggers the first bounded GitHub Actions smoke test.
+This revision triggers the first bounded GitHub Actions smoke test; the probe remains one-shot.
 
 Uses the official chat endpoint without an apikey header. It submits exactly
 one short synthetic request, caps the request at one internal kudos, never
