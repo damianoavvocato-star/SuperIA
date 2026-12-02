@@ -86,25 +86,64 @@ def _retry_after_seconds(response: httpx.Response, default: float = 15.0) -> flo
     return max(1.0, min(delay, 3600.0))
 
 
-def _cloudflare_daily_free_quota_exhausted(response: httpx.Response) -> bool:
-    """Identify Cloudflare's exhausted 10,000-Neuron free allocation (error 3036)."""
+def _cloudflare_error_codes(response: httpx.Response) -> set[str]:
+    """Collect nested Cloudflare error codes from a JSON response."""
     try:
         payload = response.json()
     except (ValueError, TypeError):
-        return False
+        return set()
 
+    codes: set[str] = set()
     pending = [payload]
     while pending:
         item = pending.pop()
         if isinstance(item, dict):
-            code = item.get("code")
+            if "code" in item:
+                codes.add(str(item["code"]))
+            pending.extend(item.values())
+        elif isinstance(item, list):
+            pending.extend(item)
+    return codes
+
+
+def _cloudflare_daily_free_quota_exhausted(response: httpx.Response) -> bool:
+    """Identify Cloudflare's exhausted 10,000-Neuron free allocation (error 3036)."""
+    if "3036" in _cloudflare_error_codes(response):
+        return True
+    try:
+        payload = response.json()
+    except (ValueError, TypeError):
+        return False
+    pending = [payload]
+    while pending:
+        item = pending.pop()
+        if isinstance(item, dict):
             message = item.get("message")
-            if str(code) == "3036":
-                return True
             if isinstance(message, str):
                 normalized = message.lower()
                 if "daily free allocation" in normalized and "neuron" in normalized:
                     return True
+            pending.extend(item.values())
+        elif isinstance(item, list):
+            pending.extend(item)
+    return False
+
+
+def _cloudflare_capacity_temporarily_exhausted(response: httpx.Response) -> bool:
+    """Identify Cloudflare's temporary out-of-capacity error (3040)."""
+    if "3040" in _cloudflare_error_codes(response):
+        return True
+    try:
+        payload = response.json()
+    except (ValueError, TypeError):
+        return False
+    pending = [payload]
+    while pending:
+        item = pending.pop()
+        if isinstance(item, dict):
+            message = item.get("message")
+            if isinstance(message, str) and "capacity temporarily exceeded" in message.lower():
+                return True
             pending.extend(item.values())
         elif isinstance(item, list):
             pending.extend(item)
@@ -490,10 +529,14 @@ class FreeOnlyRouter:
                             # daily request, token, or account quota exhaustion. Without
                             # a provider-specific, trustworthy reset signal, do not retry
                             # automatically after a short cooldown; require manual review.
-                            self._disable(provider.provider_id)
                             if provider.provider_id == "cloudflare" and _cloudflare_daily_free_quota_exhausted(response):
+                                self._disable(provider.provider_id)
                                 last_error = "cloudflare: quota gratuita giornaliera esaurita; provider disabilitato fino a verifica manuale."
+                            elif provider.provider_id == "cloudflare" and _cloudflare_capacity_temporarily_exhausted(response):
+                                self._set_cooldown(provider.provider_id, _retry_after_seconds(response, default=30.0))
+                                last_error = "cloudflare: capacità temporaneamente esaurita; nuovo tentativo dopo il cooldown."
                             else:
+                                self._disable(provider.provider_id)
                                 last_error = f"{provider.provider_id}: limite o quota gratuita raggiunta; provider disabilitato fino a verifica manuale."
                             continue
                         if response.status_code in (401, 402, 403):
@@ -630,10 +673,14 @@ class FreeOnlyRouter:
                 if response.status_code == 429:
                     # Same fail-closed policy as streaming: an ambiguous 429 may
                     # mean a daily free quota, not merely a short RPM window.
-                    self._disable(provider.provider_id)
                     if provider.provider_id == "cloudflare" and _cloudflare_daily_free_quota_exhausted(response):
+                        self._disable(provider.provider_id)
                         last_error = "cloudflare: quota gratuita giornaliera esaurita; provider disabilitato fino a verifica manuale."
+                    elif provider.provider_id == "cloudflare" and _cloudflare_capacity_temporarily_exhausted(response):
+                        self._set_cooldown(provider.provider_id, _retry_after_seconds(response, default=30.0))
+                        last_error = "cloudflare: capacità temporaneamente esaurita; nuovo tentativo dopo il cooldown."
                     else:
+                        self._disable(provider.provider_id)
                         last_error = f"{provider.provider_id}: limite o quota gratuita raggiunta; provider disabilitato fino a verifica manuale."
                     continue
                 if response.status_code in (401, 402, 403):
