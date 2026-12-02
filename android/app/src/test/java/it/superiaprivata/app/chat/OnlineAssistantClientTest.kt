@@ -941,4 +941,63 @@ data: {}
     }
 
 
+    @Test
+    fun anonymousHordeSelectsFirstPublishedModelFromLiveCatalog() {
+        val model = selectFirstHordeChatModel(
+            """{"data":[{"id":"model-one"},{"id":"model-two"}]}"""
+        )
+        assertEquals("model-one", model)
+    }
+
+    @Test
+    fun anonymousHordeRejectsEmptyOrMalformedModelCatalog() {
+        assertThrows(IllegalStateException::class.java) {
+            selectFirstHordeChatModel("""{"data":[]}""")
+        }
+        assertThrows(IllegalStateException::class.java) {
+            selectFirstHordeChatModel("""{"models":[]}""")
+        }
+    }
+
+    @Test
+    fun anonymousHordeSseCollectsOpenAiCompatibleDeltasAndDoneMarker() = runBlocking {
+        val deltas = mutableListOf<String>()
+        val stream = """
+            : keep-alive
+
+            data: {"choices":[{"delta":{"content":"Ciao "},"finish_reason":null}]}
+
+            data: {"choices":[{"delta":{"content":"SuperIA"},"finish_reason":null}]}
+
+            data: [DONE]
+
+        """.trimIndent() + "\\n"
+        val answer = consumeOpenAiChatSse(stream.reader().buffered()) { deltas += it }
+        assertEquals("Ciao SuperIA", answer)
+        assertEquals(listOf("Ciao ", "SuperIA"), deltas)
+    }
+
+    @Test
+    fun anonymousHordeSseSurfacesProviderErrorsWithoutRetry() {
+        val stream = """data: {"error":{"message":"No eligible worker"}}
+
+"""
+        val error = assertThrows(IllegalStateException::class.java) {
+            runBlocking { consumeOpenAiChatSse(stream.reader().buffered()) {} }
+        }
+        assertEquals("No eligible worker", error.message)
+    }
+
+    @Test
+    fun anonymousHordeSseRejectsMissingDoneMarker() {
+        val stream = """data: {"choices":[{"delta":{"content":"parziale"}}]}
+
+"""
+        val error = assertThrows(IllegalStateException::class.java) {
+            runBlocking { consumeOpenAiChatSse(stream.reader().buffered()) {} }
+        }
+        assertTrue(error.message!!.contains("interrotto"))
+    }
+
+
 }
