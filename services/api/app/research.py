@@ -320,3 +320,150 @@ class JinaReaderClient:
         if not content:
             raise ResearchUpstreamError("La pagina non contiene testo leggibile.")
         return {"provider": "jina-reader", "url": url, "content": content}
+
+
+
+OPENALEX_ENDPOINT = "https://api.openalex.org/works"
+OPENALEX_DAILY_SAFETY_BUDGET = 80
+MAX_OPENALEX_RESPONSE_BYTES = 64 * 1024
+
+
+def reserve_openalex_request(
+    database_url: str,
+    *,
+    daily_limit: int = OPENALEX_DAILY_SAFETY_BUDGET,
+    now: datetime | None = None,
+) -> tuple[bool, int]:
+    """Atomically reserve one keyless OpenAlex request across all devices."""
+    if daily_limit < 1:
+        raise ValueError("OpenAlex daily budget must be positive.")
+    timestamp = now or datetime.now(timezone.utc)
+    day_key = timestamp.astimezone(timezone.utc).strftime("%Y-%m-%d")
+    with closing(connect_database(database_url)) as connection:
+        row = connection.execute(
+            """
+            INSERT INTO research_usage_counters (provider_id, month_key, credits_used)
+            VALUES ('openalex', ?, 1)
+            ON CONFLICT (provider_id, month_key) DO UPDATE SET
+                credits_used = research_usage_counters.credits_used + 1
+            WHERE research_usage_counters.credits_used < ?
+            RETURNING credits_used
+            """,
+            (day_key, daily_limit),
+        ).fetchone()
+        connection.commit()
+        if row is None:
+            current = connection.execute(
+                "SELECT credits_used FROM research_usage_counters WHERE provider_id = 'openalex' AND month_key = ?",
+                (day_key,),
+            ).fetchone()
+            used = int(current["credits_used"]) if current else daily_limit
+            return False, used
+        return True, int(row["credits_used"])
+
+
+def exhaust_openalex_budget(
+    database_url: str,
+    *,
+    daily_limit: int = OPENALEX_DAILY_SAFETY_BUDGET,
+    now: datetime | None = None,
+) -> None:
+    """Stop keyless OpenAlex requests for the UTC day after an upstream quota response."""
+    timestamp = now or datetime.now(timezone.utc)
+    day_key = timestamp.astimezone(timezone.utc).strftime("%Y-%m-%d")
+    with closing(connect_database(database_url)) as connection:
+        connection.execute(
+            """
+            INSERT INTO research_usage_counters (provider_id, month_key, credits_used)
+            VALUES ('openalex', ?, ?)
+            ON CONFLICT (provider_id, month_key) DO UPDATE SET
+                credits_used = CASE
+                    WHEN research_usage_counters.credits_used > excluded.credits_used
+                    THEN research_usage_counters.credits_used
+                    ELSE excluded.credits_used
+                END
+            """,
+            (day_key, daily_limit),
+        )
+        connection.commit()
+
+
+class OpenAlexResearchClient:
+    """Keyless scholarly metadata search; never sends or accepts a billing credential."""
+
+    def __init__(
+        self,
+        *,
+        client_factory: Callable[..., httpx.AsyncClient] = httpx.AsyncClient,
+    ) -> None:
+        self.client_factory = client_factory
+
+    async def search(self, query: str, *, max_results: int = 5) -> dict[str, object]:
+        if not isinstance(query, str) or not 3 <= len(query.strip()) <= 300:
+            raise ValueError("La ricerca scientifica deve contenere da 3 a 300 caratteri.")
+        if max_results < 1 or max_results > 5:
+            raise ValueError("Il numero di risultati deve essere compreso tra 1 e 5.")
+        params = {
+            "search": query.strip(),
+            "per-page": str(max_results),
+            "select": "id,doi,title,publication_year,authorships,primary_location,open_access,cited_by_count",
+        }
+        try:
+            async with self.client_factory(
+                timeout=httpx.Timeout(15.0, connect=5.0),
+                follow_redirects=False,
+            ) as client:
+                async with client.stream(
+                    "GET",
+                    OPENALEX_ENDPOINT,
+                    params=params,
+                    headers={"Accept": "application/json"},
+                ) as response:
+                    if response.status_code == 429:
+                        raise ResearchQuotaExhausted("Il limite gratuito giornaliero di ricerca scientifica è stato raggiunto.")
+                    if response.status_code < 200 or response.status_code >= 300:
+                        raise ResearchUpstreamError("La ricerca scientifica non è disponibile.")
+                    chunks = bytearray()
+                    async for chunk in response.aiter_bytes():
+                        chunks.extend(chunk)
+                        if len(chunks) > MAX_OPENALEX_RESPONSE_BYTES:
+                            raise ResearchUpstreamError("La risposta scientifica supera il limite consentito.")
+            payload = json.loads(bytes(chunks).decode("utf-8"))
+        except (ResearchQuotaExhausted, ResearchUpstreamError):
+            raise
+        except (httpx.HTTPError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ResearchUpstreamError("La ricerca scientifica non è riuscita.") from exc
+
+        raw_results = payload.get("results") if isinstance(payload, dict) else None
+        if not isinstance(raw_results, list):
+            raise ResearchUpstreamError("La risposta scientifica non contiene risultati validi.")
+        results = []
+        for item in raw_results[:max_results]:
+            if not isinstance(item, dict):
+                continue
+            authors = []
+            for authorship in item.get("authorships", [])[:5]:
+                author = authorship.get("author") if isinstance(authorship, dict) else None
+                name = author.get("display_name") if isinstance(author, dict) else None
+                if isinstance(name, str) and name.strip():
+                    authors.append(name.strip()[:120])
+            location = item.get("primary_location") or {}
+            if not isinstance(location, dict):
+                location = {}
+            landing_url = location.get("landing_page_url")
+            pdf_url = location.get("pdf_url")
+            open_access = item.get("open_access") or {}
+            if not isinstance(open_access, dict):
+                open_access = {}
+            results.append({
+                "id": str(item.get("id", ""))[:300],
+                "doi": str(item.get("doi", ""))[:300],
+                "title": str(item.get("title", ""))[:500],
+                "publication_year": item.get("publication_year"),
+                "authors": authors,
+                "open_access": bool(open_access.get("is_oa", False)),
+                "landing_page_url": landing_url if isinstance(landing_url, str) and landing_url.startswith("https://") else None,
+                "pdf_url": pdf_url if isinstance(pdf_url, str) and pdf_url.startswith("https://") else None,
+                "cited_by_count": item.get("cited_by_count") if isinstance(item.get("cited_by_count"), int) else 0,
+            })
+        return {"provider": "openalex", "results": results}
