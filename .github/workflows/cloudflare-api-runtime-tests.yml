@@ -4,9 +4,9 @@ on:
   push:
     branches: [main]
     paths:
-      - "services/api/app/**"
-      - "services/api/worker.py"
-      - "services/api/ai_stream_probe.py"
+      - "services/api/src/app/**"
+      - "services/api/src/worker.py"
+      - "services/api/src/ai_stream_probe.py"
       - "services/api/wrangler.ai-stream-probe.toml"
       - "services/api/.wranglerignore"
       - "services/api/pyproject.toml"
@@ -14,9 +14,9 @@ on:
       - ".github/workflows/cloudflare-api-runtime-tests.yml"
   pull_request:
     paths:
-      - "services/api/app/**"
-      - "services/api/worker.py"
-      - "services/api/ai_stream_probe.py"
+      - "services/api/src/app/**"
+      - "services/api/src/worker.py"
+      - "services/api/src/ai_stream_probe.py"
       - "services/api/wrangler.ai-stream-probe.toml"
       - "services/api/pyproject.toml"
       - "services/api/wrangler*.jsonc"
