@@ -50,7 +50,12 @@ export async function consumePairingAttempt(request, env, nowSeconds = Math.floo
   const clientIp = request.headers.get("CF-Connecting-IP");
   const secret = env.PAIRING_IP_HASH_SECRET;
 
-  if (!clientIp || !secret || !env.DB) {
+  if (
+    !clientIp ||
+    typeof secret !== "string" ||
+    new TextEncoder().encode(secret).byteLength < 32 ||
+    !env.DB
+  ) {
     return { allowed: false, unavailable: true };
   }
 
