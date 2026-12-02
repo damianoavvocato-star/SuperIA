@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 from contextlib import closing
 from datetime import datetime, timezone
 from typing import Callable
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -196,15 +198,21 @@ class TavilyResearchClient:
             if not isinstance(item, dict):
                 continue
             url = item.get("url")
-            if not isinstance(url, str) or not url.startswith("https://"):
+            if not isinstance(url, str) or len(url) > 2048:
+                continue
+            parsed_url = urlsplit(url)
+            if parsed_url.scheme != "https" or not parsed_url.hostname or parsed_url.username or parsed_url.password:
                 continue
             title = item.get("title")
             content = item.get("content")
             score = item.get("score")
+            score_value = float(score) if isinstance(score, (int, float)) else None
+            if score_value is not None and not math.isfinite(score_value):
+                score_value = None
             results.append({
                 "title": title[:300] if isinstance(title, str) else "",
-                "url": url[:2048],
+                "url": url,
                 "content": content[:MAX_TAVILY_RESULT_TEXT] if isinstance(content, str) else "",
-                "score": float(score) if isinstance(score, (int, float)) else None,
+                "score": score_value,
             })
         return {"provider": "tavily", "query": query.strip(), "results": results}
