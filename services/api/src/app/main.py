@@ -462,16 +462,33 @@ async def connect_openrouter(
 
 @app.get("/api/v1/providers/openrouter/callback", tags=["providers"])
 async def openrouter_callback(
-    code: str = Query(min_length=1, max_length=512),
-    state: str = Query(min_length=32, max_length=256),
+    code: str | None = Query(default=None, min_length=1, max_length=512),
+    state: str | None = Query(default=None, min_length=32, max_length=256),
+    error: str | None = Query(default=None, max_length=128),
 ) -> RedirectResponse:
-    """Exchange one PKCE code and return to the SuperIA Android deep link."""
+    """Handle approval, denial, or malformed callbacks without exposing OAuth data."""
+    if error is not None:
+        return RedirectResponse(
+            url="superia://oauth/openrouter?status=cancelled",
+            status_code=303,
+        )
+    if not code or not state:
+        return RedirectResponse(
+            url="superia://oauth/openrouter?status=failed",
+            status_code=303,
+        )
     try:
         await complete_openrouter_authorization(_auth_database_path(), state, code)
-    except ProviderOAuthError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except Exception as exc:
-        raise HTTPException(status_code=503, detail="Collegamento OpenRouter non riuscito.") from exc
+    except ProviderOAuthError:
+        return RedirectResponse(
+            url="superia://oauth/openrouter?status=failed",
+            status_code=303,
+        )
+    except Exception:
+        return RedirectResponse(
+            url="superia://oauth/openrouter?status=failed",
+            status_code=303,
+        )
     return RedirectResponse(
         url="superia://oauth/openrouter?status=connected",
         status_code=303,
