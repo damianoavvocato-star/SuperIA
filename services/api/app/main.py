@@ -537,8 +537,11 @@ async def research_scholarly(
     except ResearchQuotaExhausted as exc:
         try:
             exhaust_openalex_budget(database_url)
-        except Exception:
-            pass
+        except Exception as budget_error:
+            raise HTTPException(
+                status_code=503,
+                detail="Impossibile registrare in modo sicuro l'esaurimento della quota scientifica.",
+            ) from budget_error
         raise HTTPException(status_code=429, detail="Limite gratuito giornaliero OpenAlex raggiunto; riprova dopo il reset UTC.") from exc
     except ResearchUpstreamError as exc:
         raise HTTPException(status_code=502, detail="La ricerca scientifica non è disponibile al momento.") from exc
