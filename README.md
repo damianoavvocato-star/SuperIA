@@ -10,7 +10,7 @@ Assistente AI personale e modulare, con client Android nativo e inferenza esclus
 - L'app Android usa il backend SuperIA tramite HTTPS; non contiene modelli LLM locali.
 - La cronologia delle conversazioni resta cifrata sul dispositivo; viene inviato al backend solo il contesto necessario alla richiesta.
 
-## Stato attuale — 27 novembre 2026
+## Stato attuale — 2 dicembre 2026
 
 ### Android
 - Chat Compose collegata al client OnlineAssistantClient per richieste HTTPS in streaming SSE a POST /api/v1/chat/stream; il vecchio endpoint non-streaming e il prototipo web sono stati rimossi; SSE è l'unica API chat.
@@ -33,10 +33,10 @@ Assistente AI personale e modulare, con client Android nativo e inferenza esclus
 Su richiesta dell'utente, non generare, assemblare, firmare o pubblicare APK intermedi. Il workflow Android deve eseguire soltanto test unitari, senza assembleDebug, assembleRelease o upload di artefatti APK. L'APK definitivo sarà prodotto una sola volta, dopo che tutte le funzioni necessarie alla chat online saranno implementate e verificate end-to-end.
 
 ## Gratuità e hosting
-- L'audit hosting è in docs/FREE_HOSTING_AUDIT.md.
-- Prisma Postgres Free, Aiven PostgreSQL Free e Neon Free sono candidati da verificare prima di qualsiasi registrazione; nessun database è stato creato o collegato.
-- Non collegare carte o attivare piani con overage o conversione automatica a pagamento.
-- Quando le quote gratuite terminano, fermare il servizio o passare a un altro provider gratuito approvato, senza addebiti.
+- Neon Free è stato verificato come database PostgreSQL permanente senza carta: 100 CU-hours, 1 GB storage e 5 GB egress per progetto/mese; il compute si sospende al raggiungimento dei limiti.
+- Cloudflare Workers Free include 100.000 richieste/giorno ma solo 10 ms CPU per richiesta; il bundle deve restare entro 64 MiB non compressi.
+- Non attivare Neon AI Gateway: richiede carta e crediti prepagati. SuperIA usa il binding Workers AI, non il gateway Neon.
+- Nessun account o servizio è stato attivato. Non collegare carte o abilitare piani a pagamento.
 
 ## Roadmap e verifiche
 La roadmap in 16 fasi (0–15) è in docs/ROADMAP.md; il registro operativo aggiornato e la checklist per il completamento della chat online sono in docs/PHASE_TRACKER.md. La migrazione online-only è descritta in docs/ONLINE_ONLY_MIGRATION_PLAN.md.
@@ -47,10 +47,12 @@ Requisiti: Python 3.13+ e uv.
 ```bash
 cd services/api
 uv sync --group local
-uv run uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+PYTHONPATH=src uv run uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-Per eseguire i test backend: `uv sync --group test` e poi `uv run pytest -q tests`. Le dipendenze runtime e i gruppi di sviluppo sono dichiarati in `services/api/pyproject.toml`, usato anche da Python Workers.
+Per eseguire i test backend: `uv sync --group test` e poi `PYTHONPATH=src uv run pytest -q tests`.
+
+Per avviare il Worker Python localmente senza distribuirlo: `uv sync --group workers` e `uv run pywrangler dev --config wrangler.probe.toml`. Il dry-run di build non effettua deploy.
 
 Interfaccia: http://127.0.0.1:8000 — API docs: http://127.0.0.1:8000/docs
 
