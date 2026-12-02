@@ -1629,3 +1629,55 @@ def test_workers_ai_binding_quota_exhaustion_disables_provider(tmp_path):
             reset_workers_ai_binding(token)
 
     asyncio.run(run_test())
+
+
+
+def test_workers_ai_binding_supports_nonstream_admin_probe(tmp_path):
+    from types import SimpleNamespace
+
+    from app.providers.free_router import (
+        WORKERS_AI_BINDING_MODEL,
+        bind_workers_ai_binding,
+        reset_workers_ai_binding,
+    )
+
+    class FakeWorkersAI:
+        def __init__(self):
+            self.calls = []
+
+        async def run(self, model, inputs):
+            self.calls.append((model, inputs))
+            return SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        message=SimpleNamespace(content="OK")
+                    )
+                ]
+            )
+
+    async def run_test():
+        binding = FakeWorkersAI()
+        token = bind_workers_ai_binding(binding)
+        try:
+            router = FreeOnlyRouter(
+                environ={"SUPERIA_FREE_ONLY": "true"},
+                state_db_path=str(tmp_path / "workers-ai-admin-probe.sqlite3"),
+            )
+            result = await router.chat([{"role": "user", "content": "Rispondi OK"}])
+            assert result == {
+                "content": "OK",
+                "model": WORKERS_AI_BINDING_MODEL,
+                "provider": "cloudflare",
+            }
+            assert binding.calls == [(
+                WORKERS_AI_BINDING_MODEL,
+                {
+                    "messages": [{"role": "user", "content": "Rispondi OK"}],
+                    "max_completion_tokens": 2048,
+                },
+            )]
+            assert router.probe_fingerprint("cloudflare", WORKERS_AI_BINDING_MODEL)
+        finally:
+            reset_workers_ai_binding(token)
+
+    asyncio.run(run_test())
