@@ -2610,3 +2610,10 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Backend tests run 46868281896 SUCCESS sullo stesso commit.
 - Dry-run Worker: 29.516,41 KiB (28,82 MiB) non compresso, sotto il limite 64 MiB.
 - Nessun deploy o collegamento a Hyperdrive/Neon reale. Il test dimostra il ciclo di vita del contesto nel runtime locale, non la connettività al database remoto.
+
+
+## Backend non esposto direttamente — 2 dicembre 2026
+- Impostato workers_dev=false sul Worker superia-api: il backend non deve avere un endpoint pubblico diretto che aggiri il pairing edge guard.
+- Il Worker edge superia-pairing-edge resta pubblico su workers.dev e inoltra al backend esclusivamente tramite Service Binding API.
+- CI verifica staticamente: backend privato, edge pubblico, Service Binding coerente, Workers AI binding configurato, SUPERIA_FREE_ONLY=true e limits.cpu_ms=10.
+- Nessun deploy effettuato; il Service Binding e D1 restano placeholder fino all'attivazione autorizzata.
