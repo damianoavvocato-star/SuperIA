@@ -20,9 +20,12 @@ from app.research import (
     ResearchUnavailable,
     ResearchUpstreamError,
     JinaReaderClient,
+    OpenAlexResearchClient,
     TavilyResearchClient,
+    exhaust_openalex_budget,
     exhaust_tavily_budget,
     initialize_research_usage_store,
+    reserve_openalex_request,
     reserve_tavily_credit,
 )
 from app.provider_probe_state import (
@@ -101,6 +104,11 @@ class ResearchReadRequest(BaseModel):
     url: str = Field(min_length=12, max_length=2048)
 
 
+class ResearchScholarlyRequest(BaseModel):
+    query: str = Field(min_length=3, max_length=300)
+    max_results: int = Field(default=5, ge=1, le=5)
+
+
 app = FastAPI(
     title="SuperIA API",
     version="0.4.0",
@@ -117,6 +125,11 @@ def get_research_client() -> TavilyResearchClient:
 def get_jina_reader_client() -> JinaReaderClient:
     """Return the keyless public URL reader client."""
     return JinaReaderClient()
+
+
+def get_openalex_client() -> OpenAlexResearchClient:
+    """Return the keyless scholarly metadata search client."""
+    return OpenAlexResearchClient()
 
 
 @lru_cache(maxsize=1)
@@ -467,6 +480,57 @@ async def research_read(
         raise HTTPException(status_code=502, detail="Il servizio di lettura URL non è disponibile al momento.") from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail="È consentito soltanto un URL HTTPS pubblico.") from exc
+
+
+@app.post("/api/v1/research/scholarly", tags=["research"])
+async def research_scholarly(
+    request: ResearchScholarlyRequest,
+    device_id: str = Depends(require_api_token),
+    research: OpenAlexResearchClient = Depends(get_openalex_client),
+) -> dict[str, object]:
+    """Search scholarly metadata through OpenAlex without an API key or billing account."""
+    database_url = _auth_database_path()
+    try:
+        device_allowed, device_retry_after, _ = consume_rate_limit(
+            database_url,
+            f"research-scholarly-device:{device_id}",
+            limit=5,
+            window_seconds=60,
+        )
+        global_allowed, global_retry_after, _ = consume_rate_limit(
+            database_url,
+            "research-scholarly-global",
+            limit=20,
+            window_seconds=60,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Limite di ricerca scientifica temporaneamente non disponibile.") from exc
+    if not device_allowed or not global_allowed:
+        retry_after = max(device_retry_after if not device_allowed else 1,
+                          global_retry_after if not global_allowed else 1)
+        raise HTTPException(
+            status_code=429,
+            detail="Limite temporaneo di ricerca scientifica raggiunto.",
+            headers={"Retry-After": str(retry_after)},
+        )
+    try:
+        reserved, _ = reserve_openalex_request(database_url)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Contatore della quota scientifica non disponibile.") from exc
+    if not reserved:
+        raise HTTPException(status_code=429, detail="Budget prudenziale giornaliero di ricerca scientifica esaurito.")
+    try:
+        return await research.search(request.query, max_results=request.max_results)
+    except ResearchQuotaExhausted as exc:
+        try:
+            exhaust_openalex_budget(database_url)
+        except Exception:
+            pass
+        raise HTTPException(status_code=429, detail="Limite gratuito giornaliero OpenAlex raggiunto; riprova dopo il reset UTC.") from exc
+    except ResearchUpstreamError as exc:
+        raise HTTPException(status_code=502, detail="La ricerca scientifica non è disponibile al momento.") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="Parametri di ricerca scientifica non validi.") from exc
 
 
 @app.post("/api/v1/research/search", tags=["research"])
