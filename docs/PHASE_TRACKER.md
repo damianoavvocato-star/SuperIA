@@ -2570,3 +2570,9 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Backend tests run 46867358030 SUCCESS sullo stesso commit.
 - Il precedente superamento dei 64 MiB era relativo a una build precedente al riordino src; non è un limite attuale del pacchetto.
 - Nessun deploy, nessun account/secret/DB reale creato, nessuna inferenza AI live o quota consumata. Il limite CPU remoto Workers Free (10 ms) resta da verificare.
+
+
+## Limite test locale AI binding — 2 dicembre 2026
+- Il binding AI in Wrangler viene esposto come risorsa remote anche in locale; Wrangler richiede CLOUDFLARE_API_TOKEN per avviare il proxy remoto.
+- Nessun token è stato creato o fornito e non è stata effettuata alcuna chiamata/inferenza remota. Il binding AI è presente soltanto nella configurazione di produzione; il probe CI resta offline e usa un binding mock per verificare il flusso SSE.
+- L'integrazione Python/AI binding è coperta da test mock e la compatibilità del runtime locale/streaming è verificata; il binding Cloudflare reale, la quota e il CPU time remoto restano da verificare dopo autorizzazione esplicita e disponibilità di un account Free.
