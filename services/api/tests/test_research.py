@@ -7,6 +7,8 @@ import pytest
 from app.research import (
     JinaReaderClient,
     OpenAlexResearchClient,
+    CrossrefResearchClient,
+    WikipediaResearchClient,
     ResearchQuotaExhausted,
     TavilyResearchClient,
     exhaust_openalex_budget,
@@ -358,3 +360,70 @@ def test_openalex_provider_quota_exhaustion_disables_daily_budget(tmp_path):
     allowed, used = reserve_openalex_request(database, daily_limit=2)
     assert allowed is False
     assert used == 2
+
+
+def test_crossref_public_search_is_keyless_and_returns_bounded_metadata():
+    captured = {}
+
+    def handler(request):
+        captured["url"] = str(request.url)
+        captured["headers"] = dict(request.headers)
+        return httpx.Response(200, json={"message": {"items": [{
+            "title": ["Studio di prova"],
+            "DOI": "10.1234/example",
+            "author": [{"given": "Ada", "family": "Lovelace"}],
+            "published": {"date-parts": [[2024, 5, 1]]},
+            "container-title": ["Rivista scientifica"],
+            "type": "journal-article",
+            "is-referenced-by-count": 12,
+            "URL": "https://doi.org/10.1234/example",
+        }]}})
+
+    factory = lambda **kwargs: httpx.AsyncClient(transport=httpx.MockTransport(handler), **kwargs)
+    result = asyncio.run(CrossrefResearchClient(client_factory=factory).search("studio di prova"))
+    assert "query.bibliographic=studio+di+prova" in captured["url"]
+    assert "crossref-api-key" not in captured["headers"]
+    assert captured["headers"]["user-agent"].startswith("SuperIA/")
+    assert result["provider"] == "crossref"
+    assert result["results"][0]["doi"] == "10.1234/example"
+    assert result["results"][0]["authors"] == ["Ada Lovelace"]
+    assert result["results"][0]["year"] == 2024
+
+
+def test_crossref_429_requests_backoff():
+    def handler(request):
+        return httpx.Response(429)
+    factory = lambda **kwargs: httpx.AsyncClient(transport=httpx.MockTransport(handler), **kwargs)
+    with pytest.raises(ResearchQuotaExhausted):
+        asyncio.run(CrossrefResearchClient(client_factory=factory).search("metadata prova"))
+
+
+def test_wikipedia_search_uses_italian_public_api_and_identifying_user_agent():
+    captured = {}
+
+    def handler(request):
+        captured["url"] = str(request.url)
+        captured["headers"] = dict(request.headers)
+        return httpx.Response(200, json={"query": {"pages": [{
+            "pageid": 42,
+            "title": "Intelligenza artificiale",
+            "fullurl": "https://it.wikipedia.org/wiki/Intelligenza_artificiale",
+            "extract": "Voce enciclopedica di prova",
+        }]}})
+
+    factory = lambda **kwargs: httpx.AsyncClient(transport=httpx.MockTransport(handler), **kwargs)
+    result = asyncio.run(WikipediaResearchClient(client_factory=factory).search("intelligenza artificiale"))
+    assert "generator=search" in captured["url"]
+    assert "it.wikipedia.org" in captured["url"]
+    assert captured["headers"]["user-agent"].startswith("SuperIA/")
+    assert result["provider"] == "wikipedia"
+    assert result["results"][0]["url"].startswith("https://")
+    assert result["results"][0]["extract"] == "Voce enciclopedica di prova"
+
+
+def test_wikipedia_429_requests_backoff():
+    def handler(request):
+        return httpx.Response(429)
+    factory = lambda **kwargs: httpx.AsyncClient(transport=httpx.MockTransport(handler), **kwargs)
+    with pytest.raises(ResearchQuotaExhausted):
+        asyncio.run(WikipediaResearchClient(client_factory=factory).search("storia italiana"))
