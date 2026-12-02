@@ -156,3 +156,17 @@ Le condizioni cambiano: verificare di nuovo prima di ogni rilascio e durante l'e
 - La pagina del catalogo mostra ancora modelli etichettati “Free Endpoint”, ma questa etichetta non supera il limite contrattuale di prototipazione indicato dalla FAQ.
 - Fonti ufficiali: [NVIDIA NIM General FAQ](https://docs.api.nvidia.com/nim/docs/product) (accesso gratuito per prototipazione; definizione di produzione e licenza richiesta); [Run NIM Anywhere](https://docs.api.nvidia.com/nim/docs/run-anywhere) (API hosted preview e Developer Program limitato a ricerca/sviluppo/test); [NVIDIA API Catalog](https://build.nvidia.com/explore/discover) (etichette Free Endpoint).
 - Nessun account o API key creati, nessuna chiamata live, nessuna quota consumata e nessun provider attivato.
+
+
+## Rivalutazione Groq e Cloudflare per uso personale reale — 2 dicembre 2026
+
+| Provider | Evidenza ufficiale aggiornata | Decisione |
+|---|---|---|
+| GroqCloud Free | Il piano Free ha limiti per modello e risponde 429 al superamento; il passaggio a Developer richiede un metodo di pagamento. Tuttavia, il Groq Services Agreement dichiara che Cloud Services e AI Model Services non sono destinati all'uso consumer. | **ESCLUSO dalla produzione SuperIA personale**, nonostante il tier gratuito. L'adapter resta disponibile solo nei test isolati. |
+| Cloudflare Workers AI | 10.000 Neurons al giorno nel piano Workers Free; oltre il limite le operazioni falliscono. Il superamento richiede Workers Paid e genera addebiti; alcuni modelli richiedono già un piano/metodo di pagamento. L'inferenza standard ha impegno ZDR e i contenuti non sono usati per addestrare modelli. | **Unico candidato attuale nella allowlist di produzione**, solo modelli che non richiedono billing. Rimane spento finché account Free, assenza di metodo di pagamento, modello, hard-stop e configurazione di logging/storage non sono verificati sull'account reale. |
+
+- Groq: [Services Agreement](https://console.groq.com/docs/legal/services-agreement) (clausola “not for consumer use”); [Billing FAQs](https://console.groq.com/docs/billing-faqs); [Rate Limits](https://console.groq.com/docs/rate-limits); [Your Data](https://console.groq.com/docs/your-data).
+- Cloudflare: [Workers AI Pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/); [Workers AI Limits](https://developers.cloudflare.com/workers-ai/platform/limits/); [Data Usage](https://developers.cloudflare.com/workers-ai/platform/data-usage/).
+- Nota operativa: ZDR di Cloudflare vale per inferenza standard non stateful; logging, caching, AI Gateway, R2/KV/Durable Objects/Vectorize o altre funzioni stateful possono conservare contenuti. La configurazione SuperIA dovrà evitare tali percorsi per i prompt privati.
+- Il codice ora limita `PRODUCTION_PROVIDER_ORDER` a `("cloudflare",)`. Groq resta nell'elenco degli adapter esclusivamente per test; non è selezionabile in produzione.
+- Nessun account o metodo di pagamento creato, nessuna API key configurata, nessuna chiamata live e nessuna quota consumata.
