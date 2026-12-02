@@ -58,4 +58,4 @@ jobs:
             cat /tmp/superia-python-probe.log
             exit 1
           fi
-          curl --silent --show-error --fail http://127.0.0.1:8787/compat | python -c 'import json,sys; d=json.load(sys.stdin); assert d["cryptography"] == "AES-GCM-ok"; assert d["external_requests"] is False; assert d["database"] == "not-connected"; print(json.dumps(d, sort_keys=True))'
+          curl --silent --show-error --fail http://127.0.0.1:8787/compat | python -c 'import json,sys; d=json.load(sys.stdin); assert d["pycryptodome"] == "AES-GCM-ok"; assert d["external_requests"] is False; assert d["database"] == "not-connected"; print(json.dumps(d, sort_keys=True))'
