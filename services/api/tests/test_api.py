@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.device_auth import issue_device_token, validate_device_token
-from app.main import MAX_API_BODY_BYTES, app, get_jina_reader_client, get_openalex_client, get_crossref_client, get_wikipedia_client, get_provider, get_research_client
+from app.main import MAX_API_BODY_BYTES, app, get_jina_reader_client, get_openalex_client, get_crossref_client, get_wikipedia_client, get_arxiv_client, get_provider, get_research_client
 from app.database import connect_database
 
 
@@ -1849,3 +1849,23 @@ def test_wikipedia_search_uses_public_italian_api_adapter(auth_environment):
         assert fake.calls == [("storia italiana", 2)]
     finally:
         app.dependency_overrides.pop(get_wikipedia_client, None)
+
+
+def test_arxiv_search_requires_device_token(auth_environment):
+    response = TestClient(app).post("/api/v1/research/arxiv", json={"query": "intelligenza artificiale"})
+    assert response.status_code == 401
+
+
+def test_arxiv_search_uses_public_metadata_adapter(auth_environment):
+    _, token_data = auth_environment
+    fake = FakeReferenceSearch("arxiv")
+    app.dependency_overrides[get_arxiv_client] = lambda: fake
+    try:
+        response = TestClient(app, headers={"Authorization": "Bearer " + token_data["access_token"]}).post(
+            "/api/v1/research/arxiv", json={"query": "intelligenza artificiale", "max_results": 4}
+        )
+        assert response.status_code == 200
+        assert response.json()["provider"] == "arxiv"
+        assert fake.calls == [("intelligenza artificiale", 4)]
+    finally:
+        app.dependency_overrides.pop(get_arxiv_client, None)
