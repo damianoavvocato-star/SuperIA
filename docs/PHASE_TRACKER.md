@@ -2295,3 +2295,12 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Allowlist produzione ridotta a `("cloudflare",)`; Groq escluso dal runtime. Aggiunto test che verifica sia l'allowlist sia l'impossibilità di configurare Groq quando il router usa la lista produzione.
 - Fonti: https://console.groq.com/docs/legal/services-agreement ; https://developers.cloudflare.com/workers-ai/platform/pricing/ ; https://developers.cloudflare.com/workers-ai/platform/data-usage/ .
 - Cloudflare resta non attivato finché non sono verificati account Free senza metodo di pagamento, modello senza billing e hard-stop. Nessun account/API key creati, nessuna chiamata live o quota consumata; nessun deploy o APK.
+
+
+### Riferimenti modifica allowlist — 2 dicembre 2026
+- Router: `47079b8c1b8097b5f97544adca292de22ad2f575`.
+- Test: `b0379f24943e9a1574ee8e902429ff8544d453a4`.
+- Audit provider: `ba11a86baf07d4e9e59a91a3bae9241b9a423814`.
+- Tracker: `1c3dfaec5553df4ba2d463e49db4b1594421cee4` (questa annotazione è successiva).
+- Verifica successiva: `PRODUCTION_PROVIDER_ORDER` risulta `("cloudflare",)`; test di produzione verifica che Groq non sia configurabile quando viene usata l'allowlist reale.
+- I controlli GitHub combinati sui quattro commit hanno restituito `statuses: []`: al momento non è disponibile un esito CI verificabile per queste modifiche. Non dichiarare i test superati finché non compare un run concluso con successo.
