@@ -1,78 +1,58 @@
 import unittest
 
 from scripts.probe_ai_horde_anonymous import (
-    PROBE_PROMPT,
+    ANONYMOUS_KEY,
+    PROMPT,
     build_chat_payload,
-    extract_reply,
+    consume_sse,
     select_chat_model,
 )
 
 
 class AIHordeAnonymousProbeTests(unittest.TestCase):
-    def test_selects_live_chat_model_with_most_workers_deterministically(self):
-        models = [
-            {"name": "z-model", "chat": {"workers": 2}},
-            {"name": "a-model", "chat": {"workers": 4}},
-            {"name": "b-model", "chat": {"workers": 4}},
-            {"name": "image-only", "count": 99},
-            {"name": "bad-count", "chat": {"workers": True}},
-        ]
-        self.assertEqual(select_chat_model(models), "a-model")
+    def test_selects_first_published_online_chat_model(self):
+        self.assertEqual(
+            select_chat_model({
+                "data": [
+                    {"id": "model/one", "x_horde": {"workers": 3}},
+                    {"id": "model/two", "x_horde": {"workers": 9}},
+                ]
+            }),
+            "model/one",
+        )
 
-    def test_no_live_chat_worker_fails_closed(self):
+    def test_rejects_empty_or_malformed_catalog(self):
         with self.assertRaises(RuntimeError):
-            select_chat_model([
-                {"name": "offline", "chat": {"workers": 0}},
-                {"name": "unknown", "chat": {}},
-            ])
+            select_chat_model({"data": []})
+        with self.assertRaises(RuntimeError):
+            select_chat_model({"data": "not-a-list"})
 
-    def test_payload_is_anonymous_and_caps_internal_kudos(self):
+    def test_payload_matches_android_streaming_request(self):
         payload = build_chat_payload("test-model")
-        self.assertEqual(payload["messages"], [{"role": "user", "content": PROBE_PROMPT}])
-        self.assertEqual(payload["horde"]["max_kudos"], 1)
-        self.assertEqual(payload["horde"]["availability_mode"], "fail_fast")
-        self.assertNotIn("apikey", payload)
+        self.assertEqual(payload["messages"], [{"role": "user", "content": PROMPT}])
+        self.assertTrue(payload["stream"])
+        self.assertEqual(payload["max_tokens"], 32)
+        self.assertNotIn("horde", payload)
         self.assertNotIn("api_key", payload)
 
-    def test_extracts_only_completed_nonempty_reply(self):
-        status = {
-            "done": True,
-            "generations": [{"message": {"role": "assistant", "content": "SUPERIA_HORDE_OK"}}],
-        }
-        self.assertEqual(extract_reply(status), "SUPERIA_HORDE_OK")
+    def test_anonymous_key_is_public_sentinel(self):
+        self.assertEqual(ANONYMOUS_KEY, "0000000000")
 
-    def test_incomplete_or_empty_reply_is_rejected(self):
-        with self.assertRaises(RuntimeError):
-            extract_reply({"done": False, "generations": []})
-        with self.assertRaises(RuntimeError):
-            extract_reply({"done": True, "generations": [{"message": {"content": ""}}]})
-
-
-    def test_request_does_not_send_apikey_header(self):
-        from scripts.probe_ai_horde_anonymous import request_json
-
-        class FakeResponse:
-            status = 200
-            def __enter__(self):
-                return self
-            def __exit__(self, *args):
-                return False
-            def read(self, limit):
-                return b'{"ok":true}'
-
-        class FakeOpener:
-            request = None
-            def open(self, request, timeout):
-                self.request = request
-                return FakeResponse()
-
-        opener = FakeOpener()
-        result, status = request_json(
-            opener, "POST", "https://aihorde.net/api/v2/test", {"messages": []}
+    def test_parses_streamed_delta_and_done_marker(self):
+        import io
+        raw = (
+            b'data: {"choices":[{"delta":{"content":"SUPERIA_"}}]}\n\n'
+            b'data: {"choices":[{"delta":{"content":"HORDE_OK"}}]}\n\n'
+            b'data: [DONE]\n\n'
         )
-        self.assertEqual(result, {"ok": True})
-        self.assertEqual(status, 200)
-        self.assertIsNone(opener.request.get_header("Apikey"))
+        self.assertEqual(consume_sse(io.BytesIO(raw)), "SUPERIA_HORDE_OK")
+
+    def test_rejects_stream_without_done_or_with_error(self):
+        import io
+        with self.assertRaises(RuntimeError):
+            consume_sse(io.BytesIO(b'data: {"choices":[{"delta":{"content":"partial"}}]}\n\n'))
+        with self.assertRaises(RuntimeError):
+            consume_sse(io.BytesIO(b'data: {"error":{"message":"busy"}}\n\ndata: [DONE]\n\n'))
 
 
 if __name__ == "__main__":
