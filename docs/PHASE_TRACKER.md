@@ -2287,3 +2287,11 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Aggiornato `docs/FREE_PROVIDER_BILLING_AUDIT.md`; NVIDIA resta escluso dal router. Il self-hosting è incompatibile con la decisione online-only.
 - Fonti: https://docs.api.nvidia.com/nim/docs/product e https://docs.api.nvidia.com/nim/docs/run-anywhere.
 - Nessun account/API key creati, nessuna chiamata live o quota consumata; nessun servizio remoto attivato e nessun APK creato.
+
+
+## Rivalutazione Groq e Cloudflare — 2 dicembre 2026
+- Groq Services Agreement aggiornato 22 giugno 2026: dichiara espressamente che Cloud Services e AI Model Services non sono per uso consumer. SuperIA è personale e consumer: Groq viene rimosso dalla allowlist produzione, pur mantenendo l'adapter per test isolati. La quota Free e l'assenza di carta non prevalgono sulla restrizione contrattuale.
+- Cloudflare Workers AI: documentazione aggiornata conferma 10.000 Neurons/giorno nel piano Free e blocco delle operazioni oltre quota; i modelli con billing obbligatorio restano esclusi. La policy standard promette zero retention e no training, ma logging/caching e storage stateful possono conservare contenuti e dovranno restare disattivati.
+- Allowlist produzione ridotta a `("cloudflare",)`; Groq escluso dal runtime. Aggiunto test che verifica sia l'allowlist sia l'impossibilità di configurare Groq quando il router usa la lista produzione.
+- Fonti: https://console.groq.com/docs/legal/services-agreement ; https://developers.cloudflare.com/workers-ai/platform/pricing/ ; https://developers.cloudflare.com/workers-ai/platform/data-usage/ .
+- Cloudflare resta non attivato finché non sono verificati account Free senza metodo di pagamento, modello senza billing e hard-stop. Nessun account/API key creati, nessuna chiamata live o quota consumata; nessun deploy o APK.
