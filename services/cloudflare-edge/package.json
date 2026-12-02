@@ -1,0 +1,8 @@
+{
+  "name": "superia-pairing-edge",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}
