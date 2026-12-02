@@ -29,7 +29,7 @@ class ResearchUpstreamError(RuntimeError):
 
 
 def initialize_research_usage_store(database_url: str) -> None:
-    with closing(__import__("app.database", fromlist=["connect_database"]).connect_database(database_url)) as connection:
+    with closing(connect_database(database_url)) as connection:
         connection.execute(
             """
             CREATE TABLE IF NOT EXISTS research_usage_counters (
