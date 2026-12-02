@@ -1895,6 +1895,23 @@ def test_openrouter_pkce_connect_status_and_disconnect(auth_environment, monkeyp
     assert disconnected.json()["disconnected"] is True
 
 
+def test_openrouter_status_before_first_connect_is_disconnected(auth_environment, monkeypatch):
+    _, token_data = auth_environment
+    monkeypatch.setenv("SUPERIA_PROVIDER_VAULT_KEY", "11" * 32)
+    client = TestClient(app, headers={
+        "Authorization": "Bearer " + token_data["access_token"]
+    })
+
+    status = client.get("/api/v1/providers/openrouter/status")
+
+    assert status.status_code == 200
+    assert status.json() == {
+        "provider": "openrouter",
+        "connected": False,
+        "free_models_only": True,
+    }
+
+
 def test_openrouter_pkce_start_requires_callback_configuration(auth_environment, monkeypatch):
     _, token_data = auth_environment
     monkeypatch.delenv("SUPERIA_OPENROUTER_CALLBACK_URL", raising=False)
