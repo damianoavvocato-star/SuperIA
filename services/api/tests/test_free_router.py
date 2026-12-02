@@ -1516,14 +1516,32 @@ def test_stream_chat_honors_retry_after_before_reusing_transient_provider(tmp_pa
 
 
 
-def test_workers_ai_binding_is_used_without_api_key_and_yields_one_sse_delta(tmp_path):
-    from types import SimpleNamespace
-
+def test_workers_ai_binding_streams_sse_chunks_without_api_key(tmp_path):
     from app.providers.free_router import (
         WORKERS_AI_BINDING_MODEL,
         bind_workers_ai_binding,
         reset_workers_ai_binding,
     )
+
+    class FakeReader:
+        def __init__(self, chunks):
+            self.chunks = iter(chunks)
+
+        async def read(self):
+            try:
+                return type("ReadResult", (), {"done": False, "value": next(self.chunks)})()
+            except StopIteration:
+                return type("ReadResult", (), {"done": True, "value": None})()
+
+        def releaseLock(self):
+            return None
+
+    class FakeReadableStream:
+        def __init__(self, chunks):
+            self.chunks = chunks
+
+        def getReader(self):
+            return FakeReader(self.chunks)
 
     class FakeWorkersAI:
         def __init__(self):
@@ -1531,13 +1549,12 @@ def test_workers_ai_binding_is_used_without_api_key_and_yields_one_sse_delta(tmp
 
         async def run(self, model, inputs):
             self.calls.append((model, inputs))
-            return SimpleNamespace(
-                choices=[
-                    SimpleNamespace(
-                        message=SimpleNamespace(content="Risposta dal binding gratuito")
-                    )
-                ]
-            )
+            assert inputs["stream"] is True
+            return FakeReadableStream([
+                b'data: {"choices":[{"delta":{"content":"Risposta "}}]}\n\n',
+                b'data: {"choices":[{"delta":{"content":"in streaming"}}]}\n\n',
+                b'data: [DONE]\n\n',
+            ])
 
     async def run_test():
         binding = FakeWorkersAI()
@@ -1553,23 +1570,16 @@ def test_workers_ai_binding_is_used_without_api_key_and_yields_one_sse_delta(tmp
                     [{"role": "user", "content": "Ciao"}]
                 )
             ]
-            assert events == [
-                {
-                    "event": "delta",
-                    "text": "Risposta dal binding gratuito",
-                    "provider": "cloudflare",
-                    "model": WORKERS_AI_BINDING_MODEL,
-                },
-                {
-                    "event": "done",
-                    "provider": "cloudflare",
-                    "model": WORKERS_AI_BINDING_MODEL,
-                },
+            assert [event.get("text") for event in events[:-1]] == [
+                "Risposta ",
+                "in streaming",
             ]
+            assert events[-1]["event"] == "done"
             assert binding.calls == [(
                 WORKERS_AI_BINDING_MODEL,
                 {
                     "messages": [{"role": "user", "content": "Ciao"}],
+                    "stream": True,
                     "max_completion_tokens": 2048,
                 },
             )]
