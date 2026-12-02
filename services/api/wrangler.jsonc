@@ -4,7 +4,7 @@
   "main": "src/worker.py",
   "compatibility_date": "2026-12-02",
   "compatibility_flags": ["python_workers"],
-  "workers_dev": true,
+  "workers_dev": false,
   "vars": {
     "SUPERIA_ENVIRONMENT": "production",
     "SUPERIA_DATABASE_URL": "postgresql://hyperdrive.invalid/superia",
