@@ -15,10 +15,10 @@ Data: 2 dicembre 2026
 - Se non esistono worker, il provider rifiuta, la richiesta supera il tetto di un kudos, il job diventa impossibile o il polling scade, la probe fallisce senza ripetere l'invio.
 - In caso di timeout, tenta una sola cancellazione best-effort del job; nessuna nuova inferenza.
 - Creati cinque test offline in `tests/test_probe_ai_horde_anonymous.py`.
-- Creato workflow GitHub Actions `ai-horde-anonymous-probe.yml`, con esecuzione manuale e trigger push limitato allo script della probe per l'avvio controllato iniziale.
+- Creato workflow GitHub Actions `ai-horde-anonymous-probe.yml`, manuale (`workflow_dispatch`). La prima esecuzione automatica non è stata avviata con certezza da questa sessione; non viene dichiarato alcun test live.
 
 ## Stato
-- L'esito live non è ancora disponibile in questo rapporto; verrà verificato sulla run GitHub Actions.
+- **Probe live non eseguita**: il workflow manuale è pronto, ma non è stato possibile avviare in modo verificabile una run per AI Horde da questa sessione. Nessuna inferenza è stata inviata.
 - AI Horde non è ancora approvato né inserito nel router di produzione.
 - Kilo resta escluso dopo HTTP 429; non viene riprovato automaticamente.
 - Nessun deploy e nessun APK.
