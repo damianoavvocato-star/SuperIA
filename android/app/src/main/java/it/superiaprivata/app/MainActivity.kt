@@ -34,7 +34,7 @@ class MainActivity : ComponentActivity() {
         val data = returnIntent?.data ?: return
         if (data.scheme == "superia" && data.host == "oauth" && data.path == "/openrouter") {
             oauthCallbackStatus.value = data.getQueryParameter("status")
-                ?.takeIf { it in setOf("connected", "error", "denied") }
+                ?.takeIf { it in setOf("connected", "cancelled", "failed", "error", "denied") }
         }
     }
 
