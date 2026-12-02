@@ -2688,3 +2688,14 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Nessun OAuth implementato, nessun provider attivato, nessuna credenziale raccolta, nessun account/servizio creato, nessuna inferenza live, nessun APK.
 - Stato: documentazione/policy completata; prossimo passo è audit delle modalità ufficiali di autenticazione e test anonimi Kilo/AI Horde. Il gate resta la prima risposta AI reale nella chat.
 - Commit catalogo: `c8defc612fffac6c9350eb1e4e4ba8c45df5e67f`.
+
+
+## Microfase 43 — audit autenticazione provider — 2 dicembre 2026
+- Verificata documentazione ufficiale Kilo: endpoint anonimi consentiti per modelli `:free`, limite 200 richieste/ora/IP, catalogo modelli accessibile senza autenticazione. Prima scelta per test anonimo.
+- Verificato flusso OAuth/PKCE ufficiale OpenRouter per generare una API key controllata dall'utente dopo consenso. Modelli `:free`: 20 RPM e 50 richieste/giorno; l'aumento richiede acquisto crediti, vietato. Candidato per collegamento una tantum solo con hard-stop sui modelli gratuiti.
+- Corretto Pollinations: API correnti richiedono secret key; App Key + PKCE produce una chiave scoped per BYOP, ma l'utente può pagare il proprio utilizzo. Non è automaticamente gratuito e resta escluso dal pool finché non è provata quota $0 senza carta/ricarica.
+- AI Horde: API asincrona per chat/testo/immagini senza account con chiave pubblica anonima; priorità bassa e worker volontari. I termini prevedono condivisione con LAION di prompt/metadati delle richieste text-to-image anonime: vietare contenuti sensibili.
+- Groq quickstart richiede API key; OAuth delegato non verificato. Candidato secondario solo dopo verifica.
+- Creato `docs/MICROFASE_43_AUTH_AUDIT_KILO_OPENROUTER_HORDE.md`.
+- Nessuna inferenza live, nessun provider attivato, nessun account/chiave creati, nessun deploy o APK. Prossimo gate: testare Kilo anonimo con singola richiesta gratuita, poi test PKCE OpenRouter.
+- Commit documento: `293378158a835820e68dff43eb43cbff15f2e697`.
