@@ -274,3 +274,11 @@ Nessun provider aggiunto alla allowlist, nessun account/chiave attivato, nessuna
 - Wrangler dry-run CI run 46866943308: 29.515,64 KiB = 28,82 MiB non compresso; gzip 7,21 MiB. Bundle sotto il limite 64 MiB.
 - Test locale Worker e bridge SSE superati nello stesso run. Nessun deploy.
 - Rimane da verificare il CPU time remoto (Workers Free 10 ms per request).
+
+
+## Hyperdrive Free verificato — 2 dicembre 2026
+- Hyperdrive è incluso nei piani Workers Free e Paid; nel Free sono consentite 100.000 query database al giorno, con reset giornaliero 00:00 UTC. Al superamento, ulteriori query vengono rifiutate (hard-stop), non addebitate.
+- Ogni SELECT, INSERT, UPDATE, DELETE e statement DDL conta come query. Anche query cache-hit vengono conteggiate.
+- Nessun costo egress Hyperdrive. Configurazioni Free: max 10 database/account; circa 20 connessioni origin per config; timeout iniziale 15 secondi; idle 10 minuti.
+- Compatibile con Neon PostgreSQL. Il percorso Neon Free + Workers Free + Hyperdrive Free resta idoneo ai vincoli gratuiti, senza usare servizi PlanetScale billing through Cloudflare.
+- Fonte ufficiale: https://developers.cloudflare.com/hyperdrive/platform/pricing/ ; https://developers.cloudflare.com/hyperdrive/platform/limits/ ; https://developers.cloudflare.com/hyperdrive/ .
