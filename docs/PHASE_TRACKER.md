@@ -2601,3 +2601,12 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - D1 Free: 5M righe lette/giorno, 100k scritte/giorno, 5GB storage totale e 500MB per database; al superamento delle quote daily, query rifiutate fino a mezzanotte UTC. Nessun costo automatico.
 - Worker edge non ancora distribuito: D1 database ID, secret HMAC, Service Binding API e URL backend reale da configurare e verificare su Cloudflare.
 - La configurazione backend e probe imposta limits.cpu_ms=10; il runtime locale passa con questo cap, ma non equivale a una misura CPU su Cloudflare remoto.
+
+
+## Contexto Hyperdrive durante streaming SSE — 2 dicembre 2026
+- Esteso il probe Python Worker con una route FastAPI StreamingResponse che legge il ContextVar Hyperdrive soltanto quando il body viene effettivamente consumato, dopo il ritorno di `asgi.fetch` e il reset del contesto nel Worker entrypoint.
+- Verificato che host, porta, utente e database restano disponibili nel contesto differito; la route risponde con evento SSE di conferma. Nessuna credenziale reale usata: valori fittizi di test.
+- Cloudflare SuperIA API runtime tests run 46868282137 SUCCESS sul commit 8d80efb69697336699ee70edefbe9480aebb1fcf.
+- Backend tests run 46868281896 SUCCESS sullo stesso commit.
+- Dry-run Worker: 29.516,41 KiB (28,82 MiB) non compresso, sotto il limite 64 MiB.
+- Nessun deploy o collegamento a Hyperdrive/Neon reale. Il test dimostra il ciclo di vita del contesto nel runtime locale, non la connettività al database remoto.
