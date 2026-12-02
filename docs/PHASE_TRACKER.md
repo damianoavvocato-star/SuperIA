@@ -40,7 +40,7 @@ Ambito: esclusivamente il repository SuperIA. Questo registro separa codice pres
 | 1 | Fondamenta Android e connessioni | Parziale | Completare configurazione, pairing/connessione reali, gestione dispositivi e test su hardware. Il pairing backend richiede rate limiting IP effettivo sul gateway/WAF. |
 | 2 | Motore AI e chat | Parziale, online-only | Completare e collaudare conversazione multi-turno, streaming, errori, retry, failover, quota esaurita, continuità del contesto e ripresa dopo riavvio. |
 | 3 | Documenti e conoscenza | Primo incremento presente | Test pratici PDF/DOCX/TXT/CSV, OCR, archivio cifrato, recupero, citazioni e limiti; migliorare retrieval dove necessario. |
-| 4 | Ricerca, navigazione e traduzione | Non integrata nell'app | Ricerca web esplicita, analisi link, estrazione contenuti, traduzione e citazioni. |
+| 4 | Ricerca, navigazione e traduzione | Ricerca web/scientifica parzialmente integrata in backend e Android | Verificare su backend pubblicato; completare traduzione e inserimento controllato delle fonti nel contesto chat, con citazioni e attribution. Tavily/Jina restano disabilitati finché non approvati. |
 | 5 | Immagini e grafica | Non implementata | Pipeline generazione/modifica, OCR immagini e verifica licenze/costi. |
 | 6 | Video | Non implementata | Import, montaggio, sottotitoli, trascrizione, traduzione e rendering. |
 | 7 | Audio, voce e musica | Non implementata | STT/TTS, pulizia, doppiaggio e gestione dei diritti/consensi. |
@@ -2449,3 +2449,18 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Il workflow include `Run Android unit tests` concluso con successo dopo la correzione della fixture SSE. Le integrazioni Android Crossref/Wikipedia/arXiv sono quindi compilate e la suite JVM è superata nel commit verificato.
 - Workflow backend sullo stesso commit completato con successo (run `46853185945`). I test specifici arXiv backend sono passati anche nei run `46853082022` e `46853096540`.
 - Restano da fare deployment HTTPS/database, pairing con un dispositivo, almeno un provider LLM gratuito effettivamente autorizzato e test end-to-end su telefono. Nessun APK creato.
+
+
+## Audit infrastruttura gratuita Cloudflare — 2 dicembre 2026
+- Escluso Render Postgres Free come archivio permanente: scade dopo 30 giorni; il Web Service Free va in sleep dopo 15 minuti e il filesystem è effimero. Inoltre il traffico outbound oltre la quota inclusa può essere fatturato. Non è compatibile con il requisito di gratuità senza addebiti automatici.
+- Individuata una possibile architettura più coerente: Cloudflare Workers Free + Python Workers/FastAPI ASGI + D1. La documentazione Cloudflare supporta FastAPI su Python Workers e l'accesso ai binding tramite FFI Python/JavaScript.
+- Limiti ufficiali Workers Free: 100.000 richieste/giorno, 10 ms CPU per invocazione e 128 MB RAM. D1 Free: 5 milioni righe lette/giorno, 100.000 righe scritte/giorno, 500 MB per database e 5 GB complessivi; al superamento delle quote Free le query vengono rifiutate, senza addebito automatico. Cloudflare dichiara che il piano Workers Free non richiede carta.
+- Workers AI: pool condiviso di 10.000 Neurons/giorno; GLM-4.7-Flash resta tra i modelli accessibili su Free. I diversi modelli non sono provider indipendenti e condividono la stessa quota: al suo esaurimento si deve fermare la generazione, non aggirare il limite cambiando modello.
+- Pairing: WAF Free consente una sola regola, conteggio per IP, percorso come campo di match, finestra di 10 secondi e blocco di 10 secondi. La regola WAF richiede però un dominio/zone controllato; il sottodominio workers.dev è gestito da Cloudflare e non dà controllo della propria zona WAF. Il Rate Limiting binding Worker è approssimativo e separato per località Cloudflare, quindi non basta da solo come protezione globale rigorosa.
+- Percorso da prototipare: rate limiter IP globale e persistente su D1, eseguito nel Worker prima di inoltrare la richiesta all'app FastAPI; fail-closed in caso di errore/limite D1. Solo test locali/CI e verifica del comportamento 429/429 equivalente, nessun deploy.
+- Blocco tecnico da risolvere: il database attuale è sincrono SQLite/PostgreSQL; D1 è un binding asincrono JavaScript e non espone una connessione sqlite3 standard. Serve un adattatore D1 dedicato e test di concorrenza/idempotenza, non è una sostituzione di URL. Va inoltre verificata la compatibilità delle dipendenze Python (in particolare cryptography/httpx) e dello streaming SSE entro i limiti Workers.
+- Stato: candidatura tecnica, non infrastruttura attivata. Nessun account, token o servizio creato; nessun deploy, nessuna chiamata a provider, nessun APK.
+
+## Aggiornamento stato ricerca — 2 dicembre 2026
+- La Fase 4 non è più “non integrata”: OpenAlex, Crossref, Wikipedia italiana e arXiv sono collegate al backend e al pannello Ricerca Android; ricerca Tavily e lettura Jina sono presenti ma disabilitate finché non vengono approvate e configurate. I risultati restano separati dalla chat e non vengono iniettati automaticamente nel prompt.
+- Le integrazioni di ricerca sono codice verificato da CI, non servizi già operativi sul telefono: richiedono backend HTTPS, database e pairing.
