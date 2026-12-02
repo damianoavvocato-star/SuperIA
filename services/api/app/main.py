@@ -98,6 +98,11 @@ app = FastAPI(
 app.add_middleware(RequestBodyLimitMiddleware, max_body_bytes=MAX_API_BODY_BYTES)
 
 
+def get_research_client() -> TavilyResearchClient:
+    """Create the optional research client; disabled unless all free-plan gates are explicit."""
+    return TavilyResearchClient()
+
+
 @lru_cache(maxsize=1)
 def get_provider() -> FreeOnlyRouter:
     """Reuse router state within a warm serverless instance."""
