@@ -69,6 +69,18 @@ test("allows first five attempts and rejects the sixth", async () => {
   assert.equal(blocked.retryAfter, 10);
 });
 
+test("concurrent attempts cannot exceed the atomic allowance", async () => {
+  const { env } = makeEnv();
+  const results = await Promise.all(
+    Array.from({ length: 20 }, () => consumePairingAttempt(makeRequest(), env, 100)),
+  );
+  assert.equal(results.filter((result) => result.allowed).length, 5);
+  assert.equal(results.filter((result) => !result.allowed && !result.unavailable).length, 15);
+  assert.deepEqual(results.map((result) => result.count).sort((a, b) => a - b), Array.from({ length: 20 }, (_, i) => i + 1));
+});
+
+
+
 test("counter resets in the next fixed window", async () => {
   const { env } = makeEnv();
   for (let attempt = 0; attempt < 6; attempt += 1) {
