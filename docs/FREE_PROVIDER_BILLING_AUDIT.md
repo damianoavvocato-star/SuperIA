@@ -239,3 +239,13 @@ Nessun provider aggiunto alla allowlist, nessun account/chiave attivato, nessuna
 - API legacy arXiv: metadati descrittivi recuperabili, trasformabili e condivisibili; una richiesta ogni 3 secondi e una connessione alla volta per tutte le macchine controllate dall'operatore. SuperIA applica un singolo limite condiviso globale di 1 richiesta/3 secondi, senza distribuire o ruotare IP/istanze.
 - L'endpoint non richiede API key né account; nessun PDF viene scaricato automaticamente. I preprint restano soggetti alle rispettive licenze/diritti.
 - Fonti ufficiali: https://info.arxiv.org/help/api/user-manual.html ; https://info.arxiv.org/help/api/tou.html .
+
+
+## Cloudflare Workers AI tramite binding Python — 2 dicembre 2026
+- Nuovo percorso tecnico: usare il binding nativo env.AI del Worker, non la REST API con account ID e token. Il progetto di esempio ufficiale Python Workers usa direttamente await self.env.AI.run(...), quindi non è necessaria una API key Cloudflare nell'app o nel backend.
+- Modello candidato fissato: @cf/zai-org/glm-4.7-flash. La pagina modello Cloudflare documenta chat multi-turn, 131.072 token di contesto, function calling, reasoning e Zero Data Retention. Il changelog Cloudflare conferma che GLM-4.7-Flash resta disponibile nel piano Workers Free.
+- Quota: 10.000 Neurons al giorno sul piano Workers Free; oltre il limite le richieste vengono rifiutate e non viene attivato automaticamente un piano a pagamento. I modelli che richiedono un metodo di pagamento sono esclusi.
+- Implementazione in SuperIA: binding opzionale, modello allowlist hardcoded, attivo solo con SUPERIA_FREE_ONLY=true; nessuna chiave provider. Su errore quota 3036 il provider viene disabilitato fino a verifica manuale; 3040 produce cooldown; errore 5035/piano a pagamento produce hard-stop.
+- Lo streaming nativo del binding non è ancora collegato al parser SSE SuperIA: per ora la risposta completa viene inviata come singolo delta SSE. Da migliorare prima di considerare conclusa la chat online.
+- Nessuna chiamata di inferenza reale eseguita, nessuna quota consumata, nessun account o binding attivato nel dashboard, nessun deploy.
+- Fonti ufficiali: https://developers.cloudflare.com/workers/languages/python/ ; https://github.com/cloudflare/python-workers-examples/tree/main/workers-ai ; https://developers.cloudflare.com/workers-ai/models/glm-4.7-flash/ ; https://developers.cloudflare.com/workers-ai/platform/pricing/ ; https://developers.cloudflare.com/changelog/post/2026-07-28-models-require-workers-paid/ .
