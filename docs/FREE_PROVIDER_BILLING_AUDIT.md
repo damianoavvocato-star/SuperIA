@@ -256,3 +256,13 @@ Nessun provider aggiunto alla allowlist, nessun account/chiave attivato, nessuna
 - Il limite di 10 ms riguarda CPU effettiva; l'attesa di rete/DB non conta. Non è ancora misurato il CPU time reale delle route FastAPI/Pyodide di SuperIA su Cloudflare remoto. È un gate tecnico obbligatorio: non passare a un piano Paid se il limite è insufficiente.
 - La vecchia soglia compressa 3 MB è stata rimossa il 4 settembre 2026; il limite attuale è 64 MiB non compresso. La CI esegue un dry-run Wrangler per misurare il bundle, senza deploy.
 - Fonti ufficiali: https://developers.cloudflare.com/workers/platform/limits/ ; https://developers.cloudflare.com/changelog/product/workers/3/ .
+
+
+## Database gratuita: Neon Free — verificata 2 dicembre 2026
+- Neon Free è permanente, $0/mese e non richiede carta di credito.
+- Quota ufficiale per progetto: 100 CU-hours/mese, 1 GB Postgres, 5 GB trasferimento pubblico/mese, 10 branch, autoscaling fino a 2 CU; compute sospende a zero dopo 5 minuti di inattività.
+- Hard-stop: al consumo dei 100 CU-hours o dei 5 GB di trasferimento, il compute viene sospeso fino al successivo periodo mensile; oltre 1 GB di storage, le operazioni che aumentano lo storage falliscono. Non serve passare a Launch.
+- La configurazione SuperIA già usa PostgreSQL e supporta Hyperdrive; Neon può essere collegato senza cambiare il modello di persistenza. Da selezionare una regione UE al momento dell'attivazione.
+- Non usare Neon AI Gateway: la pagina ufficiale dice che su Free richiede carta e acquisto di crediti prepagati. Non serve per SuperIA, che usa Workers AI binding.
+- Nessun progetto Neon creato, nessuna connessione o credenziale generata, nessun servizio attivato.
+- Fonte ufficiale: https://neon.com/pricing (sezioni Free, limiti, cosa accade quando si raggiungono i limiti e AI Gateway).
