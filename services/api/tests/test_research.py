@@ -128,7 +128,10 @@ def test_jina_reader_fetches_https_url_without_api_key():
     factory = lambda **kwargs: httpx.AsyncClient(
         transport=httpx.MockTransport(handler), **kwargs
     )
-    reader = JinaReaderClient(client_factory=factory)
+    reader = JinaReaderClient(
+        client_factory=factory,
+        resolve_host=lambda hostname, port: ["93.184.216.34"],
+    )
     result = asyncio.run(reader.read("https://example.org/article"))
 
     assert captured["url"] == "https://r.jina.ai/https://example.org/article"
@@ -159,7 +162,10 @@ def test_jina_reader_quota_limit_is_reported():
     factory = lambda **kwargs: httpx.AsyncClient(
         transport=httpx.MockTransport(handler), **kwargs
     )
-    reader = JinaReaderClient(client_factory=factory)
+    reader = JinaReaderClient(
+        client_factory=factory,
+        resolve_host=lambda hostname, port: ["93.184.216.34"],
+    )
     with pytest.raises(ResearchQuotaExhausted):
         asyncio.run(reader.read("https://example.org/article"))
 
@@ -171,7 +177,10 @@ def test_jina_reader_caps_extracted_content():
     factory = lambda **kwargs: httpx.AsyncClient(
         transport=httpx.MockTransport(handler), **kwargs
     )
-    reader = JinaReaderClient(client_factory=factory)
+    reader = JinaReaderClient(
+        client_factory=factory,
+        resolve_host=lambda hostname, port: ["93.184.216.34"],
+    )
     with pytest.raises(Exception, match="supera il limite"):
         asyncio.run(reader.read("https://example.org/article"))
 
@@ -185,3 +194,60 @@ def test_jina_reader_is_disabled_until_all_approval_flags_are_set():
         "SUPERIA_JINA_READER_TERMS_APPROVED": "true",
     }
     assert JinaReaderClient(environ=env).enabled is True
+
+
+
+def test_jina_reader_rejects_hostname_resolving_to_private_ip_before_request():
+    called = False
+
+    def handler(request):
+        nonlocal called
+        called = True
+        return httpx.Response(200, text="unexpected")
+
+    factory = lambda **kwargs: httpx.AsyncClient(
+        transport=httpx.MockTransport(handler), **kwargs
+    )
+    reader = JinaReaderClient(
+        client_factory=factory,
+        resolve_host=lambda hostname, port: ["93.184.216.34", "10.0.0.8"],
+    )
+    with pytest.raises(ValueError, match="indirizzo non pubblico"):
+        asyncio.run(reader.read("https://example.org/article"))
+    assert called is False
+
+
+def test_jina_reader_rejects_unresolvable_hostname_before_request():
+    called = False
+
+    def handler(request):
+        nonlocal called
+        called = True
+        return httpx.Response(200, text="unexpected")
+
+    factory = lambda **kwargs: httpx.AsyncClient(
+        transport=httpx.MockTransport(handler), **kwargs
+    )
+
+    def fail_resolution(hostname, port):
+        raise OSError("DNS unavailable")
+
+    reader = JinaReaderClient(client_factory=factory, resolve_host=fail_resolution)
+    with pytest.raises(ValueError, match="non è risolvibile"):
+        asyncio.run(reader.read("https://example.org/article"))
+    assert called is False
+
+
+def test_jina_reader_does_not_follow_redirects():
+    def handler(request):
+        return httpx.Response(302, headers={"Location": "https://127.0.0.1/admin"})
+
+    factory = lambda **kwargs: httpx.AsyncClient(
+        transport=httpx.MockTransport(handler), **kwargs
+    )
+    reader = JinaReaderClient(
+        client_factory=factory,
+        resolve_host=lambda hostname, port: ["93.184.216.34"],
+    )
+    with pytest.raises(Exception, match="non è riuscita"):
+        asyncio.run(reader.read("https://example.org/article"))
