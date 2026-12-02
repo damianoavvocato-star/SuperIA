@@ -859,4 +859,31 @@ data: {}
             }
         }
     }
+    @Test
+    fun freeResearchClientsRejectPlainHttpBeforeNetwork() {
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { OnlineResearchClient.searchWeb(OnlineConnectionConfig("http://example.test", "token"), "ricerca prova") }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { OnlineResearchClient.searchScholarly(OnlineConnectionConfig("http://example.test", "token"), "ricerca prova") }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { OnlineResearchClient.readUrl(OnlineConnectionConfig("http://example.test", "token"), "https://example.org") }
+        }
+    }
+
+    @Test
+    fun freeResearchClientsRequirePairedDeviceCredentials() {
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { OnlineResearchClient.searchWeb(OnlineConnectionConfig("https://example.test", ""), "ricerca prova") }
+        }
+    }
+
+    @Test
+    fun freeResearchClientsRejectTooShortQueriesBeforeNetwork() {
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { OnlineResearchClient.searchScholarly(OnlineConnectionConfig("https://example.test", "token"), "x") }
+        }
+    }
+
 }
