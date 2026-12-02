@@ -38,5 +38,5 @@ jobs:
       - name: Run backend tests
         working-directory: services/api
         env:
-          PYTHONPATH: .
+          PYTHONPATH: src
         run: uv run pytest -q tests
