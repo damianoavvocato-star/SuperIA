@@ -98,3 +98,11 @@ Il limite globale è condiviso nel database e quindi protegge più dispositivi c
 - Il client richiede token dispositivo, accetta soltanto backend HTTPS, non segue redirect, limita le risposte a 64 KiB e non contiene chiavi provider.
 - Le funzioni remote restano dipendenti dal backend HTTPS/database e dalle attestazioni gratuite; Tavily e Jina sono disabilitati per default. OpenAlex usa solo API keyless con budget interno.
 - Aggiunti test JVM per i controlli preventivi HTTPS, credenziali e query; test/build Android non ancora eseguiti. Nessun APK creato.
+
+
+## Crossref e Wikipedia italiana — 2 dicembre 2026
+- Crossref: aggiunta ricerca bibliografica tramite REST API pubblica anonima, senza account, API key o pagamento. SuperIA usa esclusivamente il pool Public, senza `mailto` inventato e senza Metadata Plus; query limitate a una richiesta al secondo globalmente, 5/minuto per dispositivo, 5 risultati e risposta upstream massima 64 KiB. HTTP 429 viene rispettato con pausa.
+- Wikipedia: aggiunta ricerca nell'enciclopedia italiana tramite API pubblica MediaWiki, User-Agent identificativo, massimo 8 richieste/minuto globali (margine sotto il limite anonimo documentato di 10/minuto), 5/minuto per dispositivo, massimo 5 voci e risposta 64 KiB. Rispettare `Retry-After` e robot/API policy.
+- Android: aggiunte azioni Crossref e Wikipedia nel pannello Ricerca, risultati con titolo, riferimenti e link; i risultati non vengono inseriti automaticamente nel prompt.
+- Test mock per gli adapter, 429, headers senza chiavi e route autenticate; test Android di validazione input. Nessuna chiamata live, nessun account/chiave, nessun pagamento.
+- Crossref REST API: https://www.crossref.org/documentation/retrieve-metadata/rest-api/ e https://www.crossref.org/documentation/retrieve-metadata/rest-api/access-and-authentication/ . Wikimedia rate limits: https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits e REST API policies: https://www.mediawiki.org/wiki/API:REST_API/Policies .
