@@ -245,8 +245,13 @@ class JinaReaderClient:
             raise ValueError("URL non valida.")
         parsed = urlsplit(url)
         hostname = (parsed.hostname or "").lower().rstrip(".")
+        try:
+            port = parsed.port
+        except ValueError as exc:
+            raise ValueError("Porta URL non valida.") from exc
         if (
             parsed.scheme != "https"
+            or port not in {None, 443}
             or not hostname
             or parsed.username
             or parsed.password
