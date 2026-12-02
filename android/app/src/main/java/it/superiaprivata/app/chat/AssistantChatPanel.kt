@@ -151,6 +151,7 @@ fun AssistantChatPanel(
     var scholarlyResearchResults by remember { mutableStateOf<List<ScholarlyResearchHit>>(emptyList()) }
     var crossrefResearchResults by remember { mutableStateOf<List<ReferenceResearchHit>>(emptyList()) }
     var wikipediaResearchResults by remember { mutableStateOf<List<WikipediaResearchHit>>(emptyList()) }
+    var arxivResearchResults by remember { mutableStateOf<List<ArxivResearchHit>>(emptyList()) }
     var readResearchContent by remember { mutableStateOf<String?>(null) }
     var attachedDocumentContext by remember { mutableStateOf<String?>(null) }
     var attachmentStatus by remember { mutableStateOf<String?>(null) }
@@ -339,6 +340,14 @@ fun AssistantChatPanel(
                                     finally { researchBusy = false }
                                 }
                             }) { Text("Wikipedia") }
+                            OutlinedButton(enabled = onlineConfigured && !researchBusy && !generating && researchQuery.trim().length >= 3, onClick = {
+                                scope.launch {
+                                    researchBusy = true; researchError = null; readResearchContent = null
+                                    try { arxivResearchResults = OnlineResearchClient.searchArxiv(OnlineConnectionConfig(pairedEndpoint, backendToken), researchQuery) }
+                                    catch (error: Exception) { researchError = error.message ?: "Ricerca arXiv non riuscita." }
+                                    finally { researchBusy = false }
+                                }
+                            }) { Text("arXiv") }
                         }
 
                         OutlinedTextField(value = researchUrl, onValueChange = { researchUrl = it }, modifier = Modifier.fillMaxWidth(), label = { Text("URL HTTPS da leggere") }, singleLine = true)
@@ -373,6 +382,15 @@ fun AssistantChatPanel(
                                 Text(hit.title.ifBlank { "Pubblicazione senza titolo" }, style = MaterialTheme.typography.titleSmall)
                                 Text(listOfNotNull(hit.year?.toString(), hit.authors.joinToString(", ").takeIf { it.isNotBlank() }, hit.detail.takeIf { it.isNotBlank() }).joinToString(" · "), style = MaterialTheme.typography.labelSmall)
                                 Text("Citazioni: ${hit.citedByCount}", style = MaterialTheme.typography.labelSmall)
+                                hit.url?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+                            }
+                        }
+
+                        arxivResearchResults.forEach { hit ->
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(hit.title.ifBlank { "Preprint senza titolo" }, style = MaterialTheme.typography.titleSmall)
+                                Text(listOfNotNull(hit.published.takeIf { it.isNotBlank() }, hit.authors.joinToString(", ").takeIf { it.isNotBlank() }, hit.arxivId.takeIf { it.isNotBlank() }).joinToString(" · "), style = MaterialTheme.typography.labelSmall)
+                                Text(hit.summary, style = MaterialTheme.typography.bodySmall)
                                 hit.url?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
                             }
                         }
