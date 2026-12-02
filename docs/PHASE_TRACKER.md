@@ -2304,3 +2304,13 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Tracker: `1c3dfaec5553df4ba2d463e49db4b1594421cee4` (questa annotazione è successiva).
 - Verifica successiva: `PRODUCTION_PROVIDER_ORDER` risulta `("cloudflare",)`; test di produzione verifica che Groq non sia configurabile quando viene usata l'allowlist reale.
 - I controlli GitHub combinati sui quattro commit hanno restituito `statuses: []`: al momento non è disponibile un esito CI verificabile per queste modifiche. Non dichiarare i test superati finché non compare un run concluso con successo.
+
+
+## Cloudflare: modello selezionato e cooldown capacità — 2 dicembre 2026
+- Selezionato `@cf/zai-org/glm-4.7-flash` come unico modello chat Cloudflare: scheda ufficiale multilingue, dialogo/instruction-following, contesto 131.072 token, reasoning/function calling e ZDR. È inferenza ospitata online, non un modello locale.
+- Ristretta la allowlist modello a GLM-4.7-Flash; Gemma 4 rimossa dalla allowlist per tenere un solo modello nella prima integrazione (nessun modello locale viene aggiunto).
+- Distinti gli errori Cloudflare 429: `3036` (quota giornaliera) resta disabilitato e richiede verifica manuale; `3040` (capacità temporaneamente esaurita) usa cooldown di 30 secondi o Retry-After valido, senza disabilitazione permanente; gli altri 429 restano fail-closed con disabilitazione manuale.
+- Aggiornati i test parametrizzati sia per chat sincrona sia per SSE: quota 3036 non viene ritentata e persiste dopo ricreazione router; capacità 3040 va in cooldown e non richiama Cloudflare durante il cooldown.
+- Non è stata automatizzata la riattivazione a mezzanotte: benché la pagina prezzi dichiari reset 00:00 UTC, l'issue ufficiale Cloudflare #34137 segnala casi reali in cui la quota non si è riattivata a mezzanotte. Resta verifica manuale per evitare retry incessanti.
+- Fonti: https://developers.cloudflare.com/workers-ai/models/glm-4.7-flash/ ; https://developers.cloudflare.com/workers-ai/platform/errors/ ; https://developers.cloudflare.com/workers-ai/platform/pricing/ ; https://github.com/cloudflare/cloudflare-docs/issues/34137 .
+- Nessun provider attivato o chiamato; nessuna chiave/account creati; nessun deploy o APK. CI da verificare.
