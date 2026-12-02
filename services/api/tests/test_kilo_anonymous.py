@@ -161,8 +161,8 @@ def test_stream_chat_emits_incremental_deltas_and_done_without_credentials():
 
 
 @pytest.mark.parametrize("body", [
-    b'data: {"choices":[{"delta":{"content":"test"}}]}\\n\\n',
-    b'data: [DONE]\\n\\n',
+    b'data: {"choices":[{"delta":{"content":"test"}}]}\n\n',
+    b'data: [DONE]\n\n',
 ])
 def test_stream_chat_fails_closed_when_stream_is_incomplete_or_empty(body):
     from app.providers.kilo_anonymous import KiloAnonymousClient
