@@ -647,7 +647,7 @@ class FreeOnlyRouter:
         import json
 
         binding = _WORKERS_AI_BINDING.get()
-        if binding is not None:
+        if binding is not None and self.environ.get("SUPERIA_FREE_ONLY", "").lower() == "true":
             if model is not None and model != f"cloudflare:{WORKERS_AI_BINDING_MODEL}":
                 raise NoFreeProviderAvailable(
                     "Il modello richiesto non è tra quelli gratuiti attualmente configurati."
@@ -830,7 +830,7 @@ class FreeOnlyRouter:
         model: str | None = None,
     ) -> dict[str, str]:
         binding = _WORKERS_AI_BINDING.get()
-        if binding is not None:
+        if binding is not None and self.environ.get("SUPERIA_FREE_ONLY", "").lower() == "true":
             if model is not None and model != f"cloudflare:{WORKERS_AI_BINDING_MODEL}":
                 raise NoFreeProviderAvailable(
                     "Il modello richiesto non è tra quelli gratuiti attualmente configurati."
