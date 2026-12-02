@@ -442,7 +442,10 @@ class OpenAlexResearchClient:
             if not isinstance(item, dict):
                 continue
             authors = []
-            for authorship in item.get("authorships", [])[:5]:
+            raw_authorships = item.get("authorships")
+            if not isinstance(raw_authorships, list):
+                raw_authorships = []
+            for authorship in raw_authorships[:5]:
                 author = authorship.get("author") if isinstance(authorship, dict) else None
                 name = author.get("display_name") if isinstance(author, dict) else None
                 if isinstance(name, str) and name.strip():
