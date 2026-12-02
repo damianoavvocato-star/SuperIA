@@ -2,44 +2,53 @@
 
 Aggiornato: 2 dicembre 2026. Solo ricerca documentale e valutazione architetturale: nessun account o servizio attivato.
 
-## Decisione preliminare
+## Decisione preliminare aggiornata
 
-La strada da prototipare per prima è **Cloudflare Workers Free + Python Workers (FastAPI ASGI) + D1**. È l'unica combinazione esaminata in questo passaggio che può concentrare API HTTPS, database persistente, rate limit prima del router FastAPI e inferenza Workers AI su un piano gratuito con quote che si fermano quando esaurite.
+La combinazione più promettente da prototipare è:
 
-Non è ancora approvata per produzione: la compatibilità del codice attuale deve essere dimostrata con un prototipo locale/CI e test completi di streaming, persistenza e concorrenza.
+**Cloudflare Workers Free (edge + Python Worker/FastAPI) + Hyperdrive + Neon Free Postgres. D1 viene usato soltanto per il contatore anti-abuso del pairing.**
 
-## Cloudflare Workers Free
+Questo evita di riscrivere subito il livello di persistenza: Cloudflare documenta Hyperdrive per Python Workers e dichiara psycopg tra i driver PostgreSQL testati. Il codice SuperIA usa già PostgreSQL tramite psycopg. Non è ancora dimostrato che l'app FastAPI completa sia compatibile con il runtime, né che rispetti il limite CPU Free.
 
-- Prezzo del piano Workers Free: 0; Cloudflare dichiara che si può iniziare senza carta.
-- Limiti pubblicati: 100.000 richieste al giorno, 10 ms di CPU per invocazione e 128 MB di memoria.
-- Il sottodominio `workers.dev` viene assegnato all'account e consente di iniziare senza acquistare o configurare un dominio proprio. Cloudflare lo indica per progetti personali/hobby e non per servizi business-critical.
+## Cloudflare Workers Free e Python Workers
+
+- Workers Free: 100.000 richieste al giorno, 10 ms CPU per richiesta, 128 MB RAM e 50 subrequests per richiesta.
 - Il piano Free è soggetto a limiti giornalieri; non si deve abilitare Workers Paid, billing o spesa automatica.
+- FastAPI è documentato come supportato tramite ASGI.
+- Python Workers e Hyperdrive in Python sono indicati dalla documentazione come funzionalità Beta.
+- Rischio fondamentale: 10 ms CPU è un limite stretto. FastAPI, validazione Pydantic, crittografia e parsing possono superarlo; i tempi di attesa su rete/DB non contano come CPU, ma il lavoro Python sì. Il runtime può tollerare sforamenti occasionali, non un carico costantemente sopra il limite.
+- Prima di considerare questa soluzione adatta, occorre misurare CPU e startup con il backend reale e verificare le richieste chat SSE. Se il backend supera stabilmente 10 ms, Workers Free non è un hosting affidabile per questo progetto: non si passa a Workers Paid.
 
-## Python Workers e FastAPI
+## Database principale: Neon Free tramite Hyperdrive
 
-Cloudflare documenta ufficialmente l'esecuzione di FastAPI tramite ASGI su Python Workers. I binding Cloudflare sono accessibili da Python tramite FFI verso JavaScript.
+Neon dichiara un piano Free continuativo:
+- 100 CU-hours per progetto al mese;
+- 1 GB Postgres per progetto;
+- 5 GB di trasferimento pubblico per progetto al mese;
+- compute che va in scale-to-zero dopo 5 minuti senza attività;
+- 6 ore di cronologia di ripristino; backup pianificati non inclusi;
+- se si esauriscono compute o trasferimento, il compute viene sospeso fino al reset o a un upgrade; superare lo storage blocca le scritture. Non viene effettuato un addebito automatico sul piano Free.
+- Neon dichiara che il piano Free non richiede carta di credito.
 
-Questo rende possibile mantenere le route FastAPI e valutare una migrazione graduale, ma non significa che l'attuale backend funzioni senza modifiche: l'entrypoint ASGI, l'accesso alle variabili d'ambiente/segreti, il logging, le dipendenze e lo streaming SSE vanno verificati nel runtime.
+Hyperdrive è incluso nel piano Cloudflare Free e documenta:
+- supporto a Python Workers e driver PostgreSQL, inclusi psycopg;
+- pooling gestito delle connessioni;
+- massimo circa 20 connessioni verso il database per configurazione nel piano Free;
+- limite di 100.000 query al giorno nel piano Workers Free;
+- timeout connessioni origin inattive di 10 minuti.
 
-## D1 come database persistente
+### Compatibilità ancora da dimostrare
 
-Quote Workers Free pubblicate per D1:
-- 5 milioni di righe lette al giorno;
-- 100.000 righe scritte al giorno;
-- 500 MB per singolo database, 5 GB complessivi per account;
-- massimo 10 database sul piano Free;
-- le query vengono rifiutate quando si raggiungono i limiti Free; i dati restano memorizzati e le quote si resettano secondo il periodo indicato da Cloudflare;
-- nessun costo di egress D1.
+- La documentazione Hyperdrive elenca psycopg come driver supportato, ma richiede una connessione costruita con i valori del binding HYPERDRIVE; il backend deve ricevere questi parametri per-request senza usare variabili globali condivise tra richieste.
+- Cloudflare avverte che le operazioni DB sincrone in Python Workers devono essere serializzate con un asyncio.Lock. L'attuale backend apre/chiude connessioni sincrone in funzioni condivise; serve un adattamento controllato o un percorso asincrono, più test di concorrenza. Non basta sostituire una variabile URL.
+- Il Free tier Neon non garantisce disponibilità continua: il database può dormire e riattivarsi alla prima query; il ripristino automatico dopo esaurimento compute avviene al reset del periodo. Nessun SLA o backup pianificato nel Free.
+- Per l'uso in Italia va selezionata una regione database UE quando si crea il progetto, se disponibile per il piano/account.
 
-**Incompatibilità da risolvere:** l'attuale `DatabaseConnection` usa chiamate sincrone compatibili con `sqlite3`/PostgreSQL. D1 è un binding JavaScript asincrono: non è possibile impostare semplicemente un URL SQLite. Occorre un adattatore dedicato, con query parametrizzate, transazioni/batch atomici e test che riproducano:
-- pairing e revoca token;
-- rate limiting condiviso;
-- idempotenza e lease dei messaggi;
-- concorrenza e recupero dopo riavvio;
-- budget ricerca e stato provider;
-- cifratura AES-GCM e replay delle risposte.
+## D1 soltanto per il rate limit edge
 
-D1 è single-threaded per database; query e batch devono essere brevi e indicizzati. Il limite di 500 MB per database richiede retention e limiti di crescita espliciti.
+D1 non viene più considerato il database principale del backend. È usato dal Worker JavaScript edge per un solo contatore di pairing, con un record per hash IP.
+
+Quote Free pubblicate: 5 milioni righe lette/giorno, 100.000 righe scritte/giorno, 500 MB per database e 5 GB complessivi. Al superamento delle quote le operazioni vengono rifiutate; il filtro pairing fallisce chiuso con HTTP 503. Il Worker usa una singola scrittura atomica per tentativo.
 
 ## Rate limiting del pairing
 
@@ -47,7 +56,7 @@ Il WAF Free ufficiale consente una sola regola di rate limiting: match basato su
 
 Cloudflare offre anche un Rate Limiting binding per Workers, ma la documentazione lo definisce approssimativo e separato per località Cloudflare; le richieste possono superare la soglia mentre i contatori si aggiornano. Non va usato come unica difesa contro il brute force del pairing.
 
-**Prototipo richiesto:** un controllo IP globale e persistente su D1, eseguito nel Worker prima dell'inoltro a FastAPI. La chiave deve derivare dall'header IP fornito da Cloudflare, mai da un header liberamente impostabile dal client. Il contatore deve aggiornarsi atomicamente; in caso di D1 non disponibile, errore o quota esaurita, il pairing deve fallire chiuso. I test devono provare che le richieste oltre soglia vengano rifiutate prima che il codice FastAPI di pairing venga eseguito.
+**Prototipo realizzato:** il Worker services/cloudflare-edge applica già il controllo IP su D1 prima dell'inoltro. Restano da verificare D1 reale, header IP nel runtime e HTTP 429/503 dopo deployment autorizzato.
 
 ## Workers AI
 
@@ -61,19 +70,25 @@ Render Postgres Free scade dopo 30 giorni, non offre backup e il Web Service Fre
 
 ## Sequenza tecnica successiva
 
-1. Creare un prototipo isolato Python Worker/FastAPI senza segreti né deployment.
-2. Verificare l'accesso a D1 dal runtime Python e realizzare un adattatore minimo asincrono.
-3. Portare prima le tabelle e i test di pairing/rate-limit; verificare atomicità e fail-closed.
-4. Portare registro idempotenza e lease, quindi il router AI e il budget provider.
-5. Verificare streaming SSE, cancellazione, timeout, limiti CPU e risposta parziale.
-6. Eseguire CI backend e Worker locale; nessun test live su provider.
-7. Solo dopo esito positivo rivalutare il deployment, che resta subordinato ad autorizzazione esplicita.
+1. Creare un prototipo isolato Python Worker/FastAPI con Hyperdrive e Neon, senza segreti né deployment.
+2. Adattare l'iniezione per-request dei parametri Hyperdrive e serializzare in sicurezza le operazioni psycopg sincrone, oppure progettare la migrazione async.
+3. Verificare schema, pairing, token, rate limit, idempotenza e lease su PostgreSQL compatibile.
+4. Verificare FastAPI/ASGI, crittografia, dipendenze e streaming SSE nel runtime Python Workers.
+5. Misurare CPU per richiesta: se supera stabilmente i 10 ms del piano Free, scartare il runtime senza passare a pagamento.
+6. Testare Neon scale-to-zero, risveglio, esaurimento CU/egress e blocco delle scritture a storage pieno.
+7. Eseguire CI backend e Worker locale; nessun test live su provider.
+8. Solo dopo esito positivo rivalutare il deployment, che resta subordinato ad autorizzazione esplicita.
 
 ## Fonti ufficiali
 
 - Cloudflare Workers Free: https://www.cloudflare.com/plans/developer-platform/
 - Limiti Workers: https://developers.cloudflare.com/workers/platform/limits/
 - Python Workers: https://developers.cloudflare.com/workers/languages/python/
+- Hyperdrive Python Workers/psycopg: https://developers.cloudflare.com/hyperdrive/examples/python-workers/
+- Hyperdrive limiti: https://developers.cloudflare.com/hyperdrive/platform/limits/
+- Hyperdrive pricing: https://developers.cloudflare.com/workers/platform/pricing/
+- Neon Free plan: https://github.com/neondatabase/website/blob/main/content/faqs/free-plan-limits-and-quotas.md
+- Neon Free plan update: https://neon.com/blog/neon-free-plan-1-gb-per-project
 - FastAPI su Python Workers: https://developers.cloudflare.com/workers/languages/python/packages/fastapi/
 - Python FFI e binding: https://developers.cloudflare.com/workers/languages/python/ffi/
 - D1 prezzi: https://developers.cloudflare.com/d1/platform/pricing/
@@ -114,3 +129,12 @@ Render Postgres Free scade dopo 30 giorni, non offre backup e il Web Service Fre
 - Il limite è una finestra fissa, quindi può consentire un burst al confine tra due finestre. È una prima protezione anti-brute-force, non un sistema anti-bot completo.
 - Il rate limit D1 consuma una scrittura per tentativo; se D1 raggiunge la quota o non è disponibile, il pairing si blocca in modo sicuro.
 - Nessun deploy, nessun account/secret/database creato, nessun provider contattato, nessun APK.
+
+
+## Revisione architettura DB — Neon + Hyperdrive — 2 dicembre 2026
+- Nuova evidenza ufficiale: Cloudflare Hyperdrive supporta Python Workers e documenta psycopg tra i driver PostgreSQL testati. Il backend SuperIA usa già psycopg, quindi Neon+Hyperdrive può preservare il modello PostgreSQL attuale e risulta preferibile a una migrazione immediata di tutte le tabelle su D1.
+- Neon Free pubblica 100 CU-hours/mese, 1 GB storage/progetto, 5 GB egress/mese, scale-to-zero dopo 5 minuti, compute sospeso al raggiungimento del budget e scritture bloccate a storage pieno; il piano Free è dichiarato senza carta. Nessun upgrade o pagamento automatico deve essere attivato.
+- Hyperdrive Free: 100.000 query/giorno e circa 20 connessioni origin per configurazione. Python Workers e Hyperdrive in Python sono Beta.
+- Rischio bloccante: Workers Free consente 10 ms CPU per richiesta. FastAPI/Pydantic/crypto potrebbero superare la soglia; va misurato nel runtime reale. Se supera stabilmente il limite, questa strada non è adatta al piano Free.
+- Cloudflare indica che le operazioni DB sincrone Python devono essere serializzate con asyncio.Lock; l'adattamento per-request dei parametri Hyperdrive e la concorrenza del backend sono ancora da implementare e testare.
+- Decisione architetturale aggiornata: Neon+Hyperdrive candidato per DB principale; D1 rimane soltanto il contatore del Worker edge pairing già prototipato. Nessun account, DB, Hyperdrive, secret o deployment è stato creato.
