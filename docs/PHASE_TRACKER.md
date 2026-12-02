@@ -2442,3 +2442,10 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Corretto un test Android preesistente: la connessione fittizia del test di cancellazione SSE non dichiarava `Content-Type: text/event-stream`, quindi il client la rifiutava prima di raggiungere la lettura bloccata. La fixture ora dichiara il tipo SSE corretto.
 - La CI backend del commit fixture `122159ab` è riuscita; CI Android per lo stesso commit è ancora in esecuzione (run 46853185765). I precedenti workflow Android hanno rilevato quel difetto di fixture, non errori di compilazione delle nuove schermate.
 - Nessun APK creato, nessun servizio esterno contattato dal vivo, nessuna quota consumata.
+
+
+### CI Android completata per la ricerca arXiv — 2 dicembre 2026
+- Workflow Android fast checks completato con successo sul commit `122159ab590ec034fa4c606bc794ee327ed72a1d`, run `46853185765`.
+- Il workflow include `Run Android unit tests` concluso con successo dopo la correzione della fixture SSE. Le integrazioni Android Crossref/Wikipedia/arXiv sono quindi compilate e la suite JVM è superata nel commit verificato.
+- Workflow backend sullo stesso commit completato con successo (run `46853185945`). I test specifici arXiv backend sono passati anche nei run `46853082022` e `46853096540`.
+- Restano da fare deployment HTTPS/database, pairing con un dispositivo, almeno un provider LLM gratuito effettivamente autorizzato e test end-to-end su telefono. Nessun APK creato.
