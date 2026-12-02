@@ -1,6 +1,6 @@
 # Registro operativo delle fasi — SuperIA
 
-Aggiornato: 1 dicembre 2026
+Aggiornato: 2 dicembre 2026
 Ambito: esclusivamente il repository SuperIA. Questo registro separa codice presente, test CI, collaudo reale e rilascio.
 
 ## Verifica emulatore Android — 26 novembre 2026
@@ -2329,3 +2329,16 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - CI run 46816836344 e 46817047894 ha individuato un test API obsoleto: `test_provider_endpoint_reports_safe_operational_state` cercava ancora Groq nell'elenco runtime, causando StopIteration. Il run 46817047894 riportava 232 test superati e 1 fallito; il fallimento era il test non aggiornato, non un errore dell'adapter Cloudflare.
 - Aggiornato `services/api/tests/test_api.py` per configurare Cloudflare con GLM-4.7 Flash e verificare lo stato operativo senza esporre la chiave: commit `34eaaf137a4571fb50fcb5a4cdfb419d143528fb`.
 - Nuovo Backend tests run `46817161856` sul commit di correzione avviato; esito ancora in corso al momento dell'annotazione. Non dichiarare la suite superata fino a `completed/success`.
+
+
+## Ampliamento di tutte le capacità AI gratuite — 2 dicembre 2026
+- Nuova decisione utente: è accettabile che i prompt e le risposte siano usati dai provider per addestrare o migliorare i modelli; la condizione essenziale è che SuperIA resti gratuita al 100%.
+- La gratuità è definita come costo totale zero: niente carta, billing, abbonamenti, acquisti, ricariche, overage o passaggio automatico a pagamento. Quote gratuite limitate sono ammesse solo con hard-stop e fallback verso un altro servizio già approvato. Vietato aggirare quote o termini.
+- Creato `docs/FREE_AI_EXPANSION_PLAN.md`: catalogo delle capacità da coprire (chat, ragionamento, ricerca web, fonti, documenti, OCR, RAG, immagini, audio, voce, traduzione, video, programmazione, dati, calcoli, agenti, automazioni, 3D, didattica, funzioni specialistiche e accessibilità), classi di gratuità, gate di ammissione e piano d'integrazione.
+- Aggiornato `docs/AI_CATALOG.md`: le regole storiche local-first sono sostituite dalla priorità online-only e dal nuovo criterio economico; Gemma e LLM locali restano esclusi.
+- Prima ricognizione Cloudflare: il catalogo ufficiale mostra modelli per chat, embeddings/reranking, traduzione, ASR, TTS, visione, classificazione e generazione immagini; il catalogo non dimostra che ogni modello sia incluso nella quota Free. Ogni modello va verificato singolarmente. La quota di 10.000 Neurons/giorno è condivisa e deve essere protetta da hard-stop.
+- Google pubblica quote gratuite per alcune API (Vision, Speech, Text-to-Speech, Translation, Video Intelligence e Natural Language), ma carta/billing e condizioni per l'account/area devono essere verificate prima di qualunque integrazione. Gemini Free non viene riattivato in Italia/EEA in assenza di una base contrattuale valida.
+- La suite backend del run GitHub Actions `46817161856`, commit `34eaaf137a4571fb50fcb5a4cdfb419d143528fb`, è stata verificata: job `test` concluso `success`; pytest backend superato.
+- Nessun provider/account/chiave attivato, nessuna chiamata live o quota consumata, nessun deploy, database remoto o APK creato.
+- Fonti ufficiali: https://developers.cloudflare.com/workers-ai/models/ ; https://developers.cloudflare.com/workers-ai/platform/pricing/ ; https://ai.google.dev/gemini-api/docs/pricing ; https://ai.google.dev/gemini-api/terms ; https://cloud.google.com/use-cases/free-ai-tools .
+- Commit piano: `f39fbfd660ad749f7a869ac728e48f7a8c6f06c1`.
