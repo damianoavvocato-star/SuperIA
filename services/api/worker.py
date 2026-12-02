@@ -49,23 +49,18 @@ _WORKER_ENV_BINDINGS = _STATIC_ENV_BINDINGS + tuple(
 
 
 def _install_worker_environment(env):
-    """Temporarily expose Worker bindings to legacy os.environ-based modules."""
-    previous = {name: os.environ.get(name) for name in _WORKER_ENV_BINDINGS}
+    """Install immutable Worker environment bindings for the isolate lifetime.
+
+    Streaming ASGI generators may continue after asgi.fetch has created the
+    response body. Keep these deployment-wide values available until the
+    isolate is recycled; they are not request- or user-specific.
+    """
     for name in _WORKER_ENV_BINDINGS:
         value = getattr(env, name, None)
         if value is None:
             os.environ.pop(name, None)
         else:
             os.environ[name] = str(value)
-    return previous
-
-
-def _restore_worker_environment(previous):
-    for name, value in previous.items():
-        if value is None:
-            os.environ.pop(name, None)
-        else:
-            os.environ[name] = value
 
 
 class Default(WorkerEntrypoint):
@@ -79,7 +74,7 @@ class Default(WorkerEntrypoint):
             )
 
         async with _DATABASE_REQUEST_LOCK:
-            previous_environment = _install_worker_environment(self.env)
+            _install_worker_environment(self.env)
             token = None
             ai_token = None
             ai_binding = getattr(self.env, "AI", None)
@@ -100,4 +95,3 @@ class Default(WorkerEntrypoint):
                     reset_hyperdrive_config(token)
                 if ai_token is not None:
                     reset_workers_ai_binding(ai_token)
-                _restore_worker_environment(previous_environment)
