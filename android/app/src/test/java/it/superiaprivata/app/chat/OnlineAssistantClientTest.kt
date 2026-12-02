@@ -683,6 +683,7 @@ class OnlineAssistantClientTest {
             }
             override fun getOutputStream() = ByteArrayOutputStream()
             override fun getResponseCode(): Int = 200
+            override fun getContentType(): String = "text/event-stream; charset=utf-8"
             override fun getInputStream(): InputStream = object : InputStream() {
                 override fun read(): Int {
                     readStarted.countDown()
