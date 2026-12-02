@@ -40,16 +40,15 @@ Su richiesta dell'utente, non generare, assemblare, firmare o pubblicare APK int
 La roadmap in 16 fasi (0–15) è in docs/ROADMAP.md; il registro operativo aggiornato e la checklist per il completamento della chat online sono in docs/PHASE_TRACKER.md. La migrazione online-only è descritta in docs/ONLINE_ONLY_MIGRATION_PLAN.md.
 
 ## Avvio prototipo backend
-Requisiti: Python 3.11+.
+Requisiti: Python 3.13+ e uv.
 
 ```bash
 cd services/api
-python -m venv .venv
-# Windows: .venv\Scripts\activate
-# Linux/macOS: source .venv/bin/activate
-pip install -r requirements-dev.txt
-uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+uv sync --group local
+uv run uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
+
+Per eseguire i test backend: `uv sync --group test` e poi `uv run pytest -q tests`. Le dipendenze runtime e i gruppi di sviluppo sono dichiarati in `services/api/pyproject.toml`, usato anche da Python Workers.
 
 Interfaccia: http://127.0.0.1:8000 — API docs: http://127.0.0.1:8000/docs
 
