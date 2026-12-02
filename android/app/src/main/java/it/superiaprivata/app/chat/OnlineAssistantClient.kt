@@ -547,6 +547,118 @@ object OnlineAssistantClient {
 
 
 
+    /**
+     * Anonymous, zero-account chat path. AI Horde's OpenAI-compatible front
+     * accepts its published anonymous key; it has no paid fallback and no retries.
+     * Prompts are processed by volunteer workers, so callers must disclose this.
+     */
+    suspend fun streamAnonymousHorde(
+        messages: List<ChatPromptMessage>,
+        onDelta: suspend (String) -> Unit,
+    ): String = withContext(Dispatchers.IO) {
+        require(messages.isNotEmpty() && messages.size <= 60) {
+            "La conversazione deve contenere da 1 a 60 messaggi."
+        }
+        require(messages.all { it.role in setOf("system", "user", "assistant") && it.content.isNotBlank() }) {
+            "La conversazione contiene un ruolo o un messaggio non valido."
+        }
+        require(messages.sumOf { it.content.length } <= ChatPromptBuilder.MAX_TOTAL_PROMPT_CHARACTERS) {
+            "La conversazione supera il limite complessivo di 32.000 caratteri."
+        }
+
+        val modelsConnection = (URL(AI_HORDE_MODELS_URL).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            instanceFollowRedirects = false
+            connectTimeout = 20_000
+            readTimeout = 30_000
+            setRequestProperty("Authorization", "Bearer $AI_HORDE_ANONYMOUS_KEY")
+            setRequestProperty("Accept", "application/json")
+        }
+        val modelsCancellation = registerDisconnectOnCancellation(currentCoroutineContext().job, modelsConnection)
+        val modelId = try {
+            val status = modelsConnection.responseCode
+            if (status !in 200..299) {
+                val detail = modelsConnection.errorStream?.use { readBoundedHttpErrorBody(it) }.orEmpty()
+                throw IllegalStateException(
+                    if (status == 429) "AI Horde ha temporaneamente raggiunto il limite per le richieste anonime. Riprova più tardi."
+                    else "Catalogo dei modelli AI Horde non disponibile (HTTP $status)."
+                )
+            }
+            val raw = modelsConnection.inputStream.use { input ->
+                val output = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(4096)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    require(total <= 64 * 1024) { "Il catalogo AI Horde supera il limite consentito." }
+                    output.write(buffer, 0, count)
+                }
+                output.toString(Charsets.UTF_8.name())
+            }
+            selectFirstHordeChatModel(raw)
+        } finally {
+            modelsCancellation.dispose()
+            modelsConnection.disconnect()
+        }
+
+        val connection = (URL(AI_HORDE_CHAT_URL).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            instanceFollowRedirects = false
+            connectTimeout = 20_000
+            readTimeout = 180_000
+            doOutput = true
+            setRequestProperty("Authorization", "Bearer $AI_HORDE_ANONYMOUS_KEY")
+            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            setRequestProperty("Accept", "text/event-stream")
+        }
+        val cancellationHandle = registerDisconnectOnCancellation(currentCoroutineContext().job, connection)
+        try {
+            val messageArray = JSONArray()
+            messages.forEach { message ->
+                messageArray.put(JSONObject().put("role", message.role).put("content", message.content))
+            }
+            val body = JSONObject()
+                .put("model", modelId)
+                .put("messages", messageArray)
+                .put("stream", true)
+                .put("max_tokens", 512)
+                .put("temperature", 0.7)
+                .toString().toByteArray(Charsets.UTF_8)
+            connection.outputStream.use { it.write(body) }
+            val status = connection.responseCode
+            if (status !in 200..299) {
+                val detail = connection.errorStream?.use { readBoundedHttpErrorBody(it) }.orEmpty()
+                throw IllegalStateException(
+                    when (status) {
+                        401, 403 -> "AI Horde non ha accettato la richiesta anonima."
+                        429 -> "Limite anonimo AI Horde temporaneamente raggiunto. Nessun altro account o servizio a pagamento verrà usato."
+                        503 -> "Nessun modello gratuito AI Horde è disponibile in questo momento. Riprova più tardi."
+                        else -> "Richiesta AI Horde non riuscita (HTTP $status)."
+                    }
+                )
+            }
+            val contentType = connection.contentType?.substringBefore(';')?.trim()
+            require(contentType.equals("text/event-stream", ignoreCase = true)) {
+                "AI Horde ha restituito un formato inatteso: è richiesto uno stream SSE."
+            }
+            connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+                consumeOpenAiChatSse(reader) { piece ->
+                    withContext(kotlinx.coroutines.Dispatchers.Main) { onDelta(piece) }
+                }
+            }
+        } finally {
+            cancellationHandle.dispose()
+            connection.disconnect()
+        }
+    }
+
+    private const val AI_HORDE_ANONYMOUS_KEY = "0000000000"
+    private const val AI_HORDE_MODELS_URL = "https://oai.aihorde.net/v1/models"
+    private const val AI_HORDE_CHAT_URL = "https://oai.aihorde.net/v1/chat/completions"
+
+
 
 internal fun extractJsonStringField(payload: String, field: String): String? {
     val key = "\"${field}\""
