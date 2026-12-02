@@ -2560,3 +2560,13 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Hyperdrive disponibile sul piano Workers Free: 100.000 query DB/giorno, reset UTC 00:00; superata la quota, le query successive falliscono (hard-stop). Egress gratuito.
 - Neon Free + Hyperdrive Free sono compatibili come percorso PostgreSQL gratuito; query cache-hit contano comunque nella quota.
 - Nessun binding Hyperdrive reale o progetto Neon attivato. Fonti ufficiali Cloudflare pricing/limits verificate.
+
+
+## Conferma build Worker dopo regole ignore — 2 dicembre 2026
+- Aggiunto `services/api/.wranglerignore` per escludere l'ambiente virtuale host e i test dal pacchetto, mantenendo i moduli Pyodide necessari al runtime.
+- Cloudflare SuperIA API runtime tests run 46867357927 SUCCESS sul commit a14b134391d6114893a74fa206157a0e609378bc.
+- Il test ha caricato 17 route FastAPI, inizializzato gli store PostgreSQL effimeri tramite Hyperdrive locale e verificato lo stream JavaScript ReadableStream → Python/Pyodide → FastAPI SSE.
+- Dry-run Wrangler: Total Upload 29.515,64 KiB (28,82 MiB non compresso), gzip 7,21 MiB; sotto il limite Free di 64 MiB.
+- Backend tests run 46867358030 SUCCESS sullo stesso commit.
+- Il precedente superamento dei 64 MiB era relativo a una build precedente al riordino src; non è un limite attuale del pacchetto.
+- Nessun deploy, nessun account/secret/DB reale creato, nessuna inferenza AI live o quota consumata. Il limite CPU remoto Workers Free (10 ms) resta da verificare.
