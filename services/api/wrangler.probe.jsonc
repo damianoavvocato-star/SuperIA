@@ -7,6 +7,15 @@
   "workers_dev": true,
   "vars": {
     "SUPERIA_ENVIRONMENT": "production",
-    "SUPERIA_DATABASE_URL": "postgresql://hyperdrive.invalid/superia"
+    "SUPERIA_DATABASE_URL": "postgresql://hyperdrive.invalid/superia",
+    "SUPERIA_ADMIN_TOKEN": "local-ci-admin-token-not-for-deployment",
+    "SUPERIA_CHAT_IDEMPOTENCY_KEY": "local-ci-idempotency-secret-32-chars",
+    "SUPERIA_FREE_ONLY": "true"
+  },
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "00000000000000000000000000000000"
+    }
   }
 }
