@@ -1,12 +1,19 @@
-"""Offline runtime probe for the Workers AI ReadableStream-to-Python bridge."""
+"""Offline end-to-end ASGI probe for the Workers AI ReadableStream bridge."""
 
+import json
+
+from fastapi import FastAPI
+from fastapi.responses import StreamingResponse
 from js import ReadableStream, Uint8Array
 from pyodide.ffi import create_proxy, to_js
-from workers import Response, WorkerEntrypoint
+from workers import WorkerEntrypoint, asgi
 
 from app.providers.free_router import (
     WORKERS_AI_BINDING_MODEL,
+    _WORKERS_AI_BINDING,
     _stream_workers_ai_binding,
+    bind_workers_ai_binding,
+    reset_workers_ai_binding,
 )
 
 _CHUNKS = (
@@ -33,13 +40,28 @@ class _FakeWorkersAI:
         return ReadableStream.new({"start": _STREAM_START})
 
 
+app = FastAPI()
+
+
+@app.get("/")
+async def stream_probe():
+    async def body():
+        # Resolve the ContextVar during generator iteration, not when the
+        # response object is created. This detects premature Worker cleanup.
+        binding = _WORKERS_AI_BINDING.get()
+        async for event in _stream_workers_ai_binding(
+            binding,
+            [{"role": "user", "content": "Probe SSE"}],
+        ):
+            yield "data: " + json.dumps(event, ensure_ascii=False) + "\\n\\n"
+
+    return StreamingResponse(body(), media_type="text/event-stream")
+
+
 class Default(WorkerEntrypoint):
     async def fetch(self, request):
-        events = [
-            event
-            async for event in _stream_workers_ai_binding(
-                _FakeWorkersAI(),
-                [{"role": "user", "content": "Probe SSE"}],
-            )
-        ]
-        return Response.json(events)
+        token = bind_workers_ai_binding(_FakeWorkersAI())
+        try:
+            return await asgi.fetch(app, request.js_object, self.env)
+        finally:
+            reset_workers_ai_binding(token)
