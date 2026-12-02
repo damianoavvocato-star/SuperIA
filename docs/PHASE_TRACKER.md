@@ -2314,3 +2314,12 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Non è stata automatizzata la riattivazione a mezzanotte: benché la pagina prezzi dichiari reset 00:00 UTC, l'issue ufficiale Cloudflare #34137 segnala casi reali in cui la quota non si è riattivata a mezzanotte. Resta verifica manuale per evitare retry incessanti.
 - Fonti: https://developers.cloudflare.com/workers-ai/models/glm-4.7-flash/ ; https://developers.cloudflare.com/workers-ai/platform/errors/ ; https://developers.cloudflare.com/workers-ai/platform/pricing/ ; https://github.com/cloudflare/cloudflare-docs/issues/34137 .
 - Nessun provider attivato o chiamato; nessuna chiave/account creati; nessun deploy o APK. CI da verificare.
+
+
+### Riferimenti Cloudflare e verifica — 2 dicembre 2026
+- Router gestione errore capacità `3040`: `3dc7bd045d1d5c4e4070d8817a90715df9b99e50`.
+- Test cooldown `3040` per SSE e chat sincrona: `d92e128f28d23ade01e0cfaad10fe6928a2b1b27`.
+- Allowlist modello GLM-4.7 Flash: `b4c7a0946e50997ade05e41e6fd364d4606c58ee`.
+- Test allowlist GLM-4.7 Flash e rifiuto Gemma 4: `988a5f1d1779cbaf15744116d7c5243e02f635f9`.
+- Audit: `f662d258298f481cfc4ac015c9152d07e6a967af`; tracker: `44e7b80f8b5c9445bda4da2e3e5bd4949c646155`.
+- Verifica GitHub combined status sui sei commit: `statuses: []` in tutti i casi; nessun esito CI disponibile al momento. I file aggiornati su `main` sono stati riletti e le modifiche chiave risultano presenti; i test non vanno considerati eseguiti.
