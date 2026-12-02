@@ -90,6 +90,13 @@ class RevokeDeviceRequest(BaseModel):
     device_id: str = Field(min_length=36, max_length=36)
 
 
+class ResearchSearchRequest(BaseModel):
+    query: str = Field(min_length=3, max_length=400)
+    max_results: int = Field(default=5, ge=1, le=5)
+    topic: str = Field(default="general", pattern="^(general|news|finance)$")
+    time_range: str | None = Field(default=None, pattern="^(day|week|month|year)$")
+
+
 app = FastAPI(
     title="SuperIA API",
     version="0.4.0",
