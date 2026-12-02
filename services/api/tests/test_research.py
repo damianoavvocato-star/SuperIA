@@ -173,3 +173,14 @@ def test_jina_reader_caps_extracted_content():
     reader = JinaReaderClient(client_factory=factory)
     with pytest.raises(Exception, match="supera il limite"):
         asyncio.run(reader.read("https://example.org/article"))
+
+
+def test_jina_reader_is_disabled_until_all_approval_flags_are_set():
+    reader = JinaReaderClient(environ={})
+    assert reader.enabled is False
+    env = {
+        "SUPERIA_JINA_READER_APPROVED_FREE": "true",
+        "SUPERIA_JINA_READER_NO_API_KEY": "true",
+        "SUPERIA_JINA_READER_TERMS_APPROVED": "true",
+    }
+    assert JinaReaderClient(environ=env).enabled is True
