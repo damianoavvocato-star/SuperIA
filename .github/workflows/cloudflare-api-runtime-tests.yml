@@ -6,6 +6,8 @@ on:
     paths:
       - "services/api/app/**"
       - "services/api/worker.py"
+      - "services/api/ai_stream_probe.py"
+      - "services/api/wrangler.ai-stream-probe.toml"
       - "services/api/pyproject.toml"
       - "services/api/wrangler*.jsonc"
       - ".github/workflows/cloudflare-api-runtime-tests.yml"
@@ -83,3 +85,28 @@ jobs:
           status=$(curl --silent --show-error --max-time 10 -o /tmp/superia-api-readiness.json -w "%{http_code}" http://127.0.0.1:8789/api/v1/readiness -H "authorization: Bearer local-ci-admin-token-not-for-deployment")
           test "$status" = "503"
           python -c 'import json; d=json.load(open("/tmp/superia-api-readiness.json")); assert d["database"] == "ok"; assert d["device_auth"] == "ok"; assert d["chat_idempotency"] == "ok"; assert d["shared_stores"] == "ok"; assert d["provider_configuration"] == "none_configured"; print("Hyperdrive local PostgreSQL stores initialized successfully")'
+      - name: Test JavaScript ReadableStream bridge for Workers AI SSE
+        working-directory: services/api
+        shell: bash
+        run: |
+          set -euo pipefail
+          uv run pywrangler dev --config wrangler.ai-stream-probe.toml --ip 127.0.0.1 --port 8790 > /tmp/superia-ai-stream-probe.log 2>&1 &
+          worker_pid=$!
+          trap 'kill "$worker_pid" 2>/dev/null || true' EXIT
+          ready=0
+          for attempt in $(seq 1 60); do
+            if ! kill -0 "$worker_pid" 2>/dev/null; then
+              cat /tmp/superia-ai-stream-probe.log
+              exit 1
+            fi
+            if curl --silent --fail --max-time 2 http://127.0.0.1:8790/ >/tmp/superia-ai-stream-events.json; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          if [ "$ready" -ne 1 ]; then
+            cat /tmp/superia-ai-stream-probe.log
+            exit 1
+          fi
+          python -c 'import json; d=json.load(open("/tmp/superia-ai-stream-events.json")); assert [x.get("text") for x in d if x["event"] == "delta"] == ["Risposta ", "in streaming"]; assert d[-1]["event"] == "done"; print("Pyodide ReadableStream SSE bridge passed")'
