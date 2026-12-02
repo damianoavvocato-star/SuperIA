@@ -8,7 +8,6 @@ on:
       - "services/api/src/worker.py"
       - "services/api/src/ai_stream_probe.py"
       - "services/api/wrangler.ai-stream-probe.toml"
-      - "services/api/.wranglerignore"
       - "services/api/pyproject.toml"
       - "services/api/wrangler*.jsonc"
       - ".github/workflows/cloudflare-api-runtime-tests.yml"
