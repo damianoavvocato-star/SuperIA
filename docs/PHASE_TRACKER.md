@@ -2536,3 +2536,11 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Backend tests run 46864439344 SUCCESS sullo stesso commit.
 - Corretto il ciclo di vita delle variabili d'ambiente Worker: i valori immutabili di deployment vengono mantenuti nell'isolate, perché il corpo SSE può essere eseguito dopo la creazione della Response. Non sono valori specifici dell'utente o della singola richiesta.
 - Questa è una prova locale Pyodide/ASGI con binding AI simulato; nessuna inferenza Workers AI reale, nessuna quota consumata e nessun test su Cloudflare remoto.
+
+
+## Hosting PostgreSQL gratuito — Neon Free idoneo, non attivato — 2 dicembre 2026
+- Audit ufficiale: piano Free permanente, $0 e senza carta; 100 CU-hours/progetto/mese, 1 GB storage, 5 GB egress, 10 branch, max 2 CU, scale-to-zero dopo 5 minuti.
+- Hard-stop documentato: compute sospeso al raggiungimento di CU-hours o egress fino al mese successivo; storage oltre il limite blocca nuove scritture. Nessun passaggio automatico al piano a pagamento.
+- Neon è compatibile con il percorso PostgreSQL/Hyperdrive già implementato. Regione UE da scegliere prima della creazione del progetto.
+- Escluso Neon AI Gateway perché richiede carta e crediti prepagati.
+- Nessun account/progetto/secret/DB creato o attivato. Prossimo gate hosting: dry-run bundle Workers, verifica limite CPU Free 10 ms, poi solo con autorizzazione esplicita collegare Neon e Hyperdrive reali.
