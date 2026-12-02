@@ -21,14 +21,17 @@ Assistente AI personale e modulare, con client Android nativo e inferenza esclus
 - La continuità del contesto è un primo incremento implementato, ma va ancora collaudata end-to-end con backend e provider online reali.
 
 ### Backend e provider
-- Prototipo FastAPI in services/api, con autenticazione Bearer per dispositivo, pairing, revoca, endpoint chat e stato operativo dei provider.
-- Router free-only per Gemini, Groq, Cohere, Z.AI, Synap, OpenRouter e Cloudflare Workers AI; i provider sono disabilitati per default e richiedono approvazioni e credenziali esplicite. SambaNova è escluso.
-- Nessun backend pubblico, database di produzione, segreto di produzione o provider AI è attualmente attivato.
-- Runtime Cloudflare Python verificato localmente: l'app FastAPI reale carica 17 route; senza Hyperdrive le API protette rispondono 503. Il binding PostgreSQL Hyperdrive è predisposto ma non configurato, quindi la chat non è ancora online.
-- Il backend serializza temporaneamente le richieste nel Worker per usare psycopg sincrono in sicurezza; uno stream SSE lungo blocca altre richieste fino al completamento. Questo limite deve essere valutato prima del deployment.
-- Il flag di conferma pairing non sostituisce un rate limiter: occorre configurare e verificare il rate limiting IP effettivo sul gateway/WAF prima dell'esposizione pubblica.
-- In produzione serve un database persistente. Non usare SQLite su filesystem temporanei come /tmp.
-
+- Backend FastAPI in services/api/src/app e entrypoint Cloudflare Python in services/api/src/worker.py.
+- Unico candidato LLM attualmente ammesso nel router di produzione: binding nativo Cloudflare Workers AI con @cf/zai-org/glm-4.7-flash; nessuna API key nell'app o nel backend. Il router è free-only e sospende il provider quando la quota gratuita finisce o il modello richiede un piano a pagamento.
+- Streaming AI collegato al parser SSE. Il bridge JavaScript ReadableStream → Pyodide → FastAPI StreamingResponse è verificato in CI con binding simulato; nessuna inferenza reale eseguita.
+- Il Worker API di produzione ha workers_dev=false e non è esposto direttamente. L'unico Worker pubblico previsto è superia-pairing-edge, che limita POST /api/v1/device/pair a 5 tentativi per IP ogni 10 secondi tramite D1 e inoltra al backend via Service Binding.
+- Edge guard test superati: concorrenza, HTTP 429/Retry-After, IP pseudonimizzato con HMAC, D1 fail-closed, secret mancante/corto e pass-through delle altre route. Worker edge non ancora distribuito.
+- Runtime CI locale: 17 route FastAPI, PostgreSQL effimero tramite Hyperdrive, SSE bridge e configurazione CPU 10 ms superati. Dry-run bundle 28,82 MiB, sotto il limite di 64 MiB. Non è una prova su Cloudflare remoto.
+- Neon Free è il candidato PostgreSQL; nessun progetto Neon, D1, Hyperdrive o account Cloudflare è stato creato/attivato. La configurazione Hyperdrive contiene ancora il segnaposto per il database ID.
+- Il binding AI reale viene classificato da Wrangler come risorsa remote e richiede un token Cloudflare per la prova locale/deploy; non è stato creato o fornito alcun token. La CI usa un binding mock e non consuma quota.
+- Gate ancora aperti: misurare il CPU time reale su Cloudflare Free (10 ms/invocazione), collegare Neon/Hyperdrive/D1 reali, verificare Service Binding e pairing edge in ambiente remoto, eseguire un'inferenza autorizzata e test end-to-end su Android.
+- Nessun backend pubblico, database persistente o provider AI è attualmente attivato. Nessun APK generato.
+  
 ## Blocco APK — vincolante
 Su richiesta dell'utente, non generare, assemblare, firmare o pubblicare APK intermedi. Il workflow Android deve eseguire soltanto test unitari, senza assembleDebug, assembleRelease o upload di artefatti APK. L'APK definitivo sarà prodotto una sola volta, dopo che tutte le funzioni necessarie alla chat online saranno implementate e verificate end-to-end.
 
