@@ -20,16 +20,18 @@ Consentire alla schermata principale di provare una chat online gratuita anche q
 - Aggiunti test JVM per selezione modello, catalogo malformato, parser SSE, marker `[DONE]`, errori provider, interruzione stream e validazione input.
 
 ## Verifiche e limiti
-- La prima esecuzione Android CI (run 46965667342 e 46965695825) ha trovato riferimenti non qualificati alle costanti/helper SSE condivisi. La correzione è stata committata in `ffc2b5b4e5ac0d1ec6c7e08f3f2a116007fb23cc`.
-- Sono stati aggiunti ulteriori test e corretta la selezione dei record malformati nel catalogo.
-- La prima correzione dei riferimenti SSE è stata seguita da una revisione manuale dei test; corretto anche un errore di parentesi nel test del limite prompt. GitHub non ha restituito nuove run associate ai commit successivi; quindi la compilazione/test aggiornati non sono ancora confermati da CI. Non dichiarare la microfase validata.
-- La rete del runtime di sviluppo non risolve host esterni; non è stato possibile eseguire qui una richiesta live verso AI Horde.
-- Nessuna risposta AI reale è stata ancora ricevuta da SuperIA. Il catalogo live, il formato reale del flusso e la disponibilità di worker vanno verificati da Android/CI con rete abilitata.
-- AI Horde è un servizio volontario: priorità anonima bassa, disponibilità variabile e operatori worker possono elaborare/vedere i prompt. Non è adatto a contenuti riservati.
+- Android fast checks run [46967110014](https://github.com/damianoavvocato-star/SuperIA/actions/runs/46967110014): **SUCCESS** sul commit `d4f18126a54512158733debc0d5bfb9a4a03c5ee`; unit test Android superati. Backend tests run [46967109808](https://github.com/damianoavvocato-star/SuperIA/actions/runs/46967109808): **SUCCESS** sullo stesso commit.
+- Corretto il test SSE che costruiva un separatore di riga letterale invece del newline reale; commit `d4f18126a54512158733debc0d5bfb9a4a03c5ee`.
+- Aggiornato il probe per usare esattamente il front OpenAI-compatible dell'app (`GET /v1/models`, `POST /v1/chat/completions`, Bearer anonimo e stream SSE), non l'API nativa differente. Commit probe `86f1e243df985ef77aa2158a20a066d49a08e0a8`.
+- Prova live a singolo turno [46969204298](https://github.com/damianoavvocato-star/SuperIA/actions/runs/46969204298): **SUCCESS**, modello `koboldcpp/LFM3-1.7B-Q8_0.gguf`, risposta non vuota `SUPER`.
+- Prova live a due turni [46969293525](https://github.com/damianoavvocato-star/SuperIA/actions/runs/46969293525): **SUCCESS**. Due richieste distinte allo stesso modello; la seconda ha ricevuto la cronologia con messaggio utente iniziale, risposta AI del primo turno e nuovo messaggio utente. Risposte osservate: `Ciao!` e `SECON`. Questo dimostra che il servizio ha restituito due risposte e accettato il contesto della prima nella seconda richiesta; non dimostra ancora una sessione Android eseguita sul telefono.
+- Il probe è stato limitato a due invii, senza retry, rotazione di identità/IP o fallback a pagamento. I test offline del probe sono passati (6 test) nella run 46969293525.
+- Limite importante: il test live è un smoke test GitHub Actions che riproduce il contratto HTTP/SSE dell'app, non un test dell'interfaccia Android né del dispositivo Realme C75. La risposta del modello può essere breve o incompleta; la qualità e la stabilità vanno ancora verificate dal client Android.
+- AI Horde è un servizio volontario: priorità anonima bassa, disponibilità variabile e operatori worker possono elaborare i prompt. Non inviare password o dati riservati.
 - Nessun deploy backend, nessun account Cloudflare/Neon richiesto, nessun APK creato.
 
 ## Prossimo gate
-1. Ottenere una run Android CI valida sul commit aggiornato.
-2. Verificare su rete reale il catalogo AI Horde e una singola richiesta innocua di prova.
-3. Verificare prima risposta e seconda risposta nella stessa conversazione.
-4. Soltanto dopo il superamento dei primi tre punti sarà consentito creare l'APK.
+1. Eseguire il client Android reale contro il front AI Horde e verificare una prima risposta visibile nell'interfaccia.
+2. Inviare un secondo messaggio dalla stessa schermata e verificare che la cronologia precedente venga mantenuta e che arrivi una seconda risposta.
+3. Verificare gestione di 429/503, risposta vuota/interrotta e messaggio privacy senza ricorrere a provider a pagamento.
+4. Soltanto dopo la prova Android reale dei primi due punti sarà consentito creare l'APK per il test sul Realme C75.
