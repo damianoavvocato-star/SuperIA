@@ -1605,13 +1605,16 @@ def test_workers_ai_binding_quota_exhaustion_disables_provider(tmp_path):
                 async for _ in router.stream_chat([{"role": "user", "content": "Riprova"}]):
                     pass
             assert len(binding.calls) == 1
-            assert router.provider_status() == [{
+            cloudflare_status = next(
+                item for item in router.provider_status() if item["id"] == "cloudflare"
+            )
+            assert cloudflare_status == {
                 "id": "cloudflare",
                 "enabled": True,
                 "available": False,
                 "state": "disabled",
                 "cooldown_seconds": 0,
-            }]
+            }
         finally:
             reset_workers_ai_binding(token)
 
