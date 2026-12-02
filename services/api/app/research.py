@@ -5,6 +5,8 @@ import ipaddress
 import json
 import math
 import os
+import socket
+import asyncio
 from contextlib import closing
 from datetime import datetime, timezone
 from typing import Callable
@@ -227,9 +229,18 @@ class JinaReaderClient:
         *,
         environ: dict[str, str] | None = None,
         client_factory: Callable[..., httpx.AsyncClient] = httpx.AsyncClient,
+        resolve_host: Callable[[str, int], list[str]] | None = None,
     ) -> None:
         self.environ = os.environ if environ is None else environ
         self.client_factory = client_factory
+        self.resolve_host = resolve_host or self._resolve_host
+
+    @staticmethod
+    def _resolve_host(hostname: str, port: int) -> list[str]:
+        return list({
+            item[4][0]
+            for item in socket.getaddrinfo(hostname, port, type=socket.SOCK_STREAM)
+        })
 
     @property
     def enabled(self) -> bool:
@@ -266,9 +277,31 @@ class JinaReaderClient:
         if address is not None and not address.is_global:
             raise ValueError("Gli indirizzi IP non pubblici non sono consentiti.")
 
+        # Jina fetches the target URL on behalf of this backend. Reject hostnames
+        # that resolve to any non-global address, not just literal private IPs.
+        try:
+            resolved = await asyncio.wait_for(
+                asyncio.to_thread(self.resolve_host, hostname, port or 443),
+                timeout=5.0,
+            )
+        except (OSError, asyncio.TimeoutError) as exc:
+            raise ValueError("Il dominio dell'URL non è risolvibile in modo sicuro.") from exc
+        if not resolved:
+            raise ValueError("Il dominio dell'URL non è risolvibile in modo sicuro.")
+        try:
+            if any(not ipaddress.ip_address(item).is_global for item in resolved):
+                raise ValueError("Il dominio dell'URL risolve a un indirizzo non pubblico.")
+        except ValueError as exc:
+            if "non pubblico" in str(exc):
+                raise
+            raise ValueError("Il dominio dell'URL non è risolvibile in modo sicuro.") from exc
+
         endpoint = "https://r.jina.ai/" + url
         try:
-            async with self.client_factory(timeout=httpx.Timeout(20.0, connect=5.0)) as client:
+            async with self.client_factory(
+                timeout=httpx.Timeout(20.0, connect=5.0),
+                follow_redirects=False,
+            ) as client:
                 async with client.stream("GET", endpoint, headers={"Accept": "text/plain"}) as response:
                     if response.status_code == 429:
                         raise ResearchQuotaExhausted("Il limite gratuito di lettura URL è temporaneamente esaurito.")
