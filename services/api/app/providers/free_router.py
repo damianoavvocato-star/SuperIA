@@ -54,6 +54,102 @@ def _workers_ai_response_text(response: object) -> str:
     return content
 
 
+
+
+
+class _WorkersAIStreamResponse:
+    """Expose a JavaScript ReadableStream as the httpx-style byte iterator."""
+
+    def __init__(self, stream: object) -> None:
+        self.stream = stream
+
+    async def aiter_bytes(self):
+        reader = self.stream.getReader()
+        try:
+            while True:
+                result = await reader.read()
+                if result.done:
+                    break
+                chunk = result.value
+                if hasattr(chunk, "to_py"):
+                    chunk = chunk.to_py()
+                if isinstance(chunk, memoryview):
+                    chunk = chunk.tobytes()
+                elif isinstance(chunk, bytearray):
+                    chunk = bytes(chunk)
+                elif not isinstance(chunk, bytes):
+                    chunk = bytes(chunk)
+                if chunk:
+                    yield chunk
+        finally:
+            release = getattr(reader, "releaseLock", None)
+            if callable(release):
+                release()
+
+
+async def _stream_workers_ai_binding(binding: object, messages: list[dict[str, str]]):
+    """Stream OpenAI-compatible SSE chunks from the native Workers AI binding."""
+    import json
+
+    stream = await binding.run(
+        WORKERS_AI_BINDING_MODEL,
+        {
+            "messages": messages,
+            "stream": True,
+            "max_completion_tokens": 2048,
+        },
+    )
+    emitted = False
+    provider_done = False
+    provider_error: str | None = None
+    async for line in _iter_bounded_sse_lines(_WorkersAIStreamResponse(stream)):
+        if not line.startswith("data:"):
+            continue
+        data = line[5:].strip()
+        if not data:
+            continue
+        if data == "[DONE]":
+            provider_done = True
+            break
+        try:
+            payload = json.loads(data)
+        except (ValueError, TypeError):
+            continue
+        error = payload.get("error") if isinstance(payload, dict) else None
+        if error:
+            if isinstance(error, dict):
+                error = error.get("message") or error.get("code") or "errore non specificato"
+            provider_error = str(error)[:300]
+            continue
+        choices = payload.get("choices") or []
+        delta = choices[0].get("delta", {}) if choices else {}
+        piece = delta.get("content") if isinstance(delta, dict) else None
+        if isinstance(piece, list):
+            piece = "".join(
+                item.get("text", "") for item in piece
+                if isinstance(item, dict) and isinstance(item.get("text", ""), str)
+            )
+        if isinstance(piece, str) and piece:
+            emitted = True
+            yield {
+                "event": "delta",
+                "text": piece,
+                "provider": "cloudflare",
+                "model": WORKERS_AI_BINDING_MODEL,
+            }
+    if provider_error:
+        raise RuntimeError(provider_error)
+    if not provider_done:
+        raise RuntimeError("Workers AI stream ended without [DONE].")
+    if not emitted:
+        raise RuntimeError("Workers AI stream completed without text.")
+    yield {
+        "event": "done",
+        "provider": "cloudflare",
+        "model": WORKERS_AI_BINDING_MODEL,
+    }
+
+
 def _workers_ai_error_kind(error: Exception) -> str:
     detail = str(error).lower()
     code = str(_object_field(error, "code") or "")
@@ -562,22 +658,8 @@ class FreeOnlyRouter:
                     "Workers AI è temporaneamente disabilitato o in cooldown; nessun tentativo automatico verrà eseguito."
                 )
             try:
-                response = await binding.run(
-                    WORKERS_AI_BINDING_MODEL,
-                    {"messages": messages, "max_completion_tokens": 2048},
-                )
-                content = _workers_ai_response_text(response)
-                yield {
-                    "event": "delta",
-                    "text": content,
-                    "provider": "cloudflare",
-                    "model": WORKERS_AI_BINDING_MODEL,
-                }
-                yield {
-                    "event": "done",
-                    "provider": "cloudflare",
-                    "model": WORKERS_AI_BINDING_MODEL,
-                }
+                async for event in _stream_workers_ai_binding(binding, messages):
+                    yield event
                 return
             except Exception as exc:
                 kind = _workers_ai_error_kind(exc)
