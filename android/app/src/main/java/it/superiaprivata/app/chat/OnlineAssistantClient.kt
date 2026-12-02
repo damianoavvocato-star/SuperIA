@@ -632,6 +632,7 @@ internal suspend fun consumeSseEvents(
 data class WebResearchHit(val title: String, val url: String, val excerpt: String, val score: Double)
 data class ReferenceResearchHit(val title: String, val url: String?, val detail: String, val year: Int?, val authors: List<String>, val citedByCount: Int = 0)
 data class WikipediaResearchHit(val title: String, val url: String?, val extract: String)
+data class ArxivResearchHit(val title: String, val url: String?, val summary: String, val published: String, val authors: List<String>, val arxivId: String)
 data class ScholarlyResearchHit(
     val title: String,
     val doi: String,
@@ -723,6 +724,30 @@ object OnlineResearchClient {
                         year = if (item.has("year") && !item.isNull("year")) item.optInt("year") else null,
                         authors = authors.take(5),
                         citedByCount = item.optInt("cited_by_count", 0).coerceAtLeast(0)
+                    ))
+                }
+            }
+        }
+
+
+    suspend fun searchArxiv(config: OnlineConnectionConfig, query: String): List<ArxivResearchHit> =
+        withContext(Dispatchers.IO) {
+            require(query.trim().length in 3..300) { "La ricerca arXiv deve contenere da 3 a 300 caratteri." }
+            val response = post(config, "/api/v1/research/arxiv", JSONObject().put("query", query.trim()).put("max_results", 5))
+            val results = response.optJSONArray("results") ?: JSONArray()
+            buildList {
+                for (index in 0 until results.length()) {
+                    val item = results.optJSONObject(index) ?: continue
+                    val authorsJson = item.optJSONArray("authors") ?: JSONArray()
+                    val authors = (0 until authorsJson.length()).mapNotNull { authorsJson.optString(it).takeIf(String::isNotBlank) }
+                    val url = item.optString("url").takeIf { it.startsWith("https://") }
+                    add(ArxivResearchHit(
+                        title = item.optString("title").take(500),
+                        url = url,
+                        summary = item.optString("summary").take(2400),
+                        published = item.optString("published").take(40),
+                        authors = authors.take(5),
+                        arxivId = item.optString("arxiv_id").take(80)
                     ))
                 }
             }
