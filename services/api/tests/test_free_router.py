@@ -701,6 +701,63 @@ def test_cloudflare_daily_free_quota_exhaustion_disables_provider_until_manual_r
 
 
 
+@pytest.mark.parametrize("streaming", [False, True])
+def test_cloudflare_temporary_capacity_429_uses_cooldown_not_permanent_disable(tmp_path, streaming):
+    async def run():
+        env = free_env("cloudflare", "@cf/zai-org/glm-4.7-flash")
+        env["SUPERIA_PROVIDER_CLOUDFLARE_ACCOUNT_ID"] = "test-account"
+        calls = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            calls.append(request.url.host)
+            return httpx.Response(
+                429,
+                json={
+                    "success": False,
+                    "errors": [{
+                        "code": 3040,
+                        "message": "Capacity temporarily exceeded, please try again.",
+                    }],
+                },
+            )
+
+        transport = httpx.MockTransport(handler)
+
+        def client_factory(**kwargs):
+            return httpx.AsyncClient(transport=transport, **kwargs)
+
+        router = FreeOnlyRouter(
+            environ=env,
+            client_factory=client_factory,
+            state_db_path=str(tmp_path / f"cloudflare-capacity-{streaming}.sqlite3"),
+        )
+        messages = [{"role": "user", "content": "Ciao"}]
+        with pytest.raises(NoFreeProviderAvailable, match="capacità temporaneamente esaurita"):
+            if streaming:
+                _ = [item async for item in router.stream_chat(messages)]
+            else:
+                await router.chat(messages)
+
+        status = {item["id"]: item for item in router.provider_status()}
+        assert status["cloudflare"]["state"] == "cooldown"
+        assert status["cloudflare"]["available"] is False
+        assert status["cloudflare"]["cooldown_seconds"] > 0
+
+        second = FreeOnlyRouter(
+            environ=env,
+            client_factory=client_factory,
+            state_db_path=str(tmp_path / f"cloudflare-capacity-{streaming}.sqlite3"),
+        )
+        with pytest.raises(NoFreeProviderAvailable):
+            if streaming:
+                _ = [item async for item in second.stream_chat(messages)]
+            else:
+                await second.chat(messages)
+        assert calls == ["api.cloudflare.com"]
+
+    asyncio.run(run())
+
+
 @pytest.mark.parametrize(
     "model",
     [
