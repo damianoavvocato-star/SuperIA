@@ -166,7 +166,6 @@ COHERE_VERIFIED_FREE_MODELS = frozenset({"command-r7b-12-2024"})
 
 CLOUDFLARE_VERIFIED_FREE_MODELS = frozenset({
     "@cf/zai-org/glm-4.7-flash",
-    "@cf/google/gemma-4-26b-a4b-it",
 })
 
 ZAI_VERIFIED_FREE_MODELS = frozenset({
