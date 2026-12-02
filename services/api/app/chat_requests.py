@@ -9,7 +9,8 @@ import time
 import uuid
 from contextlib import closing
 
-from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from Crypto.Cipher import AES
+from Crypto.Random import get_random_bytes
 
 from app.database import connect_database
 
@@ -21,17 +22,21 @@ PROCESSING_LEASE_SECONDS = 2 * 60
 def _encrypt_response(content: str, secret: str) -> str:
     if not secret:
         raise ValueError("SUPERIA_CHAT_IDEMPOTENCY_KEY is required")
-    nonce = os.urandom(12)
+    nonce = get_random_bytes(12)
     key = hashlib.sha256(secret.encode("utf-8")).digest()
-    ciphertext = AESGCM(key).encrypt(nonce, content.encode("utf-8"), None)
-    return base64.urlsafe_b64encode(nonce + ciphertext).decode("ascii")
+    cipher = AES.new(key, AES.MODE_GCM, nonce=nonce, mac_len=16)
+    ciphertext, tag = cipher.encrypt_and_digest(content.encode("utf-8"))
+    return base64.urlsafe_b64encode(nonce + ciphertext + tag).decode("ascii")
 
 
 def _decrypt_response(value: str, secret: str) -> str:
     packed = base64.urlsafe_b64decode(value.encode("ascii"))
-    nonce, ciphertext = packed[:12], packed[12:]
+    if len(packed) < 28:
+        raise ValueError("Encrypted chat response is truncated")
+    nonce, ciphertext, tag = packed[:12], packed[12:-16], packed[-16:]
     key = hashlib.sha256(secret.encode("utf-8")).digest()
-    return AESGCM(key).decrypt(nonce, ciphertext, None).decode("utf-8")
+    cipher = AES.new(key, AES.MODE_GCM, nonce=nonce, mac_len=16)
+    return cipher.decrypt_and_verify(ciphertext, tag).decode("utf-8")
 
 
 def _connect(database_url: str):
