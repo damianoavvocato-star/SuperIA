@@ -7,6 +7,7 @@ on:
       - main
     paths:
       - 'scripts/probe_ai_horde_anonymous.py'
+      - '.github/workflows/ai-horde-anonymous-probe.yml'
 
 permissions:
   contents: read
