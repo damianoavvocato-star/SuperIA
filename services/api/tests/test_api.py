@@ -262,14 +262,15 @@ def test_provider_endpoint_reports_safe_operational_state(auth_environment, tmp_
     _, token_data = auth_environment
     env = {
         "SUPERIA_FREE_ONLY": "true",
-        "SUPERIA_PROVIDER_GROQ_APPROVED_FREE": "true",
-        "SUPERIA_PROVIDER_GROQ_NO_PAYMENT_METHOD": "true",
-        "SUPERIA_PROVIDER_GROQ_HARD_STOP": "true",
-        "SUPERIA_PROVIDER_GROQ_NO_FIAT_BILLING": "true",
-        "SUPERIA_PROVIDER_GROQ_DATA_POLICY_APPROVED": "true",
-        "SUPERIA_PROVIDER_GROQ_API_KEY": "must-never-be-returned",
-        "SUPERIA_PROVIDER_GROQ_MODEL": "openai/gpt-oss-120b",
-        "SUPERIA_PROVIDER_GROQ_FREE_MODEL_IDS": "openai/gpt-oss-120b",
+        "SUPERIA_PROVIDER_CLOUDFLARE_APPROVED_FREE": "true",
+        "SUPERIA_PROVIDER_CLOUDFLARE_NO_PAYMENT_METHOD": "true",
+        "SUPERIA_PROVIDER_CLOUDFLARE_HARD_STOP": "true",
+        "SUPERIA_PROVIDER_CLOUDFLARE_NO_FIAT_BILLING": "true",
+        "SUPERIA_PROVIDER_CLOUDFLARE_DATA_POLICY_APPROVED": "true",
+        "SUPERIA_PROVIDER_CLOUDFLARE_API_KEY": "must-never-be-returned",
+        "SUPERIA_PROVIDER_CLOUDFLARE_MODEL": "@cf/zai-org/glm-4.7-flash",
+        "SUPERIA_PROVIDER_CLOUDFLARE_FREE_MODEL_IDS": "@cf/zai-org/glm-4.7-flash",
+        "SUPERIA_PROVIDER_CLOUDFLARE_ACCOUNT_ID": "test-account",
     }
     router = FreeOnlyRouter(
         environ=env,
@@ -284,10 +285,10 @@ def test_provider_endpoint_reports_safe_operational_state(auth_environment, tmp_
         response = client.get("/api/v1/providers")
         assert response.status_code == 200
         payload = response.json()
-        groq = next(item for item in payload["providers"] if item["id"] == "groq")
-        assert groq["enabled"] is True
-        assert groq["available"] is True
-        assert groq["state"] == "ready"
+        cloudflare = next(item for item in payload["providers"] if item["id"] == "cloudflare")
+        assert cloudflare["enabled"] is True
+        assert cloudflare["available"] is True
+        assert cloudflare["state"] == "ready"
         assert "must-never-be-returned" not in response.text
         assert payload["paid_fallback"] is False
     finally:
