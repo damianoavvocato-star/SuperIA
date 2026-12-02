@@ -886,4 +886,16 @@ data: {}
         }
     }
 
+
+    @Test
+    fun crossrefAndWikipediaClientsValidateQueriesBeforeNetwork() {
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { OnlineResearchClient.searchCrossref(OnlineConnectionConfig("https://example.test", "token"), "x") }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { OnlineResearchClient.searchWikipedia(OnlineConnectionConfig("https://example.test", "token"), "x") }
+        }
+    }
+
+
 }
