@@ -1,5 +1,5 @@
 name = "superia-api-runtime-probe"
-main = "worker.py"
+main = "src/worker.py"
 compatibility_date = "2026-12-02"
 compatibility_flags = ["python_workers"]
 workers_dev = true
