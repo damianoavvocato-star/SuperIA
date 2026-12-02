@@ -30,6 +30,8 @@ class AIHordeAnonymousProbeTests(unittest.TestCase):
     def test_payload_matches_android_streaming_request(self):
         payload = build_chat_payload("test-model")
         self.assertEqual(payload["messages"], [{"role": "user", "content": PROMPT}])
+        continued = build_chat_payload("test-model", [{"role": "user", "content": "one"}, {"role": "assistant", "content": "two"}, {"role": "user", "content": "three"}])
+        self.assertEqual(len(continued["messages"]), 3)
         self.assertTrue(payload["stream"])
         self.assertEqual(payload["max_tokens"], 32)
         self.assertNotIn("horde", payload)
