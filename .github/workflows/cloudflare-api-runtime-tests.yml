@@ -118,5 +118,5 @@ jobs:
         run: |
           set -euo pipefail
           uv run pywrangler deploy --config wrangler.probe.toml --dry-run --outdir /tmp/superia-worker-bundle 2>&1 | tee /tmp/superia-worker-bundle.log
-          python -c 'import re; s=open("/tmp/superia-worker-bundle.log").read(); m=re.search(r"Total Upload:\\s*([0-9.]+)\\s*(KiB|MiB)", s); assert m, "Wrangler bundle size was not reported"; n=float(m.group(1)); size=n*(1024 if m.group(2)=="KiB" else 1024*1024); assert size <= 64*1024*1024, f"Worker bundle too large: {size} bytes"; print(f"Worker bundle size within 64 MiB: {size/1024/1024:.2f} MiB")'
+          python -c 'import re; s=open("/tmp/superia-worker-bundle.log").read(); m=re.search(r"Total Upload:\s*([0-9.]+)\s*(KiB|MiB)", s); assert m, "Wrangler bundle size was not reported"; n=float(m.group(1)); size=n*(1024 if m.group(2)=="KiB" else 1024*1024); assert size <= 64*1024*1024, f"Worker bundle too large: {size} bytes"; print(f"Worker bundle size within 64 MiB: {size/1024/1024:.2f} MiB")'
 
