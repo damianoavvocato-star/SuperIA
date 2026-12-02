@@ -2516,5 +2516,14 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Implementata risposta dal binding, esposizione del modello nella lista modelli e stato provider. Errore quota 3036 disabilita il provider fino a verifica manuale; 3040 applica cooldown; errore 5035/piano a pagamento disabilita senza upgrade.
 - Test mock risposta e hard-stop quota superati: Backend tests run 46862402088 SUCCESS sul commit 0ea08fe8ae5088ca715fc89d67233e7152e94abc.
 - Il runtime Worker con nuovo entrypoint è stato verificato in CI run 46862320016 SUCCESS; il binding AI è configurato ma non è stata inviata alcuna inferenza reale.
-- Limite attuale: il binding viene chiamato senza stream nativo e la risposta completa diventa un singolo delta SSE; collegare lo stream reale prima del gate online.
+- Streaming nativo integrato: il binding usa stream=true; il reader JS ReadableStream viene consumato da Python tramite Pyodide, i byte passano dal parser SSE con limite riga 64 KiB e i delta vengono inoltrati progressivamente. Richiesti [DONE] e almeno un delta non vuoto.
+- Test mock streaming SSE superati: Backend tests run 46862830768 SUCCESS sul commit 2351157c019e19ca81749c08eaa7469fcef6eabd.
+- Runtime Python Worker dopo la modifica superato: run 46862816252 SUCCESS sul commit fd8e5a5e4269363afe02eec370f46b4a8a6dc441. Il runtime test carica l'app completa ma non invoca il modello AI; la compatibilità live del flusso AI resta da verificare con autorizzazione esplicita e quota disponibile.
 - Nessun account, servizio, database o segreto creato/attivato; nessuna quota consumata; nessun deploy o APK.
+
+
+## Streaming Workers AI — 2 dicembre 2026
+- Implementato consumo del ReadableStream nativo del binding AI tramite reader.read() Python/Pyodide; i chunk sono convertiti in byte e passati al parser SSE già limitato a 64 KiB per riga.
+- SuperIA inoltra i delta progressivi e richiede terminatore [DONE] e testo non vuoto; flussi incompleti o errori provider restano retryable e non vengono salvati come completati.
+- Test simulati del parser/reader superati nel backend run 46862830768; runtime Python Worker completo superato run 46862816252. Nessuna inferenza live inviata, nessuna quota consumata.
+- Rimane da verificare il flusso contro il binding AI reale, solo dopo autorizzazione, e la compatibilità/tempo CPU su Cloudflare Free remoto.
