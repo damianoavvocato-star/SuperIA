@@ -536,3 +536,31 @@ Decisione di prodotto confermata dall'utente: SuperIA è destinata all'uso perso
 Correzione del router: il pool di produzione è ora limitato ai soli candidati condizionati Groq e Cloudflare. Gemini Free resta escluso per il vincolo EEA. Cohere, Synap, Z.AI e OpenRouter restano implementazioni adapter esercitate da test isolati, ma non possono essere selezionate dal pool di produzione finché l'idoneità non viene verificata e approvata. La presenza di codice o credenziali ambientali non costituisce approvazione.
 
 I test unitari mantengono una lista di adapter esclusivamente tramite fixture pytest; la allowlist di produzione è verificata separatamente. Nessun provider reale contattato, nessuna chiave o account creati, nessuna quota consumata, nessun servizio remoto attivato e nessun APK creato.
+
+
+## Ricognizione provider aggiuntivi e servizi di prova — 2 dicembre 2026
+
+Questa ricognizione distingue i provider con quota gratuita ricorrente dai servizi con crediti promozionali o prove a tempo. La presenza di un endpoint gratuito nel catalogo non dimostra che l'uso personale continuativo sia autorizzato, che non serva una carta o che il servizio si arresti prima di qualsiasi addebito.
+
+| Provider/servizio | Evidenza ufficiale aggiornata | Decisione per SuperIA personale |
+|---|---|---|
+| NVIDIA NIM API Catalog | Il catalogo mostra endpoint serverless gratuiti per sviluppo e modelli marcati Free Endpoint. I termini NVIDIA (20 agosto 2026) vietano l'elusione di quote e l'offerta/trasferimento della tecnologia a terzi senza autorizzazione; le promozioni possono terminare e possono applicarsi costi oltre i limiti. I limiti esatti e il requisito carta non sono pubblicati in modo sufficiente nelle pagine consultate. | **CANDIDATO DA VERIFICARE, NON ABILITATO.** Interessante per uso strettamente personale, ma prima servono verifica del modello/endpoint, limiti dell'account italiano, carta obbligatoria e hard-stop. Non usare come provider di produzione finché questi punti non sono confermati. |
+| Alibaba Cloud Model Studio | La quota gratuita iniziale è limitata alla regione Singapore, dura 90 giorni, varia per modello e dopo esaurimento/scadenza passa automaticamente a pay-as-you-go. La funzione Free Quota Only è disattivata per impostazione predefinita e va abilitata manualmente. La documentazione non certifica un'allocazione ricorrente permanente. | **ESCLUSO DALLA ROTAZIONE CONTINUA.** Eventuale prova temporanea solo se l'utente la autorizza e il blocco Free Quota Only viene verificato prima di qualsiasi chiamata; non creare account né attivare servizi in questa fase. |
+| Cerebras Inference | La documentazione dichiara $5 di crediti Free Trial con scadenza a 30 giorni; non esiste una quota gratuita permanente che si rinnova. Alla fine della prova le chiamate si fermano finché non vengono acquistati crediti. | **ESCLUSO**: prova una tantum, non un provider gratuito continuativo. |
+| SambaNova Cloud | La pagina ufficiale Plan and Billing richiede di aggiungere un metodo di pagamento e acquistare crediti per iniziare le richieste API. | **ESCLUSO**: incompatibile con il requisito senza carta/nessun pagamento. |
+| Mistral La Plateforme | La documentazione corrente indica che il piano Free consente l'uso di Vibe e Studio ma non le richieste API; le chiamate API falliscono con HTTP 402 finché non viene abilitato pay-as-you-go o un piano con API incluse. | **ESCLUSO** dalla rotazione API gratuita. |
+| Hugging Face Inference Providers | La pagina ufficiale dichiara che gli account Free non hanno crediti inclusi e devono acquistare crediti o passare a un piano a pagamento. | **ESCLUSO** dalla rotazione gratuita. |
+| GitHub Models | La documentazione ufficiale segnala che il servizio è stato ritirato integralmente il 30 luglio 2026, inclusi playground, catalogo e API. | **ESCLUSO**: servizio non più disponibile. |
+
+### Fonti primarie
+- NVIDIA NIM catalog: https://build.nvidia.com/explore/discover
+- NVIDIA Technology Access Terms (20 agosto 2026): https://developer.nvidia.com/legal/terms
+- Alibaba Model Studio free quota: https://www.alibabacloud.com/help/en/model-studio/new-free-quota
+- Cerebras rate limits / Free Trial: https://inference-docs.cerebras.ai/support/rate-limits
+- SambaNova plans: https://cloud.sambanova.ai/plans
+- Mistral usage limits: https://docs.mistral.ai/admin/billing-usage/usage-limits/
+- Hugging Face Inference Providers pricing: https://huggingface.co/docs/inference-providers/main/pricing
+- GitHub Models retirement: https://docs.github.com/en/github-models
+
+### Esito
+Nessun nuovo provider è stato aggiunto alla allowlist runtime. NVIDIA NIM resta l'unico nuovo candidato da verificare per un uso personale strettamente privato, ma non è ancora approvato. Le quote promozionali a tempo non sono state conteggiate come provider gratuiti ricorrenti. Nessun account o metodo di pagamento è stato aggiunto, nessuna chiave generata, nessuna chiamata API inviata e nessuna quota consumata.
