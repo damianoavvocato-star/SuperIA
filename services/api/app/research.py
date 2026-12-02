@@ -225,9 +225,20 @@ class JinaReaderClient:
     def __init__(
         self,
         *,
+        environ: dict[str, str] | None = None,
         client_factory: Callable[..., httpx.AsyncClient] = httpx.AsyncClient,
     ) -> None:
+        self.environ = os.environ if environ is None else environ
         self.client_factory = client_factory
+
+    @property
+    def enabled(self) -> bool:
+        required_flags = (
+            "SUPERIA_JINA_READER_APPROVED_FREE",
+            "SUPERIA_JINA_READER_NO_API_KEY",
+            "SUPERIA_JINA_READER_TERMS_APPROVED",
+        )
+        return all(self.environ.get(name, "").strip().lower() == "true" for name in required_flags)
 
     async def read(self, url: str) -> dict[str, object]:
         if not isinstance(url, str) or len(url) > 2048:
