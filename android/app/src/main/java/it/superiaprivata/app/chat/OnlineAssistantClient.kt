@@ -845,8 +845,9 @@ internal fun selectFirstHordeChatModel(raw: String): String {
     val models = root.optJSONArray("data")
         ?: throw IllegalStateException("Il catalogo AI Horde non contiene modelli.")
     for (index in 0 until models.length()) {
-        val id = models.optJSONObject(index)?.optString("id")?.trim().orEmpty()
-        if (id.isNotBlank() && id.length <= 256) return id
+        val id = models.optJSONObject(index)?.opt("id") as? String ?: continue
+        val normalized = id.trim()
+        if (normalized.isNotBlank() && normalized.length <= 256) return normalized
     }
     throw IllegalStateException("Nessun modello chat AI Horde è disponibile in questo momento.")
 }
