@@ -235,8 +235,6 @@ def test_reused_request_id_with_different_payload_is_rejected(tmp_path):
 def test_tampered_encrypted_replay_fails_closed(tmp_path):
     import sqlite3
 
-    from cryptography.exceptions import InvalidTag
-
     database = str(tmp_path / "tampered-replay.sqlite3")
     initialize_chat_request_store(database)
     secret = "tampered-replay-secret-at-least-32-characters"
@@ -261,7 +259,7 @@ def test_tampered_encrypted_replay_fails_closed(tmp_path):
             (replacement, "device-1", "tampered-request"),
         )
 
-    with pytest.raises(InvalidTag):
+    with pytest.raises(ValueError):
         claim_chat_request(database, "device-1", "tampered-request", payload_hash, secret)
 
 def test_concurrent_claims_only_grant_one_lease(tmp_path):
