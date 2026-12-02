@@ -2527,3 +2527,12 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - SuperIA inoltra i delta progressivi e richiede terminatore [DONE] e testo non vuoto; flussi incompleti o errori provider restano retryable e non vengono salvati come completati.
 - Test simulati del parser/reader superati nel backend run 46862830768; runtime Python Worker completo superato run 46862816252. Nessuna inferenza live inviata, nessuna quota consumata.
 - Rimane da verificare il flusso contro il binding AI reale, solo dopo autorizzazione, e la compatibilità/tempo CPU su Cloudflare Free remoto.
+
+
+## Verifica stream JS reale nel runtime Python Worker — 2 dicembre 2026
+- Cloudflare SuperIA API runtime tests run 46864439341 SUCCESS sul commit f68186c19bc8a374f2d32a447c093463f8030133.
+- Il test usa un JavaScript ReadableStream creato senza eval/dynamic code generation, lo legge dal Python Worker tramite Pyodide, lo inoltra attraverso una route FastAPI StreamingResponse e verifica due delta SSE e il terminatore done.
+- Il test verifica anche che il ContextVar del binding AI sia disponibile durante l'iterazione differita del body ASGI, dopo la creazione della Response.
+- Backend tests run 46864439344 SUCCESS sullo stesso commit.
+- Corretto il ciclo di vita delle variabili d'ambiente Worker: i valori immutabili di deployment vengono mantenuti nell'isolate, perché il corpo SSE può essere eseguito dopo la creazione della Response. Non sono valori specifici dell'utente o della singola richiesta.
+- Questa è una prova locale Pyodide/ASGI con binding AI simulato; nessuna inferenza Workers AI reale, nessuna quota consumata e nessun test su Cloudflare remoto.
