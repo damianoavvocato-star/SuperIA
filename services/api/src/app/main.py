@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 
 from app.device_auth import device_id_for_token, initialize_auth_store, issue_device_token, revoke_device_token, rotate_device_token
 from app.providers.free_router import FreeOnlyRouter, NoFreeProviderAvailable
+from app.providers.openrouter_device import OpenRouterDeviceAdapter
 from app.chat_requests import claim_chat_request, complete_chat_request, fail_chat_request, initialize_chat_request_store, refresh_chat_request_lease, request_payload_hash
 from app.schemas import ChatRequest
 from app.database import connect_database, validate_deployment_database_url
@@ -808,6 +809,16 @@ async def chat_stream(
     provider: FreeOnlyRouter = Depends(get_provider),
 ) -> StreamingResponse:
     database_url = _auth_database_path()
+    chat_provider = provider
+    # A linked OpenRouter account is scoped to this authenticated device. The
+    # adapter checks live model pricing on every request and never uses paid IDs.
+    try:
+        if has_provider_credential(database_url, device_id, "openrouter"):
+            chat_provider = OpenRouterDeviceAdapter(database_url, device_id)
+    except Exception:
+        # Missing/unavailable vault must not break already-configured anonymous
+        # providers; it must never expose or guess a stored credential.
+        chat_provider = provider
     try:
         allowed, retry_after, _ = consume_rate_limit(
             database_url,
@@ -897,7 +908,7 @@ async def chat_stream(
         final_provider = "free-only-router"
         completed = False
         try:
-            stream_iterator = provider.stream_chat(
+            stream_iterator = chat_provider.stream_chat(
                 [message.model_dump() for message in request.messages],
                 request.model,
             ).__aiter__()
