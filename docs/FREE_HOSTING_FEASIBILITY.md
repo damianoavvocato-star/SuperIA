@@ -84,3 +84,33 @@ Render Postgres Free scade dopo 30 giorni, non offre backup e il Web Service Fre
 - Rate Limiting binding Worker: https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/
 - workers.dev: https://developers.cloudflare.com/workers/configuration/routing/workers-dev/
 - Render Free: https://render.com/docs/free
+
+
+## Prototipo edge pairing realizzato — 2 dicembre 2026
+
+È stato aggiunto `services/cloudflare-edge`, un Worker indipendente che può stare davanti al backend attraverso un Service Binding:
+
+- intercetta esclusivamente `POST /api/v1/device/pair`;
+- applica una finestra fissa di 10 secondi e massimo 5 tentativi per IP;
+- usa un singolo UPSERT D1 con `RETURNING`, così incremento e decisione derivano dalla stessa scrittura atomica;
+- legge l'IP soltanto da `CF-Connecting-IP`, calcola un HMAC-SHA-256 con segreto server-side e non salva l'IP grezzo;
+- restituisce 429 con `Retry-After` oltre soglia;
+- restituisce 503 e non inoltra il pairing se manca l'IP, il binding, il segreto o se D1 fallisce;
+- inoltra le altre route senza consumare il contatore pairing;
+- include migrazione SQL e pulizia giornaliera delle righe hash inattive da 24 ore.
+
+### Test effettuati
+
+- 11 test Node locali superati, inclusi tentativi concorrenti simulati, reset finestra, 429, 503 fail-closed, assenza header IP, non persistenza IP grezzo e forwarding delle altre route.
+- La query UPSERT con `RETURNING` è stata eseguita anche contro SQLite locale: incremento progressivo e reset finestra verificati.
+- Questi test non sostituiscono un test con D1 reale né una prova di carico nel runtime Cloudflare.
+- Il workflow GitHub Actions dedicato è stato aggiunto; esito CI remoto non ancora acquisito.
+
+### Limiti residui
+
+- Il Service Binding `API` punta al nome previsto `superia-api`, ma il Worker backend non è ancora portato/deployato.
+- `database_id` è volutamente un segnaposto; non è stato creato alcun database D1.
+- `PAIRING_IP_HASH_SECRET` non è stato generato né configurato.
+- Il limite è una finestra fissa, quindi può consentire un burst al confine tra due finestre. È una prima protezione anti-brute-force, non un sistema anti-bot completo.
+- Il rate limit D1 consuma una scrittura per tentativo; se D1 raggiunge la quota o non è disponibile, il pairing si blocca in modo sicuro.
+- Nessun deploy, nessun account/secret/database creato, nessun provider contattato, nessun APK.
