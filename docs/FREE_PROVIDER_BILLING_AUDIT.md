@@ -266,3 +266,11 @@ Nessun provider aggiunto alla allowlist, nessun account/chiave attivato, nessuna
 - Non usare Neon AI Gateway: la pagina ufficiale dice che su Free richiede carta e acquisto di crediti prepagati. Non serve per SuperIA, che usa Workers AI binding.
 - Nessun progetto Neon creato, nessuna connessione o credenziale generata, nessun servizio attivato.
 - Fonte ufficiale: https://neon.com/pricing (sezioni Free, limiti, cosa accade quando si raggiungono i limiti e AI Gateway).
+
+
+### Esito dry-run bundle dopo src layout — 2 dicembre 2026
+- Primo tentativo root entrypoint: 65 MiB, sopra il limite 64 MiB.
+- Correzione: entrypoint e package sotto services/api/src; ambienti host e test restano fuori dal base_dir del Worker.
+- Wrangler dry-run CI run 46866943308: 29.515,64 KiB = 28,82 MiB non compresso; gzip 7,21 MiB. Bundle sotto il limite 64 MiB.
+- Test locale Worker e bridge SSE superati nello stesso run. Nessun deploy.
+- Rimane da verificare il CPU time remoto (Workers Free 10 ms per request).
