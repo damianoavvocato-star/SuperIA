@@ -2,8 +2,7 @@
 
 import asyncio
 
-import asgi
-from workers import WorkerEntrypoint
+from workers import WorkerEntrypoint, asgi
 
 from app.database import bind_hyperdrive_config, reset_hyperdrive_config
 from app.main import app
