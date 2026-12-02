@@ -233,11 +233,13 @@ class FreeOnlyRouter:
     and hard-stops at quota exhaustion. No paid model is selected automatically.
     """
 
-    # The personal app remains online-only. Production routing is restricted to
-    # providers whose free-tier terms are plausible candidates pending account
-    # verification. Gemini Free is excluded for EEA API clients; Cohere Trial,
-    # Synap, Z.AI and OpenRouter remain adapter-only until their use is approved.
-    PRODUCTION_PROVIDER_ORDER = ("groq", "cloudflare")
+    # The personal app remains online-only. Cloudflare is the sole current
+    # production candidate: its free allocation hard-stops at the daily limit,
+    # and its standard inference data policy commits to zero retention/no training.
+    # Groq is adapter-only because its Services Agreement says Cloud Services
+    # are not for consumer use. NVIDIA NIM hosted is prototyping-only; Gemini Free
+    # is excluded for EEA API clients. Other adapters remain test-only.
+    PRODUCTION_PROVIDER_ORDER = ("cloudflare",)
     PROVIDER_ORDER = PRODUCTION_PROVIDER_ORDER
 
     def __init__(
