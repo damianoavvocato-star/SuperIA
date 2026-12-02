@@ -43,8 +43,12 @@ jobs:
           worker_pid=$!
           trap 'kill "$worker_pid" 2>/dev/null || true' EXIT
           ready=0
-          for attempt in $(seq 1 45); do
-            if curl --silent --fail http://127.0.0.1:8787/health >/tmp/superia-health.json; then
+          for attempt in $(seq 1 60); do
+            if ! kill -0 "$worker_pid" 2>/dev/null; then
+              cat /tmp/superia-python-probe.log
+              exit 1
+            fi
+            if curl --silent --fail --max-time 2 http://127.0.0.1:8787/health >/tmp/superia-health.json; then
               ready=1
               break
             fi
