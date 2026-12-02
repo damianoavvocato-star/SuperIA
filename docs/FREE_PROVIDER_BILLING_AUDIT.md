@@ -220,3 +220,9 @@ Nessun provider aggiunto alla allowlist, nessun account/chiave attivato, nessuna
 - 100 query/giorno gratuite solo per clienti esistenti; chiusa a nuovi clienti e dismissione prevista il 1 gennaio 2027. Oltre quota richiede billing.
 - Esito: esclusa per nuova integrazione.
 - Fonte: https://developers.google.com/custom-search/v1/overview .
+
+
+## OpenAlex API keyless — 2 dicembre 2026
+- Esito: candidato idoneo per ricerca bibliografica/metadati scientifici, non per ricerca web generale. La documentazione ufficiale dichiara uso base gratuito senza chiave e dati CC0; l'API key gratuita aumenta il budget ma non è necessaria e non viene usata. Le capacità a volume maggiore e il prepaid sono esclusi.
+- Implementazione SuperIA: rotta autenticata, massimo 5 risultati, risposta 64 KiB, budget prudenziale globale 80 richieste/giorno UTC, rate limit 20/min globale e 5/min per dispositivo; su HTTP 429 blocco fino al giorno UTC successivo. Nessuna credenziale, account o billing.
+- Fonte ufficiale: https://help.openalex.org/api/authentication/ e https://help.openalex.org/api/ .
