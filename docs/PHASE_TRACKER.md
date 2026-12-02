@@ -2418,3 +2418,11 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Test aggiunti: adapter mock, assenza chiave Crossref, User-Agent, 429, route autenticate e validazione input Android.
 - Commit backend adapter: 01c04d3c7ea24e8ed59d939503388463eb4c2bdc; route: 1caa2f9853b5e50d02701a24dfa9fe1bab50dc70; test adapter: c34d7e6643edc716f0b1104b2ef1e0289ad46518; test route: fb0348c2063fb2fc702f3dd5b183908e2d8c032f; client Android: 8c26360fa40cf01d6a824081d3820a1375d28618; UI: 52827c127b10f10eb8b317b8ab4fbdec9fb81006; test Android: 81d0eb3a8f8ae941c5c796800a50c531b63db2fa.
 - CI avviata dai commit; esito da verificare. Nessuna build APK, nessuna chiamata provider live, nessuna quota consumata.
+
+
+### Verifica CI strumenti Crossref/Wikipedia — aggiornamento 2 dicembre 2026
+- Suite backend `test_research.py` completata con successo sul commit test adapter `c34d7e66` (run 46848929773).
+- Test endpoint/route Crossref e Wikipedia completati con successo sul commit `fb0348c2` (run 46848951569).
+- Test route commit `1caa2f98` e adapter commit `01c04d3c` hanno completato con successo i rispettivi workflow (run 46848912111 e 46848887752).
+- Workflow Android per i nuovi client/UI/test è ancora in esecuzione (run 46848969704, 46848990870, 46849003582); non dichiarare completata la verifica Android finché non termina.
+- Nessuna chiamata reale ai provider, nessun account/chiave/pagamento, nessun APK o deploy.
