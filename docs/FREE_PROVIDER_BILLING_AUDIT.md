@@ -249,3 +249,10 @@ Nessun provider aggiunto alla allowlist, nessun account/chiave attivato, nessuna
 - Streaming nativo collegato e verificato nel runtime locale: il binding usa stream=true; il reader JS ReadableStream viene consumato da Python/Pyodide e i chunk passano dal parser SSE bounded da 64 KiB per riga. Una route FastAPI StreamingResponse ha inoltrato due delta e il terminatore done nel test runtime; binding AI simulato, nessuna inferenza reale eseguita.
 - Nessuna chiamata di inferenza reale eseguita, nessuna quota consumata, nessun account o binding attivato nel dashboard, nessun deploy.
 - Fonti ufficiali: https://developers.cloudflare.com/workers/languages/python/ ; https://github.com/cloudflare/python-workers-examples/tree/main/workers-ai ; https://developers.cloudflare.com/workers-ai/models/glm-4.7-flash/ ; https://developers.cloudflare.com/workers-ai/platform/pricing/ ; https://developers.cloudflare.com/changelog/post/2026-07-28-models-require-workers-paid/ .
+
+
+## Vincoli Workers Free da verificare prima dell'attivazione — 2 dicembre 2026
+- Il piano Workers Free documenta 100.000 richieste/giorno, 10 ms CPU per richiesta, 128 MB memoria, 50 subrequests e 64 MiB di bundle non compresso.
+- Il limite di 10 ms riguarda CPU effettiva; l'attesa di rete/DB non conta. Non è ancora misurato il CPU time reale delle route FastAPI/Pyodide di SuperIA su Cloudflare remoto. È un gate tecnico obbligatorio: non passare a un piano Paid se il limite è insufficiente.
+- La vecchia soglia compressa 3 MB è stata rimossa il 4 settembre 2026; il limite attuale è 64 MiB non compresso. La CI esegue un dry-run Wrangler per misurare il bundle, senza deploy.
+- Fonti ufficiali: https://developers.cloudflare.com/workers/platform/limits/ ; https://developers.cloudflare.com/changelog/product/workers/3/ .
