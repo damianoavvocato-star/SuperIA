@@ -9,6 +9,7 @@ from app.research import (
     OpenAlexResearchClient,
     ResearchQuotaExhausted,
     TavilyResearchClient,
+    exhaust_openalex_budget,
     exhaust_tavily_budget,
     initialize_research_usage_store,
     reserve_openalex_request,
