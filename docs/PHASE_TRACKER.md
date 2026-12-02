@@ -2675,3 +2675,16 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Prossimo passo: verificare la fattibilità di schermate guest/WebView dentro SuperIA. Questo percorso non va confuso con un'integrazione API nativa: cookie, CSP/X-Frame-Options, login, limiti e termini del provider possono impedirlo.
 - Nessun account creato, nessuna chiave richiesta, nessun deploy, nessuna inferenza live e nessun APK.
 - Rapporto: [MICROFASE_41_NO_EXTERNAL_ACCOUNTS.md](MICROFASE_41_NO_EXTERNAL_ACCOUNTS.md).
+
+
+## Microfase 42 — catalogo provider e collegamenti autorizzati — 2 dicembre 2026
+- Nuova regola: account SuperIA unico; provider anonimi prima scelta; quando un provider richiede un account, collegamento una tantum solo tramite OAuth/delega ufficiale oppure, se inevitabile e scelto esplicitamente dall'utente, credenziale API key fornita una volta e conservata cifrata lato server.
+- Chiarito che OAuth per il pannello web non equivale a OAuth per API inference. Non estrarre chiavi dai browser, non riutilizzare cookie consumer, non fare scraping o reverse engineering.
+- Kilo AI Gateway riammesso come candidato anonimo: documenta accesso senza autenticazione ai modelli :free, limite 200 richieste/ora/IP.
+- AI Horde candidato anonimo per testo/immagini con priorità e capacità variabili.
+- OpenRouter, Google Gemini API, Groq, Cloudflare Workers AI, Cohere e SambaNova riammessi alla valutazione in quanto esistono quote gratuite documentate, ma le API richiedono credenziali tecniche; non è stato dimostrato un OAuth delegato adatto per ciascuno.
+- Pollinations resta sperimentale; Duck.ai/UsingOpen non integrabili come API native finché non esiste API pubblica ufficiale. Cerebras escluso per trial con carta; Hugging Face escluso dalla quota Free ricorrente attuale; GitHub Models ritirato; Alibaba starter quota non dimostrata ricorrente.
+- Creato `docs/MICROFASE_42_PROVIDER_CATALOG_AND_ACCOUNT_LINKING.md` con catalogo, criteri di ammissione, architettura OAuth/PKCE, vault cifrato, isolamento multi-tenant, revoca e hard-stop gratuito.
+- Nessun OAuth implementato, nessun provider attivato, nessuna credenziale raccolta, nessun account/servizio creato, nessuna inferenza live, nessun APK.
+- Stato: documentazione/policy completata; prossimo passo è audit delle modalità ufficiali di autenticazione e test anonimi Kilo/AI Horde. Il gate resta la prima risposta AI reale nella chat.
+- Commit catalogo: `c8defc612fffac6c9350eb1e4e4ba8c45df5e67f`.
