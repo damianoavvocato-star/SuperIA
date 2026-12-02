@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.device_auth import issue_device_token, validate_device_token
-from app.main import MAX_API_BODY_BYTES, app, get_provider
+from app.main import MAX_API_BODY_BYTES, app, get_provider, get_research_client
 from app.database import connect_database
 
 
@@ -1518,3 +1518,84 @@ def test_admin_readiness_provisions_device_auth_schema(auth_environment, monkeyp
     assert response.status_code == 503
     assert calls == [database]
     assert response.json()["device_auth"] == "ok"
+
+
+def test_research_search_requires_device_token():
+    response = TestClient(app).post(
+        "/api/v1/research/search",
+        json={"query": "notizie tecnologia"},
+    )
+    assert response.status_code == 401
+
+
+def test_research_search_is_disabled_without_explicit_free_plan_gates(auth_environment):
+    from app.research import TavilyResearchClient
+
+    _, token_data = auth_environment
+    app.dependency_overrides[get_research_client] = lambda: TavilyResearchClient(environ={})
+    try:
+        client = TestClient(app, headers={"Authorization": "Bearer " + token_data["access_token"]})
+        response = client.post(
+            "/api/v1/research/search",
+            json={"query": "notizie tecnologia"},
+        )
+        assert response.status_code == 503
+        assert "non configurata" in response.json()["detail"]
+    finally:
+        app.dependency_overrides.pop(get_research_client, None)
+
+
+def test_research_search_uses_authenticated_device_and_returns_sources(auth_environment):
+    class FakeResearch:
+        enabled = True
+
+        async def search(self, query, *, max_results=5, topic="general", time_range=None):
+            return {
+                "provider": "tavily",
+                "query": query,
+                "results": [{
+                    "title": "Fonte di prova",
+                    "url": "https://example.org/source",
+                    "content": "Estratto verificato",
+                    "score": 0.9,
+                }],
+            }
+
+    _, token_data = auth_environment
+    app.dependency_overrides[get_research_client] = lambda: FakeResearch()
+    try:
+        client = TestClient(app, headers={"Authorization": "Bearer " + token_data["access_token"]})
+        response = client.post(
+            "/api/v1/research/search",
+            json={"query": "notizie tecnologia", "topic": "news"},
+        )
+        assert response.status_code == 200
+        assert response.json()["provider"] == "tavily"
+        assert response.json()["results"][0]["url"] == "https://example.org/source"
+    finally:
+        app.dependency_overrides.pop(get_research_client, None)
+
+
+def test_research_search_stops_when_monthly_free_budget_is_exhausted(auth_environment):
+    from app.research import exhaust_tavily_budget
+
+    database, token_data = auth_environment
+    exhaust_tavily_budget(database)
+    class FakeResearch:
+        enabled = True
+
+        async def search(self, *args, **kwargs):
+            raise AssertionError("Provider must not be contacted after local quota exhaustion")
+
+    app.dependency_overrides[get_research_client] = lambda: FakeResearch()
+    try:
+        client = TestClient(app, headers={"Authorization": "Bearer " + token_data["access_token"]})
+        response = client.post(
+            "/api/v1/research/search",
+            json={"query": "notizie tecnologia"},
+        )
+        assert response.status_code == 429
+        assert "Quota mensile gratuita" in response.json()["detail"]
+    finally:
+        app.dependency_overrides.pop(get_research_client, None)
+
