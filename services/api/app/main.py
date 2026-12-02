@@ -15,7 +15,16 @@ from app.chat_requests import claim_chat_request, complete_chat_request, fail_ch
 from app.schemas import ChatRequest
 from app.database import connect_database, validate_deployment_database_url
 from app.rate_limits import consume_rate_limit, initialize_rate_limit_store, prune_rate_limit_store
-from app.research import (\n    ResearchQuotaExhausted,\n    ResearchUnavailable,\n    ResearchUpstreamError,\n    TavilyResearchClient,\n    exhaust_tavily_budget,\n    initialize_research_usage_store,\n    reserve_tavily_credit,\n)\nfrom app.provider_probe_state import (
+from app.research import (
+    ResearchQuotaExhausted,
+    ResearchUnavailable,
+    ResearchUpstreamError,
+    TavilyResearchClient,
+    exhaust_tavily_budget,
+    initialize_research_usage_store,
+    reserve_tavily_credit,
+)
+from app.provider_probe_state import (
     has_fresh_provider_probe,
     initialize_provider_probe_store,
     invalidate_provider_probes,
