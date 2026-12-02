@@ -106,3 +106,10 @@ Il limite globale è condiviso nel database e quindi protegge più dispositivi c
 - Android: aggiunte azioni Crossref e Wikipedia nel pannello Ricerca, risultati con titolo, riferimenti e link; i risultati non vengono inseriti automaticamente nel prompt.
 - Test mock per gli adapter, 429, headers senza chiavi e route autenticate; test Android di validazione input. Nessuna chiamata live, nessun account/chiave, nessun pagamento.
 - Crossref REST API: https://www.crossref.org/documentation/retrieve-metadata/rest-api/ e https://www.crossref.org/documentation/retrieve-metadata/rest-api/access-and-authentication/ . Wikimedia rate limits: https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits e REST API policies: https://www.mediawiki.org/wiki/API:REST_API/Policies .
+
+
+## arXiv — 2 dicembre 2026
+- Aggiunta ricerca di metadati/preprint tramite API Atom pubblica `export.arxiv.org/api/query`, senza chiavi, account o pagamenti. Sono restituiti titolo, abstract, autori, data, identificativo e URL HTTPS; nessun download automatico del PDF.
+- Il backend impone una richiesta globale ogni 3 secondi (serializzazione), massimo 5/minuto per dispositivo, 5 risultati, risposta massima 64 KiB, redirect disabilitati e User-Agent identificativo. Rispetta 429 con pausa; rifiuta XML con DOCTYPE/ENTITY.
+- Android: nuovo pulsante arXiv nel pannello Ricerca e visualizzazione risultati. I risultati restano separati dalla chat.
+- Documentazione ufficiale: https://info.arxiv.org/help/api/user-manual.html e https://info.arxiv.org/help/api/tou.html .
