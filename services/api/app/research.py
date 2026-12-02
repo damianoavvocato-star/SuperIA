@@ -1,6 +1,7 @@
 """Free-tier web research adapter with explicit no-billing gates and a shared quota guard."""
 from __future__ import annotations
 
+import ipaddress
 import json
 import math
 import os
@@ -216,3 +217,57 @@ class TavilyResearchClient:
                 "score": score_value,
             })
         return {"provider": "tavily", "query": query.strip(), "results": results}
+
+
+class JinaReaderClient:
+    """Keyless URL-to-text reader; public free tier is rate-limited by IP."""
+
+    def __init__(
+        self,
+        *,
+        client_factory: Callable[..., httpx.AsyncClient] = httpx.AsyncClient,
+    ) -> None:
+        self.client_factory = client_factory
+
+    async def read(self, url: str) -> dict[str, object]:
+        if not isinstance(url, str) or len(url) > 2048:
+            raise ValueError("URL non valida.")
+        parsed = urlsplit(url)
+        hostname = (parsed.hostname or "").lower().rstrip(".")
+        if (
+            parsed.scheme != "https"
+            or not hostname
+            or parsed.username
+            or parsed.password
+            or hostname == "localhost"
+            or hostname.endswith((".local", ".internal", ".localhost"))
+        ):
+            raise ValueError("È consentito soltanto un URL HTTPS pubblico.")
+        try:
+            address = ipaddress.ip_address(hostname)
+        except ValueError:
+            address = None
+        if address is not None and not address.is_global:
+            raise ValueError("Gli indirizzi IP non pubblici non sono consentiti.")
+
+        endpoint = "https://r.jina.ai/" + url
+        try:
+            async with self.client_factory(timeout=httpx.Timeout(20.0, connect=5.0)) as client:
+                async with client.stream("GET", endpoint, headers={"Accept": "text/plain"}) as response:
+                    if response.status_code == 429:
+                        raise ResearchQuotaExhausted("Il limite gratuito di lettura URL è temporaneamente esaurito.")
+                    if response.status_code < 200 or response.status_code >= 300:
+                        raise ResearchUpstreamError("La lettura dell'URL non è riuscita.")
+                    chunks = bytearray()
+                    async for chunk in response.aiter_bytes():
+                        chunks.extend(chunk)
+                        if len(chunks) > MAX_TAVILY_RESPONSE_BYTES:
+                            raise ResearchUpstreamError("Il testo estratto supera il limite consentito.")
+            content = bytes(chunks).decode("utf-8").strip()
+        except (ResearchQuotaExhausted, ResearchUpstreamError):
+            raise
+        except (httpx.HTTPError, UnicodeDecodeError) as exc:
+            raise ResearchUpstreamError("La lettura dell'URL non è riuscita.") from exc
+        if not content:
+            raise ResearchUpstreamError("La pagina non contiene testo leggibile.")
+        return {"provider": "jina-reader", "url": url, "content": content}
