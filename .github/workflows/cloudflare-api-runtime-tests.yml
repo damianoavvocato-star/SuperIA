@@ -11,6 +11,8 @@ on:
       - "services/api/pyproject.toml"
       - "services/api/.wranglerignore"
       - "services/api/wrangler*.jsonc"
+      - "services/cloudflare-edge/wrangler.jsonc"
+      - "scripts/check_cloudflare_free_config.py"
       - ".github/workflows/cloudflare-api-runtime-tests.yml"
   pull_request:
     paths:
@@ -20,6 +22,8 @@ on:
       - "services/api/wrangler.ai-stream-probe.toml"
       - "services/api/pyproject.toml"
       - "services/api/wrangler*.jsonc"
+      - "services/cloudflare-edge/wrangler.jsonc"
+      - "scripts/check_cloudflare_free_config.py"
       - ".github/workflows/cloudflare-api-runtime-tests.yml"
   workflow_dispatch:
 
@@ -116,9 +120,7 @@ jobs:
           curl --silent --show-error --fail --max-time 10 http://127.0.0.1:8790/hyperdrive-context | grep -q "data: hyperdrive-context-ok"
           echo "Hyperdrive ContextVar survives deferred FastAPI SSE body"
       - name: Validate production Worker exposure and free-only guards
-        working-directory: services/api
-        run: |
-          python -c 'import json; api=json.load(open("wrangler.jsonc")); edge=json.load(open("../cloudflare-edge/wrangler.jsonc")); assert api["workers_dev"] is False; assert api["limits"]["cpu_ms"] == 10; assert api["vars"]["SUPERIA_FREE_ONLY"] == "true"; assert api["vars"]["SUPERIA_PAIRING_EDGE_RATE_LIMIT_CONFIRMED"] == "false"; assert api["ai"]["binding"] == "AI"; assert edge["workers_dev"] is True; assert edge["services"][0]["service"] == api["name"]; assert edge["d1_databases"][0]["binding"] == "DB"; print("Production API private; edge guard public; free-only and 10ms CPU enforced")'
+        run: python scripts/check_cloudflare_free_config.py
       - name: Measure Worker bundle with dry-run (no deployment)
         working-directory: services/api
         shell: bash
