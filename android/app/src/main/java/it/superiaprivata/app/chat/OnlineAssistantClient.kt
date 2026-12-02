@@ -115,8 +115,105 @@ class OnlineConnectionStore(context: Context) {
 }
 
 data class PairingResult(val accessToken: String, val deviceId: String, val expiresAtEpochSeconds: Long)
+data class OpenRouterLinkStart(val authorizationUrl: String)
+data class OpenRouterLinkStatus(val connected: Boolean)
 
 object OnlineAssistantClient {
+    private fun providerEndpoint(config: OnlineConnectionConfig, path: String): URL {
+        require(config.isConfigured) { "Associa prima questo dispositivo al backend SuperIA." }
+        val endpoint = config.endpoint.trim().trimEnd('/')
+        val base = URL(endpoint)
+        require(base.protocol.equals("https", ignoreCase = true) &&
+            base.host.isNotBlank() && base.userInfo == null && base.query == null && base.ref == null) {
+            "Indirizzo backend HTTPS non valido."
+        }
+        return URL("$endpoint$path")
+    }
+
+    suspend fun startOpenRouterLink(config: OnlineConnectionConfig): OpenRouterLinkStart = withContext(Dispatchers.IO) {
+        val connection = (providerEndpoint(config, "/api/v1/providers/openrouter/connect").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            instanceFollowRedirects = false
+            connectTimeout = 15_000
+            readTimeout = 20_000
+            doOutput = true
+            setRequestProperty("Authorization", "Bearer ${config.token}")
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("Content-Length", "0")
+        }
+        try {
+            connection.outputStream.use { }
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            val json = runCatching { JSONObject(raw) }.getOrNull()
+            if (status !in 200..299) {
+                val detail = json?.optString("detail")?.takeIf { it.isNotBlank() }
+                throw IllegalStateException(detail ?: "Avvio collegamento OpenRouter non riuscito (HTTP $status).")
+            }
+            val authorizationUrl = json?.optString("authorization_url").orEmpty()
+            val auth = URL(authorizationUrl)
+            require(auth.protocol.equals("https", true) && auth.host.equals("openrouter.ai", true) &&
+                auth.userInfo == null && auth.query != null) {
+                "Il backend ha restituito un indirizzo di autorizzazione non valido."
+            }
+            OpenRouterLinkStart(authorizationUrl)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    suspend fun openRouterLinkStatus(config: OnlineConnectionConfig): OpenRouterLinkStatus = withContext(Dispatchers.IO) {
+        val connection = (providerEndpoint(config, "/api/v1/providers/openrouter/status").openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            instanceFollowRedirects = false
+            connectTimeout = 10_000
+            readTimeout = 15_000
+            setRequestProperty("Authorization", "Bearer ${config.token}")
+            setRequestProperty("Accept", "application/json")
+        }
+        try {
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            val json = runCatching { JSONObject(raw) }.getOrNull()
+            if (status !in 200..299) {
+                val detail = json?.optString("detail")?.takeIf { it.isNotBlank() }
+                throw IllegalStateException(detail ?: "Lettura stato OpenRouter non riuscita (HTTP $status).")
+            }
+            require(json?.optString("provider") == "openrouter" &&
+                json.optBoolean("free_models_only", false)) {
+                "Risposta di stato OpenRouter non valida."
+            }
+            OpenRouterLinkStatus(json.optBoolean("connected", false))
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    suspend fun disconnectOpenRouter(config: OnlineConnectionConfig) = withContext(Dispatchers.IO) {
+        val connection = (providerEndpoint(config, "/api/v1/providers/openrouter/connect").openConnection() as HttpURLConnection).apply {
+            requestMethod = "DELETE"
+            instanceFollowRedirects = false
+            connectTimeout = 10_000
+            readTimeout = 15_000
+            setRequestProperty("Authorization", "Bearer ${config.token}")
+            setRequestProperty("Accept", "application/json")
+        }
+        try {
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            val json = runCatching { JSONObject(raw) }.getOrNull()
+            if (status !in 200..299 || json?.optBoolean("disconnected", false) != true) {
+                val detail = json?.optString("detail")?.takeIf { it.isNotBlank() }
+                throw IllegalStateException(detail ?: "Disconnessione OpenRouter non riuscita (HTTP $status).")
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     suspend fun pair(endpointValue: String, pairingCode: String, deviceName: String): PairingResult = withContext(Dispatchers.IO) {
         require(pairingCode.length >= 16) { "Il codice di associazione deve contenere almeno 16 caratteri." }
         val endpoint = endpointValue.trim().trimEnd('/')
