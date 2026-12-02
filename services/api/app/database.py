@@ -2,8 +2,42 @@
 from __future__ import annotations
 
 import sqlite3
+from contextvars import ContextVar, Token
 from dataclasses import dataclass
 from typing import Any
+
+
+_HYPERDRIVE_CONFIG: ContextVar[dict[str, str | int] | None] = ContextVar(
+    "superia_hyperdrive_config",
+    default=None,
+)
+
+
+def bind_hyperdrive_config(
+    *, host: str, port: int, user: str, password: str, database: str
+) -> Token:
+    """Bind Cloudflare Hyperdrive details to the current request context."""
+    values = {
+        "host": str(host).strip(),
+        "port": int(port),
+        "user": str(user).strip(),
+        "password": str(password),
+        "database": str(database).strip(),
+    }
+    if (
+        not values["host"]
+        or not values["user"]
+        or not values["password"]
+        or not values["database"]
+        or not 1 <= int(values["port"]) <= 65535
+    ):
+        raise ValueError("Hyperdrive database binding is incomplete")
+    return _HYPERDRIVE_CONFIG.set(values)
+
+
+def reset_hyperdrive_config(token: Token) -> None:
+    """Restore the previous request-local Hyperdrive binding."""
+    _HYPERDRIVE_CONFIG.reset(token)
 
 
 @dataclass
@@ -56,8 +90,21 @@ def connect_database(database_url: str) -> DatabaseConnection:
             from psycopg.rows import dict_row
         except ImportError as exc:  # pragma: no cover - deployment dependency
             raise RuntimeError("PostgreSQL driver psycopg is not installed") from exc
-        normalized = value.replace("postgresql+psycopg://", "postgresql://", 1)
-        raw = psycopg.connect(normalized, row_factory=dict_row, connect_timeout=5)
+        hyperdrive = _HYPERDRIVE_CONFIG.get()
+        if hyperdrive is not None:
+            raw = psycopg.connect(
+                host=hyperdrive["host"],
+                port=int(hyperdrive["port"]),
+                user=hyperdrive["user"],
+                password=hyperdrive["password"],
+                dbname=hyperdrive["database"],
+                sslmode="disable",
+                row_factory=dict_row,
+                connect_timeout=5,
+            )
+        else:
+            normalized = value.replace("postgresql+psycopg://", "postgresql://", 1)
+            raw = psycopg.connect(normalized, row_factory=dict_row, connect_timeout=5)
         return DatabaseConnection(raw, "postgres")
     if value.startswith("sqlite:///"):
         value = value[len("sqlite:///"):]
