@@ -6,9 +6,9 @@ import pytest
 from app.providers.free_router import (
     FreeOnlyRouter,
     NoFreeProviderAvailable,
-    _iter_bounded_sse_lines,
     _retry_after_seconds,
 )
+from app.providers.sse import _iter_bounded_sse_lines
 
 
 TEST_ADAPTER_PROVIDER_ORDER = ("groq", "cohere", "zai", "synap", "openrouter", "cloudflare")
