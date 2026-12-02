@@ -233,3 +233,9 @@ Nessun provider aggiunto alla allowlist, nessun account/chiave attivato, nessuna
 - Wikimedia: API soggette ai limiti 2026; limite non identificato 10 richieste/minuto, User-Agent-only fino a 200/minuto secondo la pagina ufficiale, ma SuperIA imposta un cap prudenziale 8/minuto globale e 5/minuto per dispositivo. Nessun account o token.
 - Esito: entrambi idonei come strumenti gratuiti entro limiti, non come LLM. La licenza dei contenuti Wikipedia dipende dalla pagina/progetto; il client mostra link di attribuzione.
 - Fonti ufficiali: https://www.crossref.org/documentation/retrieve-metadata/rest-api/ ; https://www.crossref.org/documentation/retrieve-metadata/rest-api/access-and-authentication/ ; https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits ; https://www.mediawiki.org/wiki/API:REST_API/Policies .
+
+
+## Audit arXiv — 2 dicembre 2026
+- API legacy arXiv: metadati descrittivi recuperabili, trasformabili e condivisibili; una richiesta ogni 3 secondi e una connessione alla volta per tutte le macchine controllate dall'operatore. SuperIA applica un singolo limite condiviso globale di 1 richiesta/3 secondi, senza distribuire o ruotare IP/istanze.
+- L'endpoint non richiede API key né account; nessun PDF viene scaricato automaticamente. I preprint restano soggetti alle rispettive licenze/diritti.
+- Fonti ufficiali: https://info.arxiv.org/help/api/user-manual.html ; https://info.arxiv.org/help/api/tou.html .
