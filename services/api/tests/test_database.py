@@ -238,3 +238,66 @@ def test_database_context_closes_connection_even_if_rollback_fails():
 
     assert raw.rollback_called
     assert raw.close_called
+
+
+def test_hyperdrive_binding_is_request_scoped_and_uses_psycopg_tcp_fields(monkeypatch):
+    import sys
+    from types import ModuleType
+
+    from app.database import (
+        bind_hyperdrive_config,
+        connect_database,
+        reset_hyperdrive_config,
+    )
+
+    class FakeRawConnection:
+        def close(self):
+            self.closed = True
+
+    raw = FakeRawConnection()
+    calls = []
+
+    fake_psycopg = ModuleType("psycopg")
+    fake_psycopg.connect = lambda **kwargs: calls.append(kwargs) or raw
+    fake_rows = ModuleType("psycopg.rows")
+    fake_rows.dict_row = object()
+    monkeypatch.setitem(sys.modules, "psycopg", fake_psycopg)
+    monkeypatch.setitem(sys.modules, "psycopg.rows", fake_rows)
+
+    token = bind_hyperdrive_config(
+        host="hyperdrive.example",
+        port=6432,
+        user="superia",
+        password="secret-never-logged",
+        database="superia",
+    )
+    try:
+        with connect_database("postgresql://hyperdrive.invalid/superia") as connection:
+            assert connection.dialect == "postgres"
+    finally:
+        reset_hyperdrive_config(token)
+
+    assert raw.closed is True
+    assert calls == [{
+        "host": "hyperdrive.example",
+        "port": 6432,
+        "user": "superia",
+        "password": "secret-never-logged",
+        "dbname": "superia",
+        "sslmode": "disable",
+        "row_factory": fake_rows.dict_row,
+        "connect_timeout": 5,
+    }]
+
+
+def test_hyperdrive_binding_rejects_incomplete_configuration():
+    from app.database import bind_hyperdrive_config
+
+    with pytest.raises(ValueError, match="incomplete"):
+        bind_hyperdrive_config(
+            host="",
+            port=5432,
+            user="superia",
+            password="secret",
+            database="superia",
+        )
