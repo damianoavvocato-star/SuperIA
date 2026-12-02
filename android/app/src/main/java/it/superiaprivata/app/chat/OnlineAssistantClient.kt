@@ -629,6 +629,132 @@ internal suspend fun consumeSseEvents(
 }
 
 
+data class WebResearchHit(val title: String, val url: String, val excerpt: String, val score: Double)
+data class ScholarlyResearchHit(
+    val title: String,
+    val doi: String,
+    val year: Int?,
+    val authors: List<String>,
+    val openAccess: Boolean,
+    val landingPageUrl: String?,
+    val pdfUrl: String?,
+    val citedByCount: Int
+)
+
+object OnlineResearchClient {
+    private const val MAX_RESPONSE_BYTES = 64 * 1024
+
+    suspend fun searchWeb(config: OnlineConnectionConfig, query: String): List<WebResearchHit> =
+        withContext(Dispatchers.IO) {
+            require(query.trim().length in 3..400) { "La ricerca deve contenere da 3 a 400 caratteri." }
+            val payload = JSONObject().put("query", query.trim()).put("max_results", 5)
+            val response = post(config, "/api/v1/research/search", payload)
+            val results = response.optJSONArray("results") ?: JSONArray()
+            buildList {
+                for (index in 0 until results.length()) {
+                    val item = results.optJSONObject(index) ?: continue
+                    val url = item.optString("url")
+                    if (!url.startsWith("https://")) continue
+                    val title = item.optString("title").take(300)
+                    val excerpt = item.optString("content").take(2400)
+                    if (title.isNotBlank() || excerpt.isNotBlank()) {
+                        add(WebResearchHit(title, url.take(2048), excerpt, item.optDouble("score", 0.0)))
+                    }
+                }
+            }
+        }
+
+    suspend fun readUrl(config: OnlineConnectionConfig, url: String): String = withContext(Dispatchers.IO) {
+        require(url.startsWith("https://") && url.length <= 2048) { "Inserisci un URL HTTPS pubblico valido." }
+        post(config, "/api/v1/research/read", JSONObject().put("url", url)).optString("content")
+            .take(MAX_RESPONSE_BYTES)
+    }
+
+    suspend fun searchScholarly(config: OnlineConnectionConfig, query: String): List<ScholarlyResearchHit> =
+        withContext(Dispatchers.IO) {
+            require(query.trim().length in 3..300) { "La ricerca scientifica deve contenere da 3 a 300 caratteri." }
+            val response = post(
+                config,
+                "/api/v1/research/scholarly",
+                JSONObject().put("query", query.trim()).put("max_results", 5)
+            )
+            val results = response.optJSONArray("results") ?: JSONArray()
+            buildList {
+                for (index in 0 until results.length()) {
+                    val item = results.optJSONObject(index) ?: continue
+                    val authorsJson = item.optJSONArray("authors") ?: JSONArray()
+                    val authors = (0 until authorsJson.length()).mapNotNull { authorsJson.optString(it).takeIf(String::isNotBlank) }
+                    val landing = item.optString("landing_page_url").takeIf { it.startsWith("https://") }
+                    val pdf = item.optString("pdf_url").takeIf { it.startsWith("https://") }
+                    add(
+                        ScholarlyResearchHit(
+                            title = item.optString("title").take(500),
+                            doi = item.optString("doi").take(300),
+                            year = if (item.has("publication_year") && !item.isNull("publication_year")) item.optInt("publication_year") else null,
+                            authors = authors.take(5),
+                            openAccess = item.optBoolean("open_access", false),
+                            landingPageUrl = landing,
+                            pdfUrl = pdf,
+                            citedByCount = item.optInt("cited_by_count", 0).coerceAtLeast(0)
+                        )
+                    )
+                }
+            }
+        }
+
+    private fun post(config: OnlineConnectionConfig, path: String, payload: JSONObject): JSONObject {
+        require(config.isConfigured) { "Associa prima questo dispositivo al backend." }
+        val endpoint = config.endpoint.trim().trimEnd('/')
+        val base = URL(endpoint)
+        require(base.protocol.equals("https", ignoreCase = true)) { "Per proteggere la ricerca è consentito soltanto HTTPS." }
+        require(base.host.isNotBlank() && base.userInfo == null && base.query == null && base.ref == null) {
+            "Indirizzo backend non valido."
+        }
+        val connection = (URL(endpoint + path).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            instanceFollowRedirects = false
+            connectTimeout = 10_000
+            readTimeout = 20_000
+            doOutput = true
+            setRequestProperty("Authorization", "Bearer ${config.token}")
+            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            setRequestProperty("Accept", "application/json")
+        }
+        try {
+            connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+            val status = connection.responseCode
+            if (status !in 200..299) {
+                val detail = connection.errorStream?.use { readBoundedHttpErrorBody(it) }.orEmpty()
+                throw IllegalStateException(
+                    when (status) {
+                        401 -> "Token dispositivo non valido o scaduto: ricollega il dispositivo."
+                        429 -> "Limite gratuito temporaneamente raggiunto. Riprova più tardi."
+                        503 -> "Questa funzione gratuita non è ancora attivata sul backend."
+                        else -> detail.ifBlank { "Ricerca online non riuscita (HTTP $status)." }
+                    }
+                )
+            }
+            val raw = connection.inputStream.use { input ->
+                val output = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(4096)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    require(total <= MAX_RESPONSE_BYTES) { "La risposta di ricerca supera il limite consentito." }
+                    output.write(buffer, 0, count)
+                }
+                output.toString(Charsets.UTF_8.name())
+            }
+            return JSONObject(raw)
+        } finally {
+            connection.disconnect()
+        }
+    }
+}
+
+
 /** Disconnects a blocking HTTP read as soon as its owning coroutine is cancelled. */
 @OptIn(InternalCoroutinesApi::class)
 internal fun registerDisconnectOnCancellation(job: Job, connection: HttpURLConnection): DisposableHandle =
