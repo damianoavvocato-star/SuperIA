@@ -1,0 +1,28 @@
+name: AI Horde anonymous chat probe
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'scripts/probe_ai_horde_anonymous.py'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-horde-anonymous-probe
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Run offline safety tests
+        run: python3 -m unittest discover -s tests -p 'test_probe_ai_horde_anonymous.py' -v
+      - name: Run one anonymous chat request
+        run: python3 scripts/probe_ai_horde_anonymous.py
