@@ -282,3 +282,7 @@ Nessun provider aggiunto alla allowlist, nessun account/chiave attivato, nessuna
 - Nessun costo egress Hyperdrive. Configurazioni Free: max 10 database/account; circa 20 connessioni origin per config; timeout iniziale 15 secondi; idle 10 minuti.
 - Compatibile con Neon PostgreSQL. Il percorso Neon Free + Workers Free + Hyperdrive Free resta idoneo ai vincoli gratuiti, senza usare servizi PlanetScale billing through Cloudflare.
 - Fonte ufficiale: https://developers.cloudflare.com/hyperdrive/platform/pricing/ ; https://developers.cloudflare.com/hyperdrive/platform/limits/ ; https://developers.cloudflare.com/hyperdrive/ .
+
+
+### Nota di attivazione binding Workers AI
+Wrangler espone il binding AI come risorsa remote anche in ambiente locale e richiede CLOUDFLARE_API_TOKEN per avviare il proxy. Per non creare token o contattare Cloudflare senza autorizzazione, la CI usa un binding mock e non esegue inferenze live. Il binding resta configurato solo in wrangler.jsonc per il futuro deployment; la prova reale del binding e della quota è ancora pendente.
