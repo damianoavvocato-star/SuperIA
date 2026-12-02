@@ -111,4 +111,4 @@ jobs:
             cat /tmp/superia-ai-stream-probe.log
             exit 1
           fi
-          python -c 'import json; d=json.load(open("/tmp/superia-ai-stream-events.json")); assert [x.get("text") for x in d if x["event"] == "delta"] == ["Risposta ", "in streaming"]; assert d[-1]["event"] == "done"; print("Pyodide ReadableStream SSE bridge passed")'
+          python -c 'import json; raw=open("/tmp/superia-ai-stream-events.json").read(); d=[json.loads(line[6:]) for line in raw.splitlines() if line.startswith("data: ")]; assert [x.get("text") for x in d if x["event"] == "delta"] == ["Risposta ", "in streaming"]; assert d[-1]["event"] == "done"; print("Pyodide ReadableStream SSE bridge passed")'
