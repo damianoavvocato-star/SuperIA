@@ -2258,3 +2258,11 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Rimosso Gemini da `FreeOnlyRouter.PROVIDER_ORDER`; adapter e allowlist restano solo per test isolati. Aggiunto test che verifica che Gemini Free non compaia tra i provider configurati né tra i modelli esposti.
 - Aggiornato il registro provider con la correzione e la fonte primaria https://ai.google.dev/gemini-api/terms.
 - Nessun piano Paid, billing, account, chiave o chiamata provider attivati; nessun APK creato. Test/CI della nuova modifica ancora da eseguire/verificare.
+
+
+## SuperIA personale esclusivamente online — 2 dicembre 2026
+- Decisione utente confermata: nessun modello locale, nessun Gemma e nessun download di pesi. SuperIA resta una chat online personale sui dispositivi dell'utente.
+- Obiettivo: massimizzare provider online gratuiti e continuità lecita, senza abbonamenti, carta obbligatoria, billing, auto-top-up o aggiramento delle quote.
+- Audit del router: il pool di produzione è ristretto ai candidati condizionati Groq e Cloudflare. Gemini Free è escluso per il vincolo EEA; Cohere, Synap, Z.AI e OpenRouter restano adapter per test isolati, non provider selezionabili in produzione.
+- Separata la lista di test degli adapter dalla allowlist runtime di produzione; aggiunto test dedicato per verificare la allowlist e aggiornato il test status che ancora si aspettava Gemini.
+- Nessun provider reale contattato, nessuna chiave/account creati, nessuna quota consumata, nessun servizio remoto attivato e nessun APK creato. CI da verificare.
