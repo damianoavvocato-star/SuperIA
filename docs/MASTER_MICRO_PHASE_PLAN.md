@@ -298,3 +298,14 @@ Il commit `f900f2e5bc885c6484372f2305324609fb3870b0` isola la registrazione dell
 - La prova è selezionabile soltanto con dispatch manuale e input `run_instrumented=true`. La pipeline richiede `connectedDebugAndroidTest` e installazione dei pacchetti Android di test, generando APK temporanei.
 - Non è stata lanciata: il vincolo attuale vieta APK intermedi. Non aggirare il vincolo modificando il workflow per eseguire build di test automaticamente.
 - Il test non copre il flusso di retry attraverso un backend/provider reale né la rete/proxy; il recupero UI richiede ancora l'azione esplicita dell'utente. Micro-fase 28 resta aperta fino a verifica pratica autorizzata e successivo E2E.
+
+
+### Aggiornamento 2 dicembre 2026 — microfase 56: callback OAuth e opzione localhost
+- Aggiunta gestione backend del rifiuto OAuth e dei callback incompleti: deep link con stato neutro `cancelled` o `failed`, senza inoltrare errori del provider.
+- Android aggiornato per riconoscere e mostrare gli stati `connected`, `cancelled` e `failed`.
+- Report: `docs/MICROFASE_56_OAUTH_CALLBACK_HARDENING.md`.
+- Backend CI iniziale ha rilevato un problema del test (Starlette TestClient seguiva lo schema custom `superia://`); aggiunto `follow_redirects=False` nel commit `4d2c32c3fd9641a50ffe6c29f060dfc1325c343b`. La CI per la correzione non è ancora confermata; non dichiarare i test backend verdi su questa microfase.
+- Android unit CI run [46963864498](https://github.com/damianoavvocato-star/SuperIA/actions/runs/46963864498): test unitari SUCCESS; job in cleanup al controllo. Runtime Worker locale run [46963752006](https://github.com/damianoavvocato-star/SuperIA/actions/runs/46963752006): SUCCESS, inclusi bridge SSE, guardrail e bundle dry-run; nessun deploy.
+- Audit documentazione ufficiale OpenRouter: callback HTTPS per app ospitate e callback localhost/127.0.0.1 per app locali; non è documentato il callback con schema URI privato. Valutare flusso OAuth localhost sul dispositivo e conservazione della credenziale nel Keystore Android, così da eliminare il server dal solo percorso OAuth. Questo non elimina automaticamente il backend chat attuale.
+- Blocco invariato: `services/api/wrangler.jsonc` contiene ID Hyperdrive e URL database placeholder; manca un deployment persistente e callback pubblico verificato. Nessun account Cloudflare/Neon aggiunto, nessuna credenziale letta, nessuna inferenza live, nessuna risposta AI reale e nessun APK.
+- Gate vincolante: prima risposta AI reale e seconda risposta nella stessa conversazione; solo dopo si crea l'APK.
