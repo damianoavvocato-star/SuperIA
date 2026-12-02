@@ -36,6 +36,8 @@ MAX_CHAT_RESPONSE_BYTES = 128 * 1024
 SSE_HEARTBEAT_SECONDS = 15
 CHAT_RATE_LIMIT_PER_MINUTE = 30
 CHAT_RATE_LIMIT_WINDOW_SECONDS = 60
+RESEARCH_RATE_LIMIT_PER_MINUTE = 10
+RESEARCH_RATE_LIMIT_WINDOW_SECONDS = 60
 
 
 class RequestBodyTooLarge(Exception):
@@ -183,6 +185,7 @@ async def readiness(_: None = Depends(require_admin_token)) -> JSONResponse:
         try:
             initialize_rate_limit_store(database_url)
             initialize_provider_probe_store(database_url)
+            initialize_research_usage_store(database_url)
             prune_rate_limit_store(database_url)
             shared_stores = "ok"
         except Exception:
