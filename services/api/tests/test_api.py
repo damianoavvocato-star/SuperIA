@@ -1954,3 +1954,25 @@ def test_openrouter_callback_rejects_failed_exchange(auth_environment, monkeypat
         params={"code": "single-use-code", "state": "s" * 43},
     )
     assert response.status_code == 400
+
+
+def test_openrouter_callback_handles_user_denial_without_exposing_provider_error(auth_environment):
+    response = TestClient(app).get(
+        "/api/v1/providers/openrouter/callback",
+        params={"error": "access_denied", "error_description": "User declined authorization"},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    assert response.headers["location"] == "superia://oauth/openrouter?status=cancelled"
+    assert "access_denied" not in response.headers["location"]
+    assert "error_description" not in response.headers["location"]
+
+
+def test_openrouter_callback_handles_missing_code_or_state(auth_environment):
+    response = TestClient(app).get(
+        "/api/v1/providers/openrouter/callback",
+        params={"code": "missing-state"},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    assert response.headers["location"] == "superia://oauth/openrouter?status=failed"
