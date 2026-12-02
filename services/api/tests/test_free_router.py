@@ -1097,13 +1097,22 @@ def test_provider_is_removed_if_data_policy_attestation_changes_at_runtime(tmp_p
 
 
 
-def test_production_provider_allowlist_excludes_unapproved_adapters():
-    assert FreeOnlyRouter.PRODUCTION_PROVIDER_ORDER == ("groq", "cloudflare")
+def test_production_provider_allowlist_excludes_unapproved_adapters(monkeypatch, tmp_path):
+    assert FreeOnlyRouter.PRODUCTION_PROVIDER_ORDER == ("cloudflare",)
+    assert "groq" not in FreeOnlyRouter.PRODUCTION_PROVIDER_ORDER
+    assert "nvidia" not in FreeOnlyRouter.PRODUCTION_PROVIDER_ORDER
     assert "gemini" not in FreeOnlyRouter.PRODUCTION_PROVIDER_ORDER
     assert "cohere" not in FreeOnlyRouter.PRODUCTION_PROVIDER_ORDER
     assert "synap" not in FreeOnlyRouter.PRODUCTION_PROVIDER_ORDER
     assert "zai" not in FreeOnlyRouter.PRODUCTION_PROVIDER_ORDER
     assert "openrouter" not in FreeOnlyRouter.PRODUCTION_PROVIDER_ORDER
+
+    monkeypatch.setattr(FreeOnlyRouter, "PROVIDER_ORDER", FreeOnlyRouter.PRODUCTION_PROVIDER_ORDER)
+    router = FreeOnlyRouter(
+        environ=free_env("groq"),
+        state_db_path=str(tmp_path / "production-groq-excluded.sqlite3"),
+    )
+    assert router.configured_providers() == []
 
 
 def test_gemini_free_is_not_routable_for_eea_app_users(tmp_path):
