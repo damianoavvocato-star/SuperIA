@@ -180,3 +180,32 @@ Le condizioni cambiano: verificare di nuovo prima di ogni rilascio e durante l'e
 - La pagina prezzi dichiara reset a mezzanotte UTC, ma una segnalazione pubblica aperta nel repository ufficiale Cloudflare documenta casi in cui il blocco quota non è rientrato a mezzanotte. Per non creare richieste ripetute o presumere una riattivazione non certa, SuperIA non riabilita automaticamente la quota giornaliera esaurita: richiede verifica manuale prima di riattivare. La segnalazione non sostituisce la documentazione ufficiale, ma evidenzia un'incertezza operativa.
 - Fonti: [GLM-4.7-Flash model card](https://developers.cloudflare.com/workers-ai/models/glm-4.7-flash/); [Pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/); [Errors](https://developers.cloudflare.com/workers-ai/platform/errors/); [Limits](https://developers.cloudflare.com/workers-ai/platform/limits/); [Cloudflare Docs issue #34137](https://github.com/cloudflare/cloudflare-docs/issues/34137).
 - Nessuna chiamata live, nessuna API key o account creati, nessuna quota consumata.
+
+
+## Addendum: nuove capacità gratuite e ricerca web — 2 dicembre 2026
+
+### Tavily Researcher — candidato ricerca web
+- La pagina ufficiale prezzi indica 1.000 API credits al mese e nessuna carta richiesta.
+- La guida ufficiale aggiornata il 4 novembre 2026 afferma che il piano Researcher non addebita nulla a meno che l'utente non abiliti Pay As You Go; quando i crediti gratuiti finiscono, le richieste si fermano fino al reset o a un upgrade.
+- Esito: candidato idoneo in linea teorica per ricerca web, estrazione e crawl. Prima dell'integrazione serve confermare che l'account personale resti nel piano Researcher e che Pay As You Go sia disabilitato. Nessun account o chiave creati.
+- Fonti: https://www.tavily.com/pricing ; https://help.tavily.com/articles/8298987937-billing-credits-usage-limits .
+
+### Exa Starter — candidato condizionato
+- Pagina ufficiale: 10 crediti mensili più bonus iniziale, senza metodo di pagamento richiesto. Il piano Developer è Pay As You Go e richiede pagamento.
+- Esito: non promuovere a provider attivo finché non è dimostrato che Starter si arresti a quota zero e non si converta automaticamente in Developer. Nessun account/chiave creati.
+- Fonte: https://exa.ai/pricing .
+
+### Cloudflare Workers AI: capacità e quota
+- Catalogo ufficiale: 76 modelli e categorie per generazione testo, embeddings, classificazione, visione, text-to-image, ASR, TTS e traduzione.
+- Il piano Free include 10.000 Neurons al giorno condivisi tra i modelli; le richieste oltre soglia falliscono. Il costo in Neurons è specifico per modello. Alcuni modelli richiedono un metodo di pagamento e vanno esclusi; vietato attivare Workers Paid o AI Gateway prepaid.
+- Prezzi ufficiali campione: GLM-4.7-Flash 5.500 Neurons/M input e 36.400 Neurons/M output; EmbeddingGemma 2 154 Neurons/M input; BGE-M3 1.075 Neurons/M input; Whisper 41,14 Neurons/minuto audio; Whisper Large v3 Turbo 46,63 Neurons/minuto; MeloTTS 18,63 Neurons/minuto.
+- Questi prezzi non equivalgono a modelli separatamente gratuiti: consumano il pool gratuito condiviso e non sono stati testati sul nostro account. La allowlist di produzione resta invariata.
+- Fonti: https://developers.cloudflare.com/workers-ai/models/ ; https://developers.cloudflare.com/workers-ai/platform/pricing/ ; https://developers.cloudflare.com/workers-ai/platform/errors/ .
+
+### Software gratuito non-AI
+- SearXNG: metamotore AGPL-3.0 gratuito, ma l'auto-hosting richiede un server e le istanze pubbliche non sono garantite.
+- Whisper: codice e pesi pubblicati con licenza MIT; non significa inferenza cloud gratuita. L'esecuzione richiede risorse di calcolo e, per la decisione SuperIA, non deve introdurre LLM locali.
+- Funzioni deterministiche (PDF, tabelle, calcoli, conversioni, operazioni immagini/video classiche) possono essere aggiunte senza consumare API AI, tenendo conto di licenze, storage, CPU, banda e hosting.
+- Fonti: https://github.com/searxng/searxng ; https://github.com/openai/whisper .
+
+Nessun provider aggiunto alla allowlist, nessun account/chiave attivato, nessuna chiamata live o quota consumata.
