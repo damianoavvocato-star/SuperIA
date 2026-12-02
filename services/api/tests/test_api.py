@@ -6,8 +6,77 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.device_auth import issue_device_token, validate_device_token
-from app.main import MAX_API_BODY_BYTES, app, get_jina_reader_client, get_provider, get_research_client
+from app.main import MAX_API_BODY_BYTES, app, get_jina_reader_client, get_openalex_client, get_provider, get_research_client
 from app.database import connect_database
+
+
+
+class FakeOpenAlex:
+    def __init__(self, fail_with_quota=False):
+        self.fail_with_quota = fail_with_quota
+        self.calls = []
+
+    async def search(self, query, max_results=5):
+        self.calls.append((query, max_results))
+        if self.fail_with_quota:
+            from app.research import ResearchQuotaExhausted
+            raise ResearchQuotaExhausted("quota")
+        return {"provider": "openalex", "results": [{"title": "Paper di prova"}]}
+
+
+def test_scholarly_search_requires_device_token(auth_environment):
+    response = TestClient(app).post(
+        "/api/v1/research/scholarly",
+        json={"query": "intelligenza artificiale"},
+    )
+    assert response.status_code == 401
+
+
+def test_scholarly_search_uses_authenticated_keyless_adapter(auth_environment):
+    database, token_data = auth_environment
+    fake = FakeOpenAlex()
+    app.dependency_overrides[get_openalex_client] = lambda: fake
+    try:
+        response = TestClient(
+            app,
+            headers={"Authorization": "Bearer " + token_data["access_token"]},
+        ).post(
+            "/api/v1/research/scholarly",
+            json={"query": "intelligenza artificiale", "max_results": 3},
+        )
+        assert response.status_code == 200
+        assert response.json()["provider"] == "openalex"
+        assert fake.calls == [("intelligenza artificiale", 3)]
+        with connect_database(database) as connection:
+            used = connection.execute(
+                "SELECT credits_used FROM research_usage_counters WHERE provider_id = 'openalex'"
+            ).fetchone()
+        assert int(used["credits_used"]) == 1
+    finally:
+        app.dependency_overrides.pop(get_openalex_client, None)
+
+
+def test_scholarly_search_quota_response_stops_for_the_utc_day(auth_environment):
+    database, token_data = auth_environment
+    fake = FakeOpenAlex(fail_with_quota=True)
+    app.dependency_overrides[get_openalex_client] = lambda: fake
+    try:
+        response = TestClient(
+            app,
+            headers={"Authorization": "Bearer " + token_data["access_token"]},
+        ).post(
+            "/api/v1/research/scholarly",
+            json={"query": "intelligenza artificiale"},
+        )
+        assert response.status_code == 429
+        with connect_database(database) as connection:
+            used = connection.execute(
+                "SELECT credits_used FROM research_usage_counters WHERE provider_id = 'openalex'"
+            ).fetchone()
+        from app.research import OPENALEX_DAILY_SAFETY_BUDGET
+        assert int(used["credits_used"]) == OPENALEX_DAILY_SAFETY_BUDGET
+    finally:
+        app.dependency_overrides.pop(get_openalex_client, None)
 
 
 class FakeProvider:
