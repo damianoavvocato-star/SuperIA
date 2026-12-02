@@ -24,6 +24,8 @@ Assistente AI personale e modulare, con client Android nativo e inferenza esclus
 - Prototipo FastAPI in services/api, con autenticazione Bearer per dispositivo, pairing, revoca, endpoint chat e stato operativo dei provider.
 - Router free-only per Gemini, Groq, Cohere, Z.AI, Synap, OpenRouter e Cloudflare Workers AI; i provider sono disabilitati per default e richiedono approvazioni e credenziali esplicite. SambaNova è escluso.
 - Nessun backend pubblico, database di produzione, segreto di produzione o provider AI è attualmente attivato.
+- Runtime Cloudflare Python verificato localmente: l'app FastAPI reale carica 17 route; senza Hyperdrive le API protette rispondono 503. Il binding PostgreSQL Hyperdrive è predisposto ma non configurato, quindi la chat non è ancora online.
+- Il backend serializza temporaneamente le richieste nel Worker per usare psycopg sincrono in sicurezza; uno stream SSE lungo blocca altre richieste fino al completamento. Questo limite deve essere valutato prima del deployment.
 - Il flag di conferma pairing non sostituisce un rate limiter: occorre configurare e verificare il rate limiting IP effettivo sul gateway/WAF prima dell'esposizione pubblica.
 - In produzione serve un database persistente. Non usare SQLite su filesystem temporanei come /tmp.
 
