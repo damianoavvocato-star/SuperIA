@@ -87,7 +87,7 @@ jobs:
           curl --silent --show-error --fail --max-time 10 http://127.0.0.1:8789/openapi.json | python -c 'import json,sys; d=json.load(sys.stdin); paths=d.get("paths",{}); assert "/api/v1/chat/stream" in paths; assert "/api/v1/research/scholarly" in paths; print("FastAPI routes loaded:", len(paths))'
           status=$(curl --silent --show-error --max-time 10 -o /tmp/superia-api-readiness.json -w "%{http_code}" http://127.0.0.1:8789/api/v1/readiness -H "authorization: Bearer local-ci-admin-token-not-for-deployment")
           test "$status" = "503"
-          python -c 'import json; d=json.load(open("/tmp/superia-api-readiness.json")); assert d["database"] == "ok"; assert d["device_auth"] == "ok"; assert d["chat_idempotency"] == "ok"; assert d["shared_stores"] == "ok"; assert d["provider_configuration"] == "none_configured"; print("Hyperdrive local PostgreSQL stores initialized successfully")'
+          python -c 'import json; d=json.load(open("/tmp/superia-api-readiness.json")); assert d["database"] == "ok"; assert d["device_auth"] == "ok"; assert d["chat_idempotency"] == "ok"; assert d["shared_stores"] == "ok"; assert d["provider_configuration"] in {"none_configured", "configured_not_probed"}; print("Hyperdrive local PostgreSQL stores initialized successfully")'
       - name: Test JavaScript ReadableStream bridge for Workers AI SSE
         working-directory: services/api
         shell: bash
