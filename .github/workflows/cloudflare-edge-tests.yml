@@ -1,0 +1,30 @@
+name: Cloudflare edge guard tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/cloudflare-edge/**"
+      - ".github/workflows/cloudflare-edge-tests.yml"
+  pull_request:
+    paths:
+      - "services/cloudflare-edge/**"
+      - ".github/workflows/cloudflare-edge-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pairing-edge-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run isolated edge guard tests
+        working-directory: services/cloudflare-edge
+        run: npm test
