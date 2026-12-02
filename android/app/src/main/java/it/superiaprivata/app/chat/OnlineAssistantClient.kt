@@ -838,6 +838,90 @@ internal suspend fun consumeSseEvents(
 
 }
 
+internal fun selectFirstHordeChatModel(raw: String): String {
+    val root = runCatching { JSONObject(raw) }.getOrElse {
+        throw IllegalStateException("AI Horde ha restituito un catalogo modelli non valido.")
+    }
+    val models = root.optJSONArray("data")
+        ?: throw IllegalStateException("Il catalogo AI Horde non contiene modelli.")
+    for (index in 0 until models.length()) {
+        val id = models.optJSONObject(index)?.optString("id")?.trim().orEmpty()
+        if (id.isNotBlank() && id.length <= 256) return id
+    }
+    throw IllegalStateException("Nessun modello chat AI Horde è disponibile in questo momento.")
+}
+
+internal suspend fun consumeOpenAiChatSse(
+    reader: java.io.BufferedReader,
+    onDelta: suspend (String) -> Unit,
+): String {
+    val answer = StringBuilder()
+    var answerBytes = 0
+    var eventData = StringBuilder()
+    var hasData = false
+    var completed = false
+
+    suspend fun dispatch() {
+        if (!hasData) return
+        val data = eventData.toString()
+        eventData = StringBuilder()
+        hasData = false
+        if (data == "[DONE]") {
+            completed = true
+            return
+        }
+        val payload = runCatching { JSONObject(data) }.getOrElse {
+            throw IllegalStateException("AI Horde ha inviato un evento SSE non valido.")
+        }
+        val providerError = payload.optJSONObject("error")
+        if (providerError != null) {
+            val message = providerError.optString("message").take(240)
+            throw IllegalStateException(message.ifBlank { "AI Horde non è riuscito a completare la richiesta." })
+        }
+        val choices = payload.optJSONArray("choices") ?: return
+        val delta = choices.optJSONObject(0)?.optJSONObject("delta") ?: return
+        val piece = delta.opt("content") as? String ?: return
+        if (piece.isNotEmpty()) {
+            answerBytes += piece.toByteArray(Charsets.UTF_8).size
+            if (answerBytes > MAX_SSE_RESPONSE_BYTES) {
+                throw IllegalStateException("La risposta AI Horde supera il limite di sicurezza di 128 KiB.")
+            }
+            answer.append(piece)
+            onDelta(piece)
+        }
+    }
+
+    val boundedReader = java.io.PushbackReader(reader, 1)
+    while (true) {
+        val line = readBoundedSseLine(boundedReader, MAX_SSE_LINE_CHARACTERS) ?: break
+        when {
+            line.isEmpty() -> {
+                dispatch()
+                if (completed) break
+            }
+            line.startsWith(":") -> Unit
+            line.startsWith("data:") -> {
+                if (hasData) eventData.append('\n')
+                val value = line.substringAfter("data:")
+                eventData.append(if (value.startsWith(" ")) value.drop(1) else value)
+                if (eventData.length > MAX_SSE_EVENT_CHARACTERS) {
+                    throw IllegalStateException("AI Horde ha inviato un evento SSE troppo grande.")
+                }
+                hasData = true
+            }
+        }
+    }
+    if (!completed) {
+        throw IllegalStateException(
+            if (answer.isNotEmpty()) "AI Horde ha interrotto la risposta. Il testo ricevuto è stato conservato."
+            else "AI Horde ha chiuso il flusso senza completare la risposta."
+        )
+    }
+    if (answer.isBlank()) throw IllegalStateException("AI Horde ha restituito una risposta vuota.")
+    return answer.toString()
+}
+
+
 
 data class WebResearchHit(val title: String, val url: String, val excerpt: String, val score: Double)
 data class ReferenceResearchHit(val title: String, val url: String?, val detail: String, val year: Int?, val authors: List<String>, val citedByCount: Int = 0)
