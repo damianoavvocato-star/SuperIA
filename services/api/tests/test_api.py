@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.device_auth import issue_device_token, validate_device_token
-from app.main import MAX_API_BODY_BYTES, app, get_provider, get_research_client
+from app.main import MAX_API_BODY_BYTES, app, get_jina_reader_client, get_provider, get_research_client
 from app.database import connect_database
 
 
@@ -1627,3 +1627,63 @@ def test_research_provider_quota_error_locks_the_month(auth_environment):
         assert fake.calls == 1
     finally:
         app.dependency_overrides.pop(get_research_client, None)
+
+
+def test_research_read_requires_device_token():
+    response = TestClient(app).post(
+        "/api/v1/research/read",
+        json={"url": "https://example.org/article"},
+    )
+    assert response.status_code == 401
+
+
+def test_research_read_returns_text_for_authenticated_device(auth_environment):
+    class FakeReader:
+        async def read(self, url):
+            return {
+                "provider": "jina-reader",
+                "url": url,
+                "content": "Testo estratto dalla pagina",
+            }
+
+    _, token_data = auth_environment
+    app.dependency_overrides[get_jina_reader_client] = lambda: FakeReader()
+    try:
+        client = TestClient(app, headers={"Authorization": "Bearer " + token_data["access_token"]})
+        response = client.post(
+            "/api/v1/research/read",
+            json={"url": "https://example.org/article"},
+        )
+        assert response.status_code == 200
+        assert response.json()["provider"] == "jina-reader"
+        assert "Testo estratto" in response.json()["content"]
+    finally:
+        app.dependency_overrides.pop(get_jina_reader_client, None)
+
+
+def test_research_read_rate_limit_is_shared_across_devices(auth_environment):
+    from app.rate_limits import consume_rate_limit
+
+    database, token_data = auth_environment
+    for _ in range(15):
+        allowed, _, _ = consume_rate_limit(
+            database,
+            "research-read-global",
+            limit=15,
+            window_seconds=60,
+        )
+        assert allowed
+    class FakeReader:
+        async def read(self, url):
+            raise AssertionError("Reader must not be called after global limit")
+
+    app.dependency_overrides[get_jina_reader_client] = lambda: FakeReader()
+    try:
+        client = TestClient(app, headers={"Authorization": "Bearer " + token_data["access_token"]})
+        response = client.post(
+            "/api/v1/research/read",
+            json={"url": "https://example.org/article"},
+        )
+        assert response.status_code == 429
+    finally:
+        app.dependency_overrides.pop(get_jina_reader_client, None)
