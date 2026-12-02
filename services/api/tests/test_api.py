@@ -1869,3 +1869,71 @@ def test_arxiv_search_uses_public_metadata_adapter(auth_environment):
         assert fake.calls == [("intelligenza artificiale", 4)]
     finally:
         app.dependency_overrides.pop(get_arxiv_client, None)
+
+
+def test_openrouter_pkce_connect_status_and_disconnect(auth_environment, monkeypatch):
+    _, token_data = auth_environment
+    monkeypatch.setenv("SUPERIA_PROVIDER_VAULT_KEY", "11" * 32)
+    monkeypatch.setenv(
+        "SUPERIA_OPENROUTER_CALLBACK_URL",
+        "https://api.example.test/api/v1/providers/openrouter/callback",
+    )
+    client = TestClient(app, headers={
+        "Authorization": "Bearer " + token_data["access_token"]
+    })
+    start = client.post("/api/v1/providers/openrouter/connect")
+    assert start.status_code == 200
+    assert start.json()["authorization_url"].startswith("https://openrouter.ai/auth?")
+    assert start.json()["expires_in"] == 600
+
+    status = client.get("/api/v1/providers/openrouter/status")
+    assert status.status_code == 200
+    assert status.json()["connected"] is False
+
+    disconnected = client.delete("/api/v1/providers/openrouter/connect")
+    assert disconnected.status_code == 200
+    assert disconnected.json()["disconnected"] is True
+
+
+def test_openrouter_pkce_start_requires_callback_configuration(auth_environment, monkeypatch):
+    _, token_data = auth_environment
+    monkeypatch.delenv("SUPERIA_OPENROUTER_CALLBACK_URL", raising=False)
+    client = TestClient(app, headers={
+        "Authorization": "Bearer " + token_data["access_token"]
+    })
+    assert client.post("/api/v1/providers/openrouter/connect").status_code == 503
+
+
+def test_openrouter_pkce_routes_require_device_auth(auth_environment):
+    client = TestClient(app)
+    assert client.post("/api/v1/providers/openrouter/connect").status_code == 401
+    assert client.get("/api/v1/providers/openrouter/status").status_code == 401
+    assert client.delete("/api/v1/providers/openrouter/connect").status_code == 401
+
+
+def test_openrouter_callback_exchanges_code_and_redirects(auth_environment, monkeypatch):
+    import app.main as main_module
+    _, token_data = auth_environment
+    async def fake_exchange(database_url, state, code):
+        assert code == "single-use-code"
+        assert state == "s" * 43
+    monkeypatch.setattr(main_module, "complete_openrouter_authorization", fake_exchange)
+    response = TestClient(app).get(
+        "/api/v1/providers/openrouter/callback",
+        params={"code": "single-use-code", "state": "s" * 43},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    assert response.headers["location"] == "superia://oauth/openrouter?status=connected"
+
+
+def test_openrouter_callback_rejects_failed_exchange(auth_environment, monkeypatch):
+    import app.main as main_module
+    async def fail_exchange(*args):
+        raise main_module.ProviderOAuthError("bad state")
+    monkeypatch.setattr(main_module, "complete_openrouter_authorization", fail_exchange)
+    response = TestClient(app).get(
+        "/api/v1/providers/openrouter/callback",
+        params={"code": "single-use-code", "state": "s" * 43},
+    )
+    assert response.status_code == 400
