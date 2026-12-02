@@ -950,6 +950,14 @@ data: {}
     }
 
     @Test
+    fun anonymousHordeSkipsMalformedCatalogEntries() {
+        val model = selectFirstHordeChatModel(
+            """{"data":[{},{"id":null},{"id":"  model-valid  "}]}"""
+        )
+        assertEquals("model-valid", model)
+    }
+
+    @Test
     fun anonymousHordeRejectsEmptyOrMalformedModelCatalog() {
         assertThrows(IllegalStateException::class.java) {
             selectFirstHordeChatModel("""{"data":[]}""")
