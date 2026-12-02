@@ -209,3 +209,14 @@ Le condizioni cambiano: verificare di nuovo prima di ogni rilascio e durante l'e
 - Fonti: https://github.com/searxng/searxng ; https://github.com/openai/whisper .
 
 Nessun provider aggiunto alla allowlist, nessun account/chiave attivato, nessuna chiamata live o quota consumata.
+
+
+### Jina AI Reader — candidato lettura URL senza chiave
+- Documentazione ufficiale: Reader `https://r.jina.ai` converte URL (inclusi PDF) in testo; limite documentato 20 RPM senza API key. La ricerca `https://s.jina.ai` è bloccata senza chiave; con chiave gratuita i servizi search/embeddings/rerank hanno limiti di token e il saldo può essere ricaricato, quindi non abilitare ricariche.
+- Esito: valutare soltanto Reader senza chiave per lettura di URL pubblici, con rate limit locale e protezioni su URL. Non confondere Reader con ricerca web. Nessuna chiamata live.
+- Fonti: https://jina.ai/en-US/reader/ ; https://jina.ai/en-US/api-dashboard/rate-limit/ .
+
+### Google Custom Search JSON API — non integrare
+- 100 query/giorno gratuite solo per clienti esistenti; chiusa a nuovi clienti e dismissione prevista il 1 gennaio 2027. Oltre quota richiede billing.
+- Esito: esclusa per nuova integrazione.
+- Fonte: https://developers.google.com/custom-search/v1/overview .
