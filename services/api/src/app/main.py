@@ -500,7 +500,7 @@ async def disconnect_openrouter(
         )
     except Exception as exc:
         raise HTTPException(status_code=503, detail="Disconnessione non disponibile.") from exc
-    return {"provider": "openrouter", "disconnected": deleted or True}
+    return {"provider": "openrouter", "disconnected": True}
 
 
 @app.get("/api/v1/capabilities", tags=["system"])
