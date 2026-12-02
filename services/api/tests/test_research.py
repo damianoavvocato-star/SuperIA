@@ -141,7 +141,8 @@ def test_jina_reader_fetches_https_url_without_api_key():
     "http://example.org/article",
     "https://localhost/private",
     "https://127.0.0.1/admin",
-    "https://192.168.1.1/private",\n    "https://example.org:8443/private",
+    "https://192.168.1.1/private",
+    "https://example.org:8443/private",
     "https://printer.local/",
     "https://user:pass@example.org/private",
 ])
