@@ -235,30 +235,34 @@ Per ogni voce, completare questa scheda prima di scegliere un componente da inte
 | Test | Test funzionale, qualità, prestazioni e risultati riproducibili |
 | Decisione | Integrare, sostituire con alternativa, rendere opzionale o escludere |
 
-## 4. Regole di selezione
+## 4. Regole di selezione aggiornate — 2 dicembre 2026
 
-1. Non clonare codice, pesi, marchi o servizi proprietari.
-2. Preferire componenti open source con licenze compatibili e modelli scaricabili legalmente.
-3. Non considerare “gratuito” un servizio che richiede una carta, una prova temporanea o un abbonamento per la funzione essenziale.
-4. Distinguere sempre licenza del software, licenza dei pesi e condizioni dei dati.
-5. Preferire l'esecuzione locale; dichiarare chiaramente le funzioni che richiedono Internet.
-6. Non inviare file o conversazioni a provider esterni senza scelta esplicita dell'utente.
-7. Non integrare un componente finché licenza, requisiti e sicurezza non sono stati verificati.
-8. Una singola alternativa può coprire più sistemi e un singolo sistema può richiedere più componenti: l'obiettivo è coprire le capacità, non installare 182 prodotti.
+1. Priorità all'integrazione online: SuperIA è personale e online-only; nessun LLM locale, nessun download di pesi e nessun fallback Gemma.
+2. Il criterio economico è costo totale zero: niente carta, billing, abbonamenti, ricariche, acquisti, overage o passaggio automatico a pagamento.
+3. Quote gratuite limitate e crediti non acquistabili sono ammessi se il servizio si arresta a quota zero e i termini consentono l'uso personale in Italia/EEA.
+4. L'uso di prompt/risposte per training o miglioramento dei prodotti è accettato dall'utente, ma deve essere dichiarato; non annulla restrizioni territoriali, consumer, licenze o sicurezza.
+5. Non usare account multipli, chiavi multiple o tecniche per eludere quote o termini.
+6. Distinguere API gratuite, app/web gratuite senza API, codice open source senza hosting e servizi con crediti temporanei.
+7. Integrare solo tramite API/SDK ufficiali o componenti con licenza verificata; niente scraping vietato, reverse engineering o riuso di sessioni personali.
+8. Verificare separatamente licenza del codice, pesi, dataset, dipendenze e diritti d'uso degli output.
+9. Ogni provider deve avere quota, modello, area geografica, requisiti di registrazione e hard-stop documentati e testati.
+10. Una singola alternativa può coprire più capacità: obiettivo copertura funzionale, non installare/clonare ogni prodotto commerciale.
 
-## 5. Priorità preliminari
+## 5. Priorità funzionali aggiornate
 
-| Priorità | Area | Motivazione |
+| Priorità | Area | Obiettivo |
 |---|---|---|
-| P0 | Chat e modelli locali | Nucleo dell'assistente, uso offline e interfaccia unica |
-| P1 | Documenti, OCR e ricerca | Utilità trasversale e gestione privata dei file |
-| P1 | Traduzione, trascrizione e sintesi vocale | Capacità riutilizzabili in più moduli |
-| P2 | Immagini e grafica | Richiede valutazione di GPU, memoria e licenze dei modelli |
-| P2 | Programmazione e produttività | Aumenta l'autonomia di sviluppo e lavoro |
-| P3 | Video, musica e agenti complessi | Costi hardware elevati, dipendenze e controlli aggiuntivi |
-| P3 | Funzioni professionali specialistiche | Necessarie verifiche specifiche e limiti d'uso |
+| P0 | Chat online e router gratuito | Conversazione continua, multi-provider, quota zero, hard-stop e retry sicuri |
+| P1 | Ricerca web, link e citazioni | Ricerca attuale, lettura URL, fonti e confronto documenti |
+| P1 | Documenti, OCR e RAG | PDF/DOCX/XLSX/PPTX, scansioni, estrazione, ricerca e citazioni |
+| P1 | Calcolo e produttività senza token | Matematica, conversioni, fogli, grafici e file esportabili |
+| P2 | Visione e immagini | Comprensione, OCR, generazione e modifica solo con quota gratuita verificata |
+| P2 | Audio e voce | Trascrizione, TTS, sottotitoli, traduzione e doppiaggio |
+| P2 | Programmazione e agenti | Coding, analisi repository, sandbox e strumenti con conferme |
+| P3 | Video, musica e 3D | Editing deterministico e generazione AI quando costo/licenza/hardware sono sostenibili |
+| P3 | Aree specialistiche | Didattica, ricerca, legale, finanza descrittiva, accessibilità e sicurezza difensiva |
 
-Queste priorità sono provvisorie: saranno confermate dopo il completamento delle 182 schede e i test su hardware reale.
+Per l'inventario completo delle capacità e dei gate economici consultare [FREE_AI_EXPANSION_PLAN.md](FREE_AI_EXPANSION_PLAN.md).
 
 ## 6. Criteri di completamento della Fase 0
 
