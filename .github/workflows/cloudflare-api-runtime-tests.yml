@@ -58,10 +58,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          uv run pywrangler dev --config wrangler.probe.jsonc --ip 127.0.0.1 --port 8789 > /tmp/superia-api-worker.log 2>&1 &
+          export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE="postgres://superia:superia-test@127.0.0.1:5432/superia_test"
+          uv run pywrangler dev --config wrangler.probe.toml --ip 127.0.0.1 --port 8789 > /tmp/superia-api-worker.log 2>&1 &
           worker_pid=$!
           trap 'kill "$worker_pid" 2>/dev/null || true' EXIT
-          export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE="postgres://superia:superia-test@127.0.0.1:5432/superia_test"
           ready=0
           for attempt in $(seq 1 60); do
             if ! kill -0 "$worker_pid" 2>/dev/null; then
