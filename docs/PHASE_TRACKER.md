@@ -2583,3 +2583,12 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Test runtime: 17 route FastAPI, PostgreSQL/Hyperdrive locale, SSE bridge JS ReadableStream → Pyodide → FastAPI e dry-run bundle 28,82 MiB.
 - Il probe locale non include il binding AI reale: Wrangler lo classifica come remote e richiede CLOUDFLARE_API_TOKEN per aprire il proxy. Per mantenere il test offline e non usare token, è stato escluso dal probe; resta presente solo nella configurazione di produzione.
 - Nessun token, account, deploy, inferenza remota o quota consumata.
+
+
+## Protezione pairing edge e runtime Worker — 2 dicembre 2026
+- Rafforzato il segreto HMAC per l'hash IP: ora deve essere presente e contenere almeno 32 byte; in caso contrario il pairing risponde 503 fail-closed.
+- Aggiunti test per segreto mancante e segreto debole. Cloudflare edge guard tests run 46867985289 SUCCESS sul commit 41aa7608c37a9b32b4c56e02b6f922777ce066cc.
+- Backend tests run 46867985235 SUCCESS sullo stesso commit.
+- Corretto il test runtime readiness: un binding Workers AI locale presente ma non ancora sondato è uno stato valido (`configured_not_probed`), non equivale a provider live verificato.
+- Cloudflare SuperIA API runtime tests run 46867903534 SUCCESS sul commit 58eb8210fa423146ba02a7e0fad687befebde50a: 17 route FastAPI, PostgreSQL locale via Hyperdrive, streaming ReadableStream/Pyodide/FastAPI SSE e dry-run bundle 28,82 MiB.
+- Nessun deploy Cloudflare, database D1/Neon reale, segreto, account o inferenza AI live attivati. Restano da autorizzare e verificare su account reale: pairing edge HTTP 429/D1 fail-closed, CPU 10 ms del piano Workers Free, quota AI live e dispositivo Android.
