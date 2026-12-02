@@ -21,6 +21,8 @@ from app.research import (
     ResearchUpstreamError,
     JinaReaderClient,
     OpenAlexResearchClient,
+    CrossrefResearchClient,
+    WikipediaResearchClient,
     TavilyResearchClient,
     exhaust_openalex_budget,
     exhaust_tavily_budget,
@@ -109,6 +111,11 @@ class ResearchScholarlyRequest(BaseModel):
     max_results: int = Field(default=5, ge=1, le=5)
 
 
+class ResearchReferenceRequest(BaseModel):
+    query: str = Field(min_length=2, max_length=300)
+    max_results: int = Field(default=5, ge=1, le=5)
+
+
 app = FastAPI(
     title="SuperIA API",
     version="0.4.0",
@@ -130,6 +137,16 @@ def get_jina_reader_client() -> JinaReaderClient:
 def get_openalex_client() -> OpenAlexResearchClient:
     """Return the keyless scholarly metadata search client."""
     return OpenAlexResearchClient()
+
+
+def get_crossref_client() -> CrossrefResearchClient:
+    """Return Crossref's anonymous public metadata client; never uses paid Plus."""
+    return CrossrefResearchClient()
+
+
+def get_wikipedia_client() -> WikipediaResearchClient:
+    """Return the public Italian Wikipedia API client."""
+    return WikipediaResearchClient()
 
 
 @lru_cache(maxsize=1)
@@ -493,6 +510,71 @@ async def research_read(
         raise HTTPException(status_code=502, detail="Il servizio di lettura URL non è disponibile al momento.") from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail="È consentito soltanto un URL HTTPS pubblico.") from exc
+
+
+
+@app.post("/api/v1/research/crossref", tags=["research"])
+async def research_crossref(
+    request: ResearchReferenceRequest,
+    device_id: str = Depends(require_api_token),
+    research: CrossrefResearchClient = Depends(get_crossref_client),
+) -> dict[str, object]:
+    """Search Crossref public scholarly metadata; no key, account or paid Plus."""
+    database_url = _auth_database_path()
+    try:
+        device_allowed, device_retry, _ = consume_rate_limit(
+            database_url, f"research-crossref-device:{device_id}", limit=5, window_seconds=60
+        )
+        global_allowed, global_retry, _ = consume_rate_limit(
+            database_url, "research-crossref-public-global", limit=1, window_seconds=1
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Limite Crossref temporaneamente non disponibile.") from exc
+    if not device_allowed or not global_allowed:
+        retry_after = max(device_retry if not device_allowed else 1, global_retry if not global_allowed else 1)
+        raise HTTPException(status_code=429, detail="Limite pubblico Crossref raggiunto; attendi prima di riprovare.",
+                            headers={"Retry-After": str(retry_after)})
+    try:
+        return await research.search(request.query, max_results=request.max_results)
+    except ResearchQuotaExhausted as exc:
+        raise HTTPException(status_code=429, detail="Crossref richiede una pausa; riprova più tardi.",
+                            headers={"Retry-After": "5"}) from exc
+    except ResearchUpstreamError as exc:
+        raise HTTPException(status_code=502, detail="Crossref non è disponibile al momento.") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="Parametri Crossref non validi.") from exc
+
+
+@app.post("/api/v1/research/wikipedia", tags=["research"])
+async def research_wikipedia(
+    request: ResearchReferenceRequest,
+    device_id: str = Depends(require_api_token),
+    research: WikipediaResearchClient = Depends(get_wikipedia_client),
+) -> dict[str, object]:
+    """Search Italian Wikipedia's public API, respecting its anonymous 10/minute cap."""
+    database_url = _auth_database_path()
+    try:
+        device_allowed, device_retry, _ = consume_rate_limit(
+            database_url, f"research-wikipedia-device:{device_id}", limit=5, window_seconds=60
+        )
+        global_allowed, global_retry, _ = consume_rate_limit(
+            database_url, "research-wikipedia-anonymous-global", limit=8, window_seconds=60
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Limite Wikipedia temporaneamente non disponibile.") from exc
+    if not device_allowed or not global_allowed:
+        retry_after = max(device_retry if not device_allowed else 1, global_retry if not global_allowed else 1)
+        raise HTTPException(status_code=429, detail="Limite pubblico Wikipedia raggiunto; attendi prima di riprovare.",
+                            headers={"Retry-After": str(retry_after)})
+    try:
+        return await research.search(request.query, max_results=request.max_results)
+    except ResearchQuotaExhausted as exc:
+        raise HTTPException(status_code=429, detail="Wikipedia richiede una pausa; riprova più tardi.",
+                            headers={"Retry-After": "5"}) from exc
+    except ResearchUpstreamError as exc:
+        raise HTTPException(status_code=502, detail="Wikipedia non è disponibile al momento.") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="Parametri Wikipedia non validi.") from exc
 
 
 @app.post("/api/v1/research/scholarly", tags=["research"])
