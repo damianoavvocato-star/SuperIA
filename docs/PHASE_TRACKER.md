@@ -2802,3 +2802,15 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Test automatici aggiunti, ma non ancora eseguiti né verificati da CI. La ricerca di run sul commit di test non ha restituito workflow.
 - Nessun OAuth reale, nessuna chiamata AI live, backend non pubblicato, Android deep-link/UI non ancora completati. Nessuna APK creata.
 - Report: `docs/MICROFASE_53_OPENROUTER_DEVICE_CHAT_ADAPTER.md`.
+
+
+## Microfase 54 — collegamento OpenRouter da Android (2 dicembre 2026)
+- Android: aggiunte API HTTPS autenticate per avvio OAuth PKCE, lettura stato e disconnessione; apertura del solo URL ufficiale OpenRouter restituito dal backend.
+- Aggiunto pannello nel menu SuperIA per collegare/aggiornare/scollegare il provider.
+- Registrato il deep link `superia://oauth/openrouter`; MainActivity riceve il ritorno browser e verifica lo stato lato server.
+- Aggiunti test Android per precondizioni HTTPS e credenziali dispositivo; corretto controllo JSON null-safe.
+- Android CI run `46917746148`: step test unitari riuscito; job in pulizia all'ultimo controllo.
+- Identificati tre errori nei test backend: test PostgreSQL privo di chiave vault dedicata e due test async senza plugin. Aggiunto `pytest-asyncio` e chiave deterministica isolata nel test PostgreSQL.
+- Nuove run backend `46917923713`, `46917932099` e runtime Worker `46917923693` ancora in corso all'ultimo controllo: non dichiarate verdi.
+- Backend non pubblicato, callback HTTPS reale non configurata, nessun OAuth/inferenza reale. Nessuna APK creata.
+- Report: `docs/MICROFASE_54_ANDROID_OPENROUTER_OAUTH_LINK.md`.
