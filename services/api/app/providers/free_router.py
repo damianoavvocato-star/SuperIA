@@ -3,6 +3,7 @@ import os
 from email.utils import parsedate_to_datetime
 import time
 from contextlib import closing
+from contextvars import ContextVar, Token
 from pathlib import Path
 from dataclasses import dataclass
 from typing import Callable
@@ -12,6 +13,58 @@ import httpx
 from app.database import connect_database, validate_deployment_database_url
 
 MAX_PROVIDER_SSE_LINE_BYTES = 64 * 1024
+WORKERS_AI_BINDING_MODEL = "@cf/zai-org/glm-4.7-flash"
+_WORKERS_AI_BINDING: ContextVar[object | None] = ContextVar(
+    "superia_workers_ai_binding",
+    default=None,
+)
+
+
+def bind_workers_ai_binding(binding: object) -> Token:
+    """Bind the Cloudflare Workers AI runtime object to the current request."""
+    if binding is None or not callable(getattr(binding, "run", None)):
+        raise ValueError("Workers AI binding is invalid")
+    return _WORKERS_AI_BINDING.set(binding)
+
+
+def reset_workers_ai_binding(token: Token) -> None:
+    _WORKERS_AI_BINDING.reset(token)
+
+
+def _object_field(value: object, name: str):
+    if isinstance(value, dict):
+        return value.get(name)
+    try:
+        return getattr(value, name)
+    except (AttributeError, TypeError):
+        try:
+            return value[name]  # type: ignore[index]
+        except (KeyError, TypeError, IndexError):
+            return None
+
+
+def _workers_ai_response_text(response: object) -> str:
+    choices = _object_field(response, "choices")
+    if choices is None or len(choices) < 1:
+        raise ValueError("Workers AI response has no choices")
+    message = _object_field(choices[0], "message")
+    content = _object_field(message, "content")
+    if not isinstance(content, str) or not content.strip():
+        raise ValueError("Workers AI response has no text content")
+    return content
+
+
+def _workers_ai_error_kind(error: Exception) -> str:
+    detail = str(error).lower()
+    code = str(_object_field(error, "code") or "")
+    combined = detail + " " + code
+    if "3036" in combined or "daily free allocation" in combined or "quota exceeded" in combined:
+        return "quota"
+    if "3040" in combined or "out of capacity" in combined or "capacity" in combined:
+        return "capacity"
+    if "5035" in combined or "paid plan" in combined or "billing required" in combined:
+        return "paid_required"
+    return "temporary"
 
 
 async def _iter_bounded_sse_lines(response: httpx.Response):
@@ -375,6 +428,17 @@ class FreeOnlyRouter:
         if env.get(prefix + "DATA_POLICY_APPROVED", "").lower() != "true":
             return None
 
+        if provider_id == "cloudflare":
+            binding = _WORKERS_AI_BINDING.get()
+            if binding is not None:
+                return ProviderConfig(
+                    "cloudflare",
+                    "workers-ai-binding://" + WORKERS_AI_BINDING_MODEL,
+                    "",
+                    WORKERS_AI_BINDING_MODEL,
+                    {},
+                )
+
         api_key = env.get(prefix + "API_KEY", "").strip()
         model = env.get(prefix + "MODEL", "").strip()
         if not api_key or not model:
@@ -485,6 +549,49 @@ class FreeOnlyRouter:
     async def stream_chat(self, messages: list[dict[str, str]], model: str | None = None):
         """Yield text deltas; fail over only before the first user-visible token."""
         import json
+
+        binding = _WORKERS_AI_BINDING.get()
+        if binding is not None:
+            if model is not None and model != f"cloudflare:{WORKERS_AI_BINDING_MODEL}":
+                raise NoFreeProviderAvailable(
+                    "Il modello richiesto non è tra quelli gratuiti attualmente configurati."
+                )
+            try:
+                response = await binding.run(
+                    WORKERS_AI_BINDING_MODEL,
+                    {"messages": messages, "max_completion_tokens": 2048},
+                )
+                content = _workers_ai_response_text(response)
+                yield {
+                    "event": "delta",
+                    "text": content,
+                    "provider": "cloudflare",
+                    "model": WORKERS_AI_BINDING_MODEL,
+                }
+                yield {
+                    "event": "done",
+                    "provider": "cloudflare",
+                    "model": WORKERS_AI_BINDING_MODEL,
+                }
+                return
+            except Exception as exc:
+                kind = _workers_ai_error_kind(exc)
+                if kind in {"quota", "paid_required"}:
+                    self._disable("cloudflare")
+                    detail = (
+                        "quota gratuita Workers AI esaurita; provider disabilitato fino a verifica manuale."
+                        if kind == "quota"
+                        else "il modello richiede un piano con billing; provider disabilitato senza attivare pagamenti."
+                    )
+                elif kind == "capacity":
+                    self._set_cooldown("cloudflare", 30.0)
+                    detail = "capacità Workers AI temporaneamente esaurita; nuovo tentativo dopo il cooldown."
+                else:
+                    self._set_cooldown("cloudflare", 15.0)
+                    detail = "Workers AI temporaneamente non disponibile."
+                raise NoFreeProviderAvailable(
+                    "Nessun provider gratuito disponibile. La conversazione resta salvata; " + detail
+                ) from exc
 
         providers = self.configured_providers()
         if model is not None:
@@ -635,6 +742,35 @@ class FreeOnlyRouter:
         messages: list[dict[str, str]],
         model: str | None = None,
     ) -> dict[str, str]:
+        binding = _WORKERS_AI_BINDING.get()
+        if binding is not None:
+            if model is not None and model != f"cloudflare:{WORKERS_AI_BINDING_MODEL}":
+                raise NoFreeProviderAvailable(
+                    "Il modello richiesto non è tra quelli gratuiti attualmente configurati."
+                )
+            try:
+                response = await binding.run(
+                    WORKERS_AI_BINDING_MODEL,
+                    {"messages": messages, "max_completion_tokens": 2048},
+                )
+                content = _workers_ai_response_text(response)
+                return {
+                    "content": content,
+                    "model": WORKERS_AI_BINDING_MODEL,
+                    "provider": "cloudflare",
+                }
+            except Exception as exc:
+                kind = _workers_ai_error_kind(exc)
+                if kind in {"quota", "paid_required"}:
+                    self._disable("cloudflare")
+                elif kind == "capacity":
+                    self._set_cooldown("cloudflare", 30.0)
+                else:
+                    self._set_cooldown("cloudflare", 15.0)
+                raise NoFreeProviderAvailable(
+                    "Workers AI non disponibile nel profilo gratuito; nessun servizio a pagamento verrà attivato."
+                ) from exc
+
         providers = self.configured_providers()
         if model is not None:
             providers = [
