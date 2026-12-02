@@ -2753,9 +2753,11 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Rapporto: [MICROFASE_48_SHARED_SSE_DECODER.md](MICROFASE_48_SHARED_SSE_DECODER.md).
 
 
+
 ## Microfase 49 — CI e probe Kilo controllata — 2 dicembre 2026
-- Verificata la run GitHub Actions `Backend tests` associata al commit `f6befb6bad9a45e57119c18cd257a51ca52e1806`: run `46907301150`, job `test` e step `Run backend tests` conclusi `success`.
-- Aggiornato il workflow Kilo: mantiene `workflow_dispatch` e aggiunge trigger push su `main` limitato al solo file `.github/workflows/kilo-anonymous-probe.yml`, per poter avviare la probe una tantum tramite una modifica controllata.
-- La probe effettua al massimo una richiesta anonima, solo su modello `:free` con prezzi input/output esplicitamente zero; niente credenziali, retry o fallback a pagamento.
-- Il risultato live del nuovo workflow è in attesa di verifica. Nessun provider attivato in produzione, deploy o APK.
+- Verificata la run backend precedente: `46907301150`, job `test` e step `Run backend tests` conclusi `success`.
+- Eseguita una probe anonima Kilo in GitHub Actions (`46913162929`): i 5 test offline sono passati, ma l'unica richiesta di inferenza ha ricevuto HTTP 429. Probe complessiva FAIL; nessuna risposta AI reale.
+- Nessun retry, nessun secondo modello, nessun cambio IP/account e nessun fallback a pagamento.
+- Rimosso il trigger push temporaneo subito dopo il 429; workflow ripristinato a `workflow_dispatch` soltanto, evitando altre richieste automatiche.
+- Kilo resta escluso dalla produzione. Nessun deploy o APK.
 - Rapporto: [MICROFASE_49_CI_AND_KILO_PROBE.md](MICROFASE_49_CI_AND_KILO_PROBE.md).
