@@ -9,6 +9,8 @@ from typing import Callable
 
 import httpx
 
+from app.database import connect_database
+
 TAVILY_ENDPOINT = "https://api.tavily.com/search"
 TAVILY_MONTHLY_FREE_CREDITS = 1000
 TAVILY_MONTHLY_SAFETY_BUDGET = 900
