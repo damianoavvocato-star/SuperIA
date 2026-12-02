@@ -4,7 +4,7 @@ Data: 2 dicembre 2026
 
 ## CI backend
 - Commit verificato: `f6befb6bad9a45e57119c18cd257a51ca52e1806`.
-- GitHub Actions run `46907301150`, workflow `Backend tests`: `completed / success`.
+- GitHub Actions run `46907301150` (commit `f6befb6`) e run `46913161686` (commit `306aa28`), workflow `Backend tests`: entrambe `completed / success`.
 - Job `test`: `completed / success`.
 - Step `Run backend tests`: `completed / success`.
 
