@@ -2409,3 +2409,12 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - CI backend: suite Python completata con successo sul commit 76575294 (run 46848391396). CI Android del commit 514479db in corso al momento dell'aggiornamento; precedenti run Android hanno rilevato errori di qualificazione Kotlin poi corretti. Non dichiarare ancora superata la CI Android.
 - Nessun APK creato; nessun provider live contattato, nessuna quota consumata, nessun account/chiave o servizio attivato.
 - Commit Android fix: 514479dbadb9754a9f2b61e580eaeeed773ce1ab.
+
+
+## Ricerca Crossref e Wikipedia integrate — 2 dicembre 2026
+- Backend: nuovi adapter Crossref (pool Public anonimo, nessuna chiave) e Wikipedia italiana (API pubblica, User-Agent identificativo), endpoint autenticati `/api/v1/research/crossref` e `/api/v1/research/wikipedia`.
+- Limiti: Crossref 1 richiesta/s globale e 5/min/device; Wikipedia 8/min globale e 5/min/device; entrambi massimo 5 risultati e 64 KiB di risposta upstream, redirect disabilitati, HTTP 429 gestito con pausa.
+- Android: aggiunti client e pulsanti Crossref/Wikipedia nel pannello Ricerca; i risultati mostrano link e metadati e non sono inseriti automaticamente nella chat.
+- Test aggiunti: adapter mock, assenza chiave Crossref, User-Agent, 429, route autenticate e validazione input Android.
+- Commit backend adapter: 01c04d3c7ea24e8ed59d939503388463eb4c2bdc; route: 1caa2f9853b5e50d02701a24dfa9fe1bab50dc70; test adapter: c34d7e6643edc716f0b1104b2ef1e0289ad46518; test route: fb0348c2063fb2fc702f3dd5b183908e2d8c032f; client Android: 8c26360fa40cf01d6a824081d3820a1375d28618; UI: 52827c127b10f10eb8b317b8ab4fbdec9fb81006; test Android: 81d0eb3a8f8ae941c5c796800a50c531b63db2fa.
+- CI avviata dai commit; esito da verificare. Nessuna build APK, nessuna chiamata provider live, nessuna quota consumata.
