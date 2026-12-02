@@ -314,8 +314,10 @@ Il commit `f900f2e5bc885c6484372f2305324609fb3870b0` isola la registrazione dell
 ### Aggiornamento 2 dicembre 2026 — microfase 57: percorso chat anonima AI Horde
 - Aggiunto percorso diretto Android per chat AI Horde OpenAI-compatible senza pairing backend, account personale o API key personale: catalogo modelli live, selezione modello, stream SSE, nessun retry e nessun fallback a pagamento.
 - La schermata abilita Invia anche senza backend e mostra un avviso privacy: le richieste sono elaborate da volontari AI Horde; evitare password e dati sensibili.
-- Aggiunti test JVM per catalogo, selezione modello, parser SSE, errori, marker `[DONE]` e validazione input. Report: `docs/MICROFASE_57_ANONYMOUS_AI_HORDE_CHAT.md`.
-- Android CI ha rilevato riferimenti non qualificati al parser SSE condiviso (run 46965667342 e 46965695825); corretti in commit `ffc2b5b4e5ac0d1ec6c7e08f3f2a116007fb23cc`. Ulteriori test/robustezza sono stati aggiunti successivamente.
-- Non è disponibile una nuova run CI per i commit correttivi; non dichiarare compilazione o suite test aggiornate come superate. Il runtime di sviluppo non ha risoluzione DNS esterna, quindi nessuna chiamata live AI Horde è stata eseguita.
-- Stato: implementazione in corso, non ancora validata da CI o da una risposta AI reale. AI Horde è volontario, anonimo a bassa priorità e può elaborare i prompt sui worker; disponibilità non garantita.
-- Nessun deploy backend, nessun account Cloudflare/Neon, nessun APK. Gate immutato: prima risposta reale e seconda risposta nella stessa conversazione, poi APK.
+- Corretto il test SSE; Android fast checks run [46967110014](https://github.com/damianoavvocato-star/SuperIA/actions/runs/46967110014) **SUCCESS** e backend tests run [46967109808](https://github.com/damianoavvocato-star/SuperIA/actions/runs/46967109808) **SUCCESS** sul commit `d4f18126a54512158733debc0d5bfb9a4a03c5ee`.
+- Probe live aggiornato per usare lo stesso endpoint OpenAI-compatible e lo stesso formato SSE del client Android. Run [46969204298](https://github.com/damianoavvocato-star/SuperIA/actions/runs/46969204298) **SUCCESS**: prima risposta reale ricevuta.
+- Run a due turni [46969293525](https://github.com/damianoavvocato-star/SuperIA/actions/runs/46969293525) **SUCCESS**: due invii consecutivi allo stesso modello, con la risposta del primo turno reinserita nella cronologia del secondo. Risposte osservate: `Ciao!` e `SECON`; entrambe non vuote. Nessun retry o fallback a pagamento.
+- Questo è un test live HTTP/SSE in GitHub Actions, non ancora un test dell'interfaccia Android o del telefono. La qualità/completezza della risposta è variabile e va verificata nell'app.
+- Report dettagliato: `docs/MICROFASE_57_ANONYMOUS_AI_HORDE_CHAT.md`.
+- Stato: endpoint anonimo e due turni verificati dal probe; resta da verificare il flusso reale dalla UI Android. Nessun APK creato.
+- Gate APK: prima risposta visibile nella UI Android e seconda risposta nella stessa chat con contesto conservato; solo dopo creare l'APK.
