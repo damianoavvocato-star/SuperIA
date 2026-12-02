@@ -2710,3 +2710,14 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Fonti ufficiali: https://kilo.ai/docs/gateway/models-and-providers ; https://kilo.ai/docs/gateway/authentication ; https://kilo.ai/docs/gateway/api-reference ; https://kilo.ai/docs/gateway/usage-and-billing .
 - **Stato:** implementazione e test offline aggiunti; workflow non ancora dispatchato e inferenza live non confermata. Nessun provider attivo in produzione, nessun deploy e nessun APK.
 - Commit script: `2d61d25fd556a139117b22cba001ec2930ba4bb0`; commit test: `11259d19dc86ee7e7b085ca3f22021cb0482b9f8`.
+
+
+## Microfase 45 — adapter backend Kilo anonimo (prototipo isolato) — 2 dicembre 2026
+- Creato `services/api/src/app/providers/kilo_anonymous.py`: client asincrono verso il solo endpoint HTTPS ufficiale Kilo.
+- Ogni turno legge il catalogo pubblico e seleziona un solo modello `:free` con prezzi prompt/completion esplicitamente zero; esegue una sola richiesta chat senza Authorization, account o API key.
+- Fail-closed: nessun modello gratuito dimostrabile, prezzi ambigui, errori HTTP o quota 429 comportano stop; nessun retry, secondo modello o fallback a pagamento.
+- Aggiunti test offline mock in `services/api/tests/test_kilo_anonymous.py` per catalogo, prezzi, assenza credenziali, richieste e gestione errori.
+- **Non attivato nel router di produzione** e non inserito in `PRODUCTION_PROVIDER_ORDER`: attendere probe live riuscita, audit privacy del modello selezionato e test streaming/quota prima dell'eventuale attivazione.
+- Workflow Backend tests configurato per push su main; risultato CI del commit non ancora acquisito in questa sessione. Nessuna inferenza live, nessun deploy, nessun account/chiave e nessun APK.
+- Rapporto: [MICROFASE_45_KILO_BACKEND_ADAPTER_PROTOTYPE.md](MICROFASE_45_KILO_BACKEND_ADAPTER_PROTOTYPE.md).
+- Commit adapter: `32926e542f6cbf871858a05da344bd485276a686`; commit test: `6a984694edbd94fb48326d07ad1f8846e4c1fb7a`.
