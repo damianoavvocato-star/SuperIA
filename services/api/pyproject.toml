@@ -11,8 +11,13 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = [
+test = [
+  "pytest>=8.0,<9.0",
+]
+workers = [
   "workers-py",
   "workers-runtime-sdk",
-  "pytest>=8.0,<9.0",
+]
+local = [
+  "uvicorn[standard]>=0.30,<1.0",
 ]
