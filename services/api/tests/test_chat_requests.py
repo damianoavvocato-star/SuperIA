@@ -434,3 +434,26 @@ def test_processing_lease_recovery_window_is_two_minutes():
     from app.chat_requests import PROCESSING_LEASE_SECONDS
 
     assert PROCESSING_LEASE_SECONDS == 120
+
+
+def test_chat_response_encryption_round_trip_and_tamper_detection():
+    import base64
+
+    from app.chat_requests import _decrypt_response, _encrypt_response
+
+    secret = "aes-gcm-test-secret-that-is-at-least-32-characters"
+    encrypted = _encrypt_response("Risposta privata cifrata", secret)
+    assert _decrypt_response(encrypted, secret) == "Risposta privata cifrata"
+
+    packed = bytearray(base64.urlsafe_b64decode(encrypted.encode("ascii")))
+    packed[-1] ^= 0x01
+    tampered = base64.urlsafe_b64encode(packed).decode("ascii")
+    with pytest.raises(ValueError):
+        _decrypt_response(tampered, secret)
+
+
+def test_chat_response_encryption_rejects_truncated_payload():
+    from app.chat_requests import _decrypt_response
+
+    with pytest.raises(ValueError, match="truncated"):
+        _decrypt_response("YWJj", "truncated-test-secret-at-least-32-chars")
