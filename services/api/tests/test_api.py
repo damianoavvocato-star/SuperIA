@@ -1952,6 +1952,7 @@ def test_openrouter_callback_rejects_failed_exchange(auth_environment, monkeypat
     response = TestClient(app).get(
         "/api/v1/providers/openrouter/callback",
         params={"code": "single-use-code", "state": "s" * 43},
+        follow_redirects=False,
     )
     assert response.status_code == 303
     assert response.headers["location"] == "superia://oauth/openrouter?status=failed"
