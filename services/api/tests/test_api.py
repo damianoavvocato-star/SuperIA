@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.device_auth import issue_device_token, validate_device_token
-from app.main import MAX_API_BODY_BYTES, app, get_jina_reader_client, get_openalex_client, get_provider, get_research_client
+from app.main import MAX_API_BODY_BYTES, app, get_jina_reader_client, get_openalex_client, get_crossref_client, get_wikipedia_client, get_provider, get_research_client
 from app.database import connect_database
 
 
@@ -1799,3 +1799,53 @@ def test_scholarly_search_fails_closed_if_quota_stop_cannot_be_persisted(auth_en
         assert response.status_code == 503
     finally:
         app.dependency_overrides.pop(get_openalex_client, None)
+
+
+class FakeReferenceSearch:
+    def __init__(self, provider):
+        self.provider = provider
+        self.calls = []
+
+    async def search(self, query, max_results=5):
+        self.calls.append((query, max_results))
+        return {"provider": self.provider, "results": [{"title": "Risultato prova"}]}
+
+
+def test_crossref_search_requires_device_token(auth_environment):
+    response = TestClient(app).post("/api/v1/research/crossref", json={"query": "metadati scientifici"})
+    assert response.status_code == 401
+
+
+def test_crossref_search_uses_public_keyless_adapter(auth_environment):
+    _, token_data = auth_environment
+    fake = FakeReferenceSearch("crossref")
+    app.dependency_overrides[get_crossref_client] = lambda: fake
+    try:
+        response = TestClient(app, headers={"Authorization": "Bearer " + token_data["access_token"]}).post(
+            "/api/v1/research/crossref", json={"query": "metadati scientifici", "max_results": 3}
+        )
+        assert response.status_code == 200
+        assert response.json()["provider"] == "crossref"
+        assert fake.calls == [("metadati scientifici", 3)]
+    finally:
+        app.dependency_overrides.pop(get_crossref_client, None)
+
+
+def test_wikipedia_search_requires_device_token(auth_environment):
+    response = TestClient(app).post("/api/v1/research/wikipedia", json={"query": "storia italiana"})
+    assert response.status_code == 401
+
+
+def test_wikipedia_search_uses_public_italian_api_adapter(auth_environment):
+    _, token_data = auth_environment
+    fake = FakeReferenceSearch("wikipedia")
+    app.dependency_overrides[get_wikipedia_client] = lambda: fake
+    try:
+        response = TestClient(app, headers={"Authorization": "Bearer " + token_data["access_token"]}).post(
+            "/api/v1/research/wikipedia", json={"query": "storia italiana", "max_results": 2}
+        )
+        assert response.status_code == 200
+        assert response.json()["provider"] == "wikipedia"
+        assert fake.calls == [("storia italiana", 2)]
+    finally:
+        app.dependency_overrides.pop(get_wikipedia_client, None)
