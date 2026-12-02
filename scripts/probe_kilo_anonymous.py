@@ -37,10 +37,36 @@ def read_limited(response, limit: int) -> bytes:
 
 
 def is_zero_price(value: object) -> bool:
-    try:
-        return float(value) == 0.0
-    except (TypeError, ValueError):
+    # bool is a subclass of int in Python; never treat false/true as pricing.
+    if isinstance(value, bool) or value is None:
         return False
+    try:
+        number = float(value)
+        return number == 0.0 and number >= 0.0
+    except (TypeError, ValueError, OverflowError):
+        return False
+
+
+def select_free_model(entries: object) -> str:
+    if not isinstance(entries, list):
+        raise RuntimeError("Formato catalogo non riconosciuto.")
+    eligible = []
+    for item in entries:
+        if not isinstance(item, dict):
+            continue
+        model_id = item.get("id")
+        pricing = item.get("pricing")
+        if (
+            isinstance(model_id, str)
+            and model_id.endswith(":free")
+            and isinstance(pricing, dict)
+            and is_zero_price(pricing.get("prompt"))
+            and is_zero_price(pricing.get("completion"))
+        ):
+            eligible.append(model_id)
+    if not eligible:
+        raise RuntimeError("Nessun modello :free con prezzo input/output esplicitamente zero.")
+    return sorted(set(eligible))[0]
 
 
 def main() -> int:
@@ -57,28 +83,9 @@ def main() -> int:
                 raise RuntimeError(f"Catalogo HTTP {response.status}.")
             catalog = json.loads(read_limited(response, MAX_CATALOG_BYTES))
         entries = catalog.get("data") if isinstance(catalog, dict) else None
-        if not isinstance(entries, list):
-            raise RuntimeError("Formato catalogo non riconosciuto.")
-
-        eligible = []
-        for item in entries:
-            if not isinstance(item, dict):
-                continue
-            model_id = item.get("id")
-            pricing = item.get("pricing")
-            if (
-                isinstance(model_id, str)
-                and model_id.endswith(":free")
-                and isinstance(pricing, dict)
-                and is_zero_price(pricing.get("prompt"))
-                and is_zero_price(pricing.get("completion"))
-            ):
-                eligible.append(model_id)
-        if not eligible:
-            raise RuntimeError("Nessun modello :free con prezzo input/output esplicitamente zero.")
 
         # Stable selection; no automatic retry or second-model attempt.
-        model_id = sorted(set(eligible))[0]
+        model_id = select_free_model(entries)
         body = json.dumps(
             {
                 "model": model_id,
