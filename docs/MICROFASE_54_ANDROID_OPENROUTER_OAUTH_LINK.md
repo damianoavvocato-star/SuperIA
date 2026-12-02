@@ -13,10 +13,12 @@ Data: 2 dicembre 2026
 
 ## Verifiche CI
 - Workflow Android run `46917746148`: step `Run Android unit tests` concluso con successo. La pulizia finale del job era ancora in corso all'ultima lettura.
-- La precedente run Android `46917573806` aveva anch'essa completato con successo il passo test.
+- Android run `46917746148`: job completato con successo, inclusi test unitari e compilazione Kotlin degli Android test.
 - Backend run `46917573882` aveva 329 test passati e 3 falliti: un test PostgreSQL non impostava la chiave vault di test e due test OAuth async non avevano il plugin pytest-asyncio.
 - Correzioni: aggiunto `pytest-asyncio` al gruppo test e impostata la chiave vault deterministica solo nel test PostgreSQL.
-- Le nuove run backend `46917923713` e `46917932099`, e il runtime Worker `46917923693`, risultavano ancora in corso all'ultimo controllo. Non sono dichiarate verdi.
+- Backend run `46917932099`: job completato con successo dopo le correzioni.
+- Runtime Worker run `46917923693`: job completato con successo, inclusi test runtime, guardie free-only e dry-run del bundle senza deploy.
+- Le run precedenti `46917923713` e `46917746094` erano fallite prima che le correzioni fossero applicate; le run successive hanno verificato il fix.
 
 ## Prerequisiti ancora mancanti per il collegamento reale
 - Backend SuperIA pubblicato su un dominio HTTPS reale.
