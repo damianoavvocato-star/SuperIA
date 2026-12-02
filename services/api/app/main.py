@@ -19,6 +19,7 @@ from app.research import (
     ResearchQuotaExhausted,
     ResearchUnavailable,
     ResearchUpstreamError,
+    JinaReaderClient,
     TavilyResearchClient,
     exhaust_tavily_budget,
     initialize_research_usage_store,
@@ -96,6 +97,9 @@ class ResearchSearchRequest(BaseModel):
     topic: str = Field(default="general", pattern="^(general|news|finance)$")
     time_range: str | None = Field(default=None, pattern="^(day|week|month|year)$")
 
+class ResearchReadRequest(BaseModel):
+    url: str = Field(min_length=12, max_length=2048)
+
 
 app = FastAPI(
     title="SuperIA API",
@@ -108,6 +112,11 @@ app.add_middleware(RequestBodyLimitMiddleware, max_body_bytes=MAX_API_BODY_BYTES
 def get_research_client() -> TavilyResearchClient:
     """Create the optional research client; disabled unless all free-plan gates are explicit."""
     return TavilyResearchClient()
+
+
+def get_jina_reader_client() -> JinaReaderClient:
+    """Return the keyless public URL reader client."""
+    return JinaReaderClient()
 
 
 @lru_cache(maxsize=1)
@@ -415,6 +424,47 @@ async def models(
     provider: FreeOnlyRouter = Depends(get_provider),
 ) -> dict[str, object]:
     return {"provider": "free-only-router", "models": await provider.list_models()}
+
+
+@app.post("/api/v1/research/read", tags=["research"])
+async def research_read(
+    request: ResearchReadRequest,
+    device_id: str = Depends(require_api_token),
+    reader: JinaReaderClient = Depends(get_jina_reader_client),
+) -> dict[str, object]:
+    """Read one public HTTPS URL through Jina Reader's keyless free endpoint."""
+    database_url = _auth_database_path()
+    try:
+        device_allowed, device_retry_after, _ = consume_rate_limit(
+            database_url,
+            f"research-read-device:{device_id}",
+            limit=5,
+            window_seconds=60,
+        )
+        global_allowed, global_retry_after, _ = consume_rate_limit(
+            database_url,
+            "research-read-global",
+            limit=15,
+            window_seconds=60,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Limite di lettura URL temporaneamente non disponibile.") from exc
+    if not device_allowed or not global_allowed:
+        retry_after = max(device_retry_after if not device_allowed else 1,
+                          global_retry_after if not global_allowed else 1)
+        raise HTTPException(
+            status_code=429,
+            detail="Limite gratuito temporaneo di lettura URL raggiunto.",
+            headers={"Retry-After": str(retry_after)},
+        )
+    try:
+        return await reader.read(request.url)
+    except ResearchQuotaExhausted as exc:
+        raise HTTPException(status_code=429, detail="Limite gratuito del servizio di lettura URL raggiunto; riprova più tardi.") from exc
+    except ResearchUpstreamError as exc:
+        raise HTTPException(status_code=502, detail="Il servizio di lettura URL non è disponibile al momento.") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="È consentito soltanto un URL HTTPS pubblico.") from exc
 
 
 @app.post("/api/v1/research/search", tags=["research"])
