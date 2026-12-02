@@ -17,9 +17,9 @@ from app.providers.free_router import (
 )
 
 _CHUNKS = (
-    b'data: {"choices":[{"delta":{"content":"Risposta "}}]}\\n\\n',
-    b'data: {"choices":[{"delta":{"content":"in streaming"}}]}\\n\\n',
-    b'data: [DONE]\\n\\n',
+    b'data: {"choices":[{"delta":{"content":"Risposta "}}]}\n\n',
+    b'data: {"choices":[{"delta":{"content":"in streaming"}}]}\n\n',
+    b'data: [DONE]\n\n',
 )
 
 
@@ -53,7 +53,7 @@ async def stream_probe():
             binding,
             [{"role": "user", "content": "Probe SSE"}],
         ):
-            yield "data: " + json.dumps(event, ensure_ascii=False) + "\\n\\n"
+            yield "data: " + json.dumps(event, ensure_ascii=False) + "\n\n"
 
     return StreamingResponse(body(), media_type="text/event-stream")
 
