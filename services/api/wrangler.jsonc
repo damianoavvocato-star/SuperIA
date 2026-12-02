@@ -7,7 +7,11 @@
   "workers_dev": true,
   "vars": {
     "SUPERIA_ENVIRONMENT": "production",
-    "SUPERIA_DATABASE_URL": "postgresql://hyperdrive.invalid/superia"
+    "SUPERIA_DATABASE_URL": "postgresql://hyperdrive.invalid/superia",
+    "SUPERIA_FREE_ONLY": "true"
+  },
+  "ai": {
+    "binding": "AI"
   },
   "hyperdrive": [
     {
