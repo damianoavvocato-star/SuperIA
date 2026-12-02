@@ -465,6 +465,8 @@ async def research_search(
         raise HTTPException(status_code=503, detail="Ricerca web gratuita non disponibile.") from exc
     except ResearchUpstreamError as exc:
         raise HTTPException(status_code=502, detail="Il servizio di ricerca non è disponibile al momento.") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="Parametri di ricerca non validi.") from exc
 
 
 @app.post("/api/v1/chat/stream", tags=["assistant"])
