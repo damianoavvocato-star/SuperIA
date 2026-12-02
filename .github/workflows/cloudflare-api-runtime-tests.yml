@@ -23,6 +23,20 @@ permissions:
 jobs:
   api-runtime:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: superia
+          POSTGRES_PASSWORD: superia-test
+          POSTGRES_DB: superia_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U superia -d superia_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -47,6 +61,7 @@ jobs:
           uv run pywrangler dev --config wrangler.probe.jsonc --ip 127.0.0.1 --port 8789 > /tmp/superia-api-worker.log 2>&1 &
           worker_pid=$!
           trap 'kill "$worker_pid" 2>/dev/null || true' EXIT
+          export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE="postgres://superia:superia-test@127.0.0.1:5432/superia_test"
           ready=0
           for attempt in $(seq 1 60); do
             if ! kill -0 "$worker_pid" 2>/dev/null; then
@@ -64,5 +79,6 @@ jobs:
             exit 1
           fi
           curl --silent --show-error --fail --max-time 10 http://127.0.0.1:8789/openapi.json | python -c 'import json,sys; d=json.load(sys.stdin); paths=d.get("paths",{}); assert "/api/v1/chat/stream" in paths; assert "/api/v1/research/scholarly" in paths; print("FastAPI routes loaded:", len(paths))'
-          status=$(curl --silent --show-error --max-time 10 -o /tmp/superia-api-no-db.json -w "%{http_code}" -X POST http://127.0.0.1:8789/api/v1/device/pair -H "content-type: application/json" -d '{"pairing_code":"not-a-real-code","device_name":"ci-probe"}')
+          status=$(curl --silent --show-error --max-time 10 -o /tmp/superia-api-readiness.json -w "%{http_code}" http://127.0.0.1:8789/api/v1/readiness -H "authorization: Bearer local-ci-admin-token-not-for-deployment")
           test "$status" = "503"
+          python -c 'import json; d=json.load(open("/tmp/superia-api-readiness.json")); assert d["database"] == "ok"; assert d["device_auth"] == "ok"; assert d["chat_idempotency"] == "ok"; assert d["shared_stores"] == "ok"; assert d["provider_configuration"] == "none_configured"; print("Hyperdrive local PostgreSQL stores initialized successfully")'
