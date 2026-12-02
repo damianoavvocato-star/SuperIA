@@ -2809,8 +2809,10 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Aggiunto pannello nel menu SuperIA per collegare/aggiornare/scollegare il provider.
 - Registrato il deep link `superia://oauth/openrouter`; MainActivity riceve il ritorno browser e verifica lo stato lato server.
 - Aggiunti test Android per precondizioni HTTPS e credenziali dispositivo; corretto controllo JSON null-safe.
-- Android CI run `46917746148`: step test unitari riuscito; job in pulizia all'ultimo controllo.
-- Identificati tre errori nei test backend: test PostgreSQL privo di chiave vault dedicata e due test async senza plugin. Aggiunto `pytest-asyncio` e chiave deterministica isolata nel test PostgreSQL.
-- Nuove run backend `46917923713`, `46917932099` e runtime Worker `46917923693` ancora in corso all'ultimo controllo: non dichiarate verdi.
+- Android CI run `46917746148`: job completato con successo, inclusi test unitari e compilazione Kotlin degli Android test.
+- Corrette tre cause dei test backend: aggiunto `pytest-asyncio` e impostata una chiave vault deterministica isolata nel test PostgreSQL.
+- Backend CI run `46917932099`: completata con successo dopo le correzioni.
+- Runtime Worker CI run `46917923693`: completata con successo, inclusi test runtime, guardie free-only e dry-run del bundle senza deploy.
+- Le run precedenti fallite erano anteriori alle correzioni; i successivi controlli sono verdi.
 - Backend non pubblicato, callback HTTPS reale non configurata, nessun OAuth/inferenza reale. Nessuna APK creata.
 - Report: `docs/MICROFASE_54_ANDROID_OPENROUTER_OAUTH_LINK.md`.
