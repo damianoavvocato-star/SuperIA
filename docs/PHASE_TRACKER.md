@@ -2544,3 +2544,13 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Neon è compatibile con il percorso PostgreSQL/Hyperdrive già implementato. Regione UE da scegliere prima della creazione del progetto.
 - Escluso Neon AI Gateway perché richiede carta e crediti prepagati.
 - Nessun account/progetto/secret/DB creato o attivato. Prossimo gate hosting: dry-run bundle Workers, verifica limite CPU Free 10 ms, poi solo con autorizzazione esplicita collegare Neon e Hyperdrive reali.
+
+
+## Refactor src e dimensione Worker entro limite — 2 dicembre 2026
+- Spostati tutti i moduli backend in services/api/src/app e l'entrypoint in services/api/src/worker.py; i probe runtime in src/ai_stream_probe.py. Rimossi i vecchi duplicati root e l'entrypoint/test Vercel ormai superati.
+- Backend tests run 46866943272 SUCCESS sul commit 45f9f4dc5be568d97c751adf66c36f69ef0b5423.
+- Cloudflare SuperIA API runtime tests run 46866943308 SUCCESS sullo stesso commit: 17 route FastAPI caricate, Hyperdrive locale/PostgreSQL effimero inizializzato, bridge JS ReadableStream → Pyodide → FastAPI SSE verificato.
+- Dry-run Wrangler senza deploy: Total Upload 29.515,64 KiB (28,82 MiB non compresso), gzip 7,21 MiB; sotto il limite di 64 MiB.
+- La precedente dimensione di 65 MiB era causata da .venv/.venv-workers e file di test inclusi con entrypoint root. Il layout src risolve il problema.
+- Nessun deploy, nessun account/secret/DB reale creato, nessuna inferenza AI live o quota consumata.
+- Gate ancora aperto: limite 10 ms CPU del piano Workers Free da verificare su Cloudflare remoto; non passare a un piano Paid se non basta.
