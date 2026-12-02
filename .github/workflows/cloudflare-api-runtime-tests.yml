@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "services/api/app/**"
+      - "services/api/worker.py"
       - "services/api/pyproject.toml"
       - "services/api/wrangler*.jsonc"
       - ".github/workflows/cloudflare-api-runtime-tests.yml"
