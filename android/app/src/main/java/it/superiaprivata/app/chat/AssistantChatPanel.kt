@@ -149,6 +149,8 @@ fun AssistantChatPanel(
     var researchError by remember { mutableStateOf<String?>(null) }
     var webResearchResults by remember { mutableStateOf<List<WebResearchHit>>(emptyList()) }
     var scholarlyResearchResults by remember { mutableStateOf<List<ScholarlyResearchHit>>(emptyList()) }
+    var crossrefResearchResults by remember { mutableStateOf<List<ReferenceResearchHit>>(emptyList()) }
+    var wikipediaResearchResults by remember { mutableStateOf<List<WikipediaResearchHit>>(emptyList()) }
     var readResearchContent by remember { mutableStateOf<String?>(null) }
     var attachedDocumentContext by remember { mutableStateOf<String?>(null) }
     var attachmentStatus by remember { mutableStateOf<String?>(null) }
@@ -319,6 +321,26 @@ fun AssistantChatPanel(
                                 }
                             }) { Text("Studi scientifici") }
                         }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            OutlinedButton(enabled = onlineConfigured && !researchBusy && !generating && researchQuery.trim().length >= 3, onClick = {
+                                scope.launch {
+                                    researchBusy = true; researchError = null; readResearchContent = null
+                                    try { crossrefResearchResults = OnlineResearchClient.searchCrossref(OnlineConnectionConfig(pairedEndpoint, backendToken), researchQuery) }
+                                    catch (error: Exception) { researchError = error.message ?: "Ricerca Crossref non riuscita." }
+                                    finally { researchBusy = false }
+                                }
+                            }) { Text("Crossref") }
+                            OutlinedButton(enabled = onlineConfigured && !researchBusy && !generating && researchQuery.trim().length >= 2, onClick = {
+                                scope.launch {
+                                    researchBusy = true; researchError = null; readResearchContent = null
+                                    try { wikipediaResearchResults = OnlineResearchClient.searchWikipedia(OnlineConnectionConfig(pairedEndpoint, backendToken), researchQuery) }
+                                    catch (error: Exception) { researchError = error.message ?: "Ricerca Wikipedia non riuscita." }
+                                    finally { researchBusy = false }
+                                }
+                            }) { Text("Wikipedia") }
+                        }
+
                         OutlinedTextField(value = researchUrl, onValueChange = { researchUrl = it }, modifier = Modifier.fillMaxWidth(), label = { Text("URL HTTPS da leggere") }, singleLine = true)
                         OutlinedButton(enabled = onlineConfigured && !researchBusy && !generating && researchUrl.startsWith("https://"), onClick = {
                             scope.launch {
@@ -345,6 +367,23 @@ fun AssistantChatPanel(
                                 hit.landingPageUrl?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
                             }
                         }
+
+                        crossrefResearchResults.forEach { hit ->
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(hit.title.ifBlank { "Pubblicazione senza titolo" }, style = MaterialTheme.typography.titleSmall)
+                                Text(listOfNotNull(hit.year?.toString(), hit.authors.joinToString(", ").takeIf { it.isNotBlank() }, hit.detail.takeIf { it.isNotBlank() }).joinToString(" · "), style = MaterialTheme.typography.labelSmall)
+                                Text("Citazioni: ${hit.citedByCount}", style = MaterialTheme.typography.labelSmall)
+                                hit.url?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+                            }
+                        }
+                        wikipediaResearchResults.forEach { hit ->
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(hit.title.ifBlank { "Voce senza titolo" }, style = MaterialTheme.typography.titleSmall)
+                                Text(hit.extract, style = MaterialTheme.typography.bodySmall)
+                                hit.url?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+                            }
+                        }
+
                         readResearchContent?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                     }
                 }
