@@ -2,12 +2,6 @@ name: AI Horde anonymous chat probe
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-    paths:
-      - 'scripts/probe_ai_horde_anonymous.py'
-      - '.github/workflows/ai-horde-anonymous-probe.yml'
 
 permissions:
   contents: read
