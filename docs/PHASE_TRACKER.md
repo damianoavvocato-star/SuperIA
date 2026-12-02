@@ -2640,3 +2640,12 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Ordine di attivazione: verifica account Cloudflare senza carta → Neon Free in regione UE → Hyperdrive → D1/migrazione → Worker API privato e AI binding → edge guard pubblico → prove 429/fail-closed → inferenza reale → test Android.
 - Vincolo economico ribadito: interrompere se un servizio richiede carta, trial, upgrade, ricarica o billing; nessun fallback a pagamento.
 - Stato: documentazione di provisioning pronta; account, database, secret, binding remoti e deployment non creati/attivati. La prossima dipendenza è l'accesso esplicito agli account/servizi reali e la verifica senza metodo di pagamento.
+
+
+## Microfase 38 — preflight Cloudflare free-only — 2 dicembre 2026
+- Creato `scripts/check_cloudflare_free_config.py`: controllo statico fail-closed della configurazione API/edge, private API, Workers AI binding, cap CPU 10 ms, free-only, pairing non confermato, Service Binding, placeholder Hyperdrive/D1 e URL database sentinella. Non legge segreti, non chiama servizi remoti e non esegue deploy.
+- Integrato il controllo nel workflow `cloudflare-api-runtime-tests.yml` e aggiunti i percorsi dello script/configurazione edge ai trigger CI.
+- La configurazione resta volutamente bloccata al deploy: gli ID Hyperdrive e D1 sono ancora placeholder. Nessun account o risorsa reale attivata.
+- Audit ufficiale Cloudflare aggiornato: Workers Free prevede 100.000 richieste/giorno e 10 ms CPU per richiesta; Workers AI include 10.000 Neurons/giorno gratuite. Oltre la quota AI, sul piano Free le richieste falliscono; l'uso oltre soglia richiede Workers Paid, quindi SuperIA deve fermarsi o passare soltanto a un altro provider gratuito approvato. `@cf/zai-org/glm-4.7-flash` risulta elencato tra i modelli accessibili sul piano Free, ma l'abilitazione dell'account e l'inferenza reale restano da verificare.
+- Fonte ufficiale: https://developers.cloudflare.com/workers/platform/limits/ ; https://developers.cloudflare.com/workers-ai/platform/pricing/ ; https://developers.cloudflare.com/changelog/product/workers-ai/ . Rapporto: [MICROFASE_38_PREFLIGHT_AND_FREE_QUOTA.md](MICROFASE_38_PREFLIGHT_AND_FREE_QUOTA.md).
+- Stato: controllo aggiunto; run CI del nuovo commit da verificare. Nessun deploy, nessuna inferenza live, nessun APK. Obiettivo invariato: prima risposta reale dell'AI nella chat online.
