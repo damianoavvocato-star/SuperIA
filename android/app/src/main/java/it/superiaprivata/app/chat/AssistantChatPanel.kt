@@ -1055,7 +1055,7 @@ fun AssistantChatPanel(
                     "Chat gratuita anonima AI Horde attiva: le richieste sono elaborate da volontari. Evita password e dati sensibili. Le altre funzioni online richiedono il backend SuperIA.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
+                    maxLines = 4,
                     overflow = TextOverflow.Ellipsis
                 )
             }
