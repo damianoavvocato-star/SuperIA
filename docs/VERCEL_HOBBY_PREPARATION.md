@@ -1,4 +1,6 @@
-# Preparazione Vercel Hobby per SuperIA
+> **Stato: SUPERATO / NON UTILIZZARE COME PERCORSO ATTIVO.** La scelta tecnica corrente è Cloudflare Workers Python + Hyperdrive + Neon Free. Vercel non è stato attivato né distribuito. Le vecchie istruzioni basate su requirements.txt sono obsolete; le dipendenze attive sono in services/api/pyproject.toml.
+
+# Archivio: precedente valutazione Vercel Hobby per SuperIA
 
 ## Stato
 Preparazione del codice soltanto. **Nessun account creato, nessun progetto importato e nessun deploy eseguito.** Vercel resta candidato non approvato finché non viene verificata la registrazione senza carta e l'uso del solo piano Hobby.
