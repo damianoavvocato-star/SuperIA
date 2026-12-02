@@ -630,6 +630,8 @@ internal suspend fun consumeSseEvents(
 
 
 data class WebResearchHit(val title: String, val url: String, val excerpt: String, val score: Double)
+data class ReferenceResearchHit(val title: String, val url: String?, val detail: String, val year: Int?, val authors: List<String>, val citedByCount: Int = 0)
+data class WikipediaResearchHit(val title: String, val url: String?, val extract: String)
 data class ScholarlyResearchHit(
     val title: String,
     val doi: String,
@@ -698,6 +700,44 @@ object OnlineResearchClient {
                             citedByCount = item.optInt("cited_by_count", 0).coerceAtLeast(0)
                         )
                     )
+                }
+            }
+        }
+
+
+    suspend fun searchCrossref(config: OnlineConnectionConfig, query: String): List<ReferenceResearchHit> =
+        withContext(Dispatchers.IO) {
+            require(query.trim().length in 3..300) { "La ricerca bibliografica deve contenere da 3 a 300 caratteri." }
+            val response = post(config, "/api/v1/research/crossref", JSONObject().put("query", query.trim()).put("max_results", 5))
+            val results = response.optJSONArray("results") ?: JSONArray()
+            buildList {
+                for (index in 0 until results.length()) {
+                    val item = results.optJSONObject(index) ?: continue
+                    val authorsJson = item.optJSONArray("authors") ?: JSONArray()
+                    val authors = (0 until authorsJson.length()).mapNotNull { authorsJson.optString(it).takeIf(String::isNotBlank) }
+                    val url = item.optString("url").takeIf { it.startsWith("https://") }
+                    add(ReferenceResearchHit(
+                        title = item.optString("title").take(500),
+                        url = url,
+                        detail = listOfNotNull(item.optString("publication").takeIf(String::isNotBlank), item.optString("doi").takeIf(String::isNotBlank)).joinToString(" · "),
+                        year = if (item.has("year") && !item.isNull("year")) item.optInt("year") else null,
+                        authors = authors.take(5),
+                        citedByCount = item.optInt("cited_by_count", 0).coerceAtLeast(0)
+                    ))
+                }
+            }
+        }
+
+    suspend fun searchWikipedia(config: OnlineConnectionConfig, query: String): List<WikipediaResearchHit> =
+        withContext(Dispatchers.IO) {
+            require(query.trim().length in 2..300) { "La ricerca Wikipedia deve contenere da 2 a 300 caratteri." }
+            val response = post(config, "/api/v1/research/wikipedia", JSONObject().put("query", query.trim()).put("max_results", 5))
+            val results = response.optJSONArray("results") ?: JSONArray()
+            buildList {
+                for (index in 0 until results.length()) {
+                    val item = results.optJSONObject(index) ?: continue
+                    val url = item.optString("url").takeIf { it.startsWith("https://") }
+                    add(WikipediaResearchHit(item.optString("title").take(300), url, item.optString("extract").take(1800)))
                 }
             }
         }
