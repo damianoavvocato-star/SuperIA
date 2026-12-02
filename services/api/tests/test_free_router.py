@@ -1583,11 +1583,16 @@ def test_workers_ai_binding_quota_exhaustion_disables_provider(tmp_path):
     from app.providers.free_router import bind_workers_ai_binding, reset_workers_ai_binding
 
     class QuotaWorkersAI:
+        def __init__(self):
+            self.calls = []
+
         async def run(self, model, inputs):
+            self.calls.append((model, inputs))
             raise RuntimeError("AiError 3036: daily free allocation exhausted")
 
     async def run_test():
-        token = bind_workers_ai_binding(QuotaWorkersAI())
+        binding = QuotaWorkersAI()
+        token = bind_workers_ai_binding(binding)
         try:
             router = FreeOnlyRouter(
                 environ={"SUPERIA_FREE_ONLY": "true"},
@@ -1596,6 +1601,10 @@ def test_workers_ai_binding_quota_exhaustion_disables_provider(tmp_path):
             with pytest.raises(NoFreeProviderAvailable, match="quota gratuita Workers AI esaurita"):
                 async for _ in router.stream_chat([{"role": "user", "content": "Ciao"}]):
                     pass
+            with pytest.raises(NoFreeProviderAvailable, match="disabilitato o in cooldown"):
+                async for _ in router.stream_chat([{"role": "user", "content": "Riprova"}]):
+                    pass
+            assert len(binding.calls) == 1
             assert router.provider_status() == [{
                 "id": "cloudflare",
                 "enabled": True,
