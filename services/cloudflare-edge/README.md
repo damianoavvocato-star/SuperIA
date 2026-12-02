@@ -7,7 +7,7 @@ Componente Cloudflare Worker isolato che protegge esclusivamente `POST /api/v1/d
 - Massimo 5 tentativi per IP in una finestra fissa di 10 secondi.
 - Contatore atomico condiviso su D1 tramite singolo `INSERT ... ON CONFLICT ... RETURNING`.
 - IP Cloudflare letto esclusivamente da `CF-Connecting-IP`; non viene accettato un header IP scelto dal client.
-- L'IP grezzo non viene scritto nel database: viene conservato soltanto un hash SHA-256 con segreto server-side.
+- L'IP grezzo non viene scritto nel database: viene conservato soltanto un HMAC-SHA-256 con segreto server-side.
 - Soglia superata: HTTP 429 con `Retry-After`.
 - D1, binding o header IP mancanti, oppure errore/quota D1: HTTP 503 e pairing non inoltrato (fail-closed).
 - Le altre route vengono inoltrate senza consumare il budget del pairing.
