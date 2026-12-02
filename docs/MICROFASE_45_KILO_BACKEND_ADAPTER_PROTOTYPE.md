@@ -11,17 +11,17 @@ Preparare l'integrazione tecnica Kilo nel backend SuperIA senza attivarla nel ro
 - Creato `services/api/src/app/providers/kilo_anonymous.py`.
 - Il client usa esclusivamente l'endpoint HTTPS ufficiale `https://ai-gateway.kilo.ai/api/v1`.
 - Prima legge il catalogo pubblico `GET /models`; seleziona un solo modello con ID `:free` e prezzi prompt/completion espressamente pari a zero.
-- Invia una richiesta OpenAI-compatible non-streaming a `POST /chat/completions`, senza header Authorization, account, API key o credenziali.
+- Supporta sia una richiesta non-streaming sia `stream_chat()` con SSE incrementale su `POST /chat/completions`, senza header Authorization, account, API key o credenziali. Lo stream richiede `[DONE]` e almeno un delta testuale.
 - Non segue redirect, non ripete richieste, non prova un secondo modello e non effettua fallback a pagamento.
 - Gli errori 401/402/403/429/5xx bloccano la richiesta; catalogo ambiguo o prezzi mancanti bloccano prima dell'inferenza.
-- Creato `services/api/tests/test_kilo_anonymous.py` con test mock offline per selezione modello, prezzi ambigui, header assente, stop senza modello gratuito, errori HTTP senza retry e rifiuto endpoint non ufficiali.
+- Creati test mock offline per selezione modello, prezzi ambigui, header assente, stop senza modello gratuito, errori HTTP senza retry, rifiuto endpoint non ufficiali, delta SSE, terminatore e stream vuoto/incompleto.
 
 ## Sicurezza e attivazione
 
 Questo modulo è **isolato e non è inserito in `PRODUCTION_PROVIDER_ORDER`**. Non modifica l'attuale router di produzione e non viene attivato automaticamente. Prima dell'attivazione servono:
 1. probe anonima live superata dal workflow manuale;
 2. verifica dei termini di trattamento dati del modello effettivamente selezionato;
-3. test backend integrato per streaming SSE, gestione 429/quota e persistenza stato provider;
+3. test backend integrato per gestione 429/quota, persistenza stato provider e compatibilità SSE end-to-end;
 4. decisione esplicita sul pool gratuito ammesso.
 
 ## Stato
