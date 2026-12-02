@@ -2792,3 +2792,13 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - I controlli GitHub combined status dei commit verificati hanno restituito `statuses: []`; non dichiarare CI/test superati. Nessun account OpenRouter, chiave, credito o metodo di pagamento creato; nessuna richiesta live, deploy, chat reale o APK.
 - Vincolo: OpenRouter free variants `:free` hanno limiti dichiarati 20 richieste/minuto e 50/giorno senza acquisti. L'aumento a 1.000/giorno richiede acquisto di crediti ed è vietato. L'integrazione con il router dovrà rifiutare ogni modello non terminante esattamente in `:free` e bloccare su quota esaurita.
 - Fonti ufficiali: https://openrouter.ai/docs/guides/overview/auth/oauth ; https://openrouter.ai/collections/free-models/ .
+
+
+## Microfase 53 — adapter OpenRouter per dispositivo (2 dicembre 2026)
+- Aggiunto adapter server-side per credenziale OpenRouter legata al device autenticato; la chiave viene letta dal vault cifrato e non raggiunge Android.
+- Il catalogo viene ricontrollato a ogni richiesta; ammessi soltanto ID concreti con suffisso `:free` e prezzi prompt/completion esplicitamente pari a zero. Alias dinamico e modelli a pagamento esclusi.
+- Collegato l'adapter al flusso `/api/v1/chat/stream` quando il dispositivo ha una credenziale OpenRouter collegata.
+- Hard-stop su 401/402/403/429 e rete; nessun retry e nessun fallback a pagamento.
+- Test automatici aggiunti, ma non ancora eseguiti né verificati da CI. La ricerca di run sul commit di test non ha restituito workflow.
+- Nessun OAuth reale, nessuna chiamata AI live, backend non pubblicato, Android deep-link/UI non ancora completati. Nessuna APK creata.
+- Report: `docs/MICROFASE_53_OPENROUTER_DEVICE_CHAT_ADAPTER.md`.
