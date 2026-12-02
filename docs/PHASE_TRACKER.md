@@ -2766,6 +2766,6 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Audit ufficiale AI Horde API 2.6: endpoint chat asincrono, header `apikey` opzionale nello schema, catalogo modelli chat attivi e status polling.
 - Creato script one-shot `scripts/probe_ai_horde_anonymous.py`: una sola inferenza sintetica senza chiave; massimo 1 kudos interno, fail-fast, polling limitato e cancellazione best-effort al timeout.
 - Aggiunti 5 test offline e workflow GitHub Actions manuale con trigger push limitato allo script per una prima prova controllata.
-- Il test live è in attesa di risultato. AI Horde non è ancora approvato né incluso nel router di produzione; Kilo resta escluso dopo HTTP 429.
+- Probe live non eseguita: nessuna inferenza AI Horde inviata. AI Horde non è approvato né incluso nel router di produzione; Kilo resta escluso dopo HTTP 429.
 - Privacy: i job sono eseguiti da worker volontari che possono potenzialmente vedere i prompt; nessun dato riservato nella probe.
 - Rapporto: [MICROFASE_50_AI_HORDE_ANONYMOUS_PROBE.md](MICROFASE_50_AI_HORDE_ANONYMOUS_PROBE.md).
