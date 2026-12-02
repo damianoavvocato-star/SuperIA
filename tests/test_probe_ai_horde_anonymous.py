@@ -48,5 +48,32 @@ class AIHordeAnonymousProbeTests(unittest.TestCase):
             extract_reply({"done": True, "generations": [{"message": {"content": ""}}]})
 
 
+    def test_request_does_not_send_apikey_header(self):
+        from scripts.probe_ai_horde_anonymous import request_json
+
+        class FakeResponse:
+            status = 200
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def read(self, limit):
+                return b'{"ok":true}'
+
+        class FakeOpener:
+            request = None
+            def open(self, request, timeout):
+                self.request = request
+                return FakeResponse()
+
+        opener = FakeOpener()
+        result, status = request_json(
+            opener, "POST", "https://aihorde.net/api/v2/test", {"messages": []}
+        )
+        self.assertEqual(result, {"ok": True})
+        self.assertEqual(status, 200)
+        self.assertIsNone(opener.request.get_header("Apikey"))
+
+
 if __name__ == "__main__":
     unittest.main()
