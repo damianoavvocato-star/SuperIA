@@ -2279,3 +2279,11 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - GitHub Models risulta ritirato dal 30 luglio 2026, inclusa l'API. Escluso.
 - Nessun provider aggiunto alla allowlist. Nessun account/chiave/metodo di pagamento creato, nessuna chiamata API e nessuna quota consumata.
 - CI per la separazione allowlist/test adapter: workflow Backend tests completato con successo per commit 3957dc2acaabd6a4258d5e864523b238b32fe2d0 e tracker c0cc27f39a530cce69d67910c93aa40c0f1e3da0. Il workflow sul solo commit router 9241a30763a3321e04d4640bc19ffd521bc28ccb era fallito perché il test aggiornato non era ancora presente a quel commit; i commit successivi di test e documentazione hanno superato la suite.
+
+
+## Esclusione NVIDIA NIM hosted dalla rotazione reale — 2 dicembre 2026
+- Verificata la FAQ ufficiale NVIDIA: il Developer Program concede endpoint API hosted gratuiti per prototipazione e accesso NIM per ricerca, sviluppo e test; l'uso in produzione è definito come qualunque attività non di sviluppo/test/ricerca/valutazione, inclusa l'attività non di test che serve utenti finali. Per la produzione NVIDIA richiede una licenza AI Enterprise.
+- La chat SuperIA personale, anche se usata da un solo utente, è attività continuativa reale e non test: NVIDIA NIM hosted non è idoneo alla rotazione gratuita. La dicitura “Free Endpoint” non cambia il limite d'uso.
+- Aggiornato `docs/FREE_PROVIDER_BILLING_AUDIT.md`; NVIDIA resta escluso dal router. Il self-hosting è incompatibile con la decisione online-only.
+- Fonti: https://docs.api.nvidia.com/nim/docs/product e https://docs.api.nvidia.com/nim/docs/run-anywhere.
+- Nessun account/API key creati, nessuna chiamata live o quota consumata; nessun servizio remoto attivato e nessun APK creato.
