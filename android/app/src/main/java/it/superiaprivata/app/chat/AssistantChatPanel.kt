@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -929,12 +930,18 @@ fun AssistantChatPanel(
                                     style = MaterialTheme.typography.labelMedium
                                 )
                                 val expanded = remember(line.id) { mutableStateOf(false) }
-                                MarkdownMessageText(
-                                    markdown = line.text,
-                                    maxLines = if (expanded.value) Int.MAX_VALUE else 16,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.clickable { expanded.value = !expanded.value }
-                                )
+                                SelectionContainer {
+                                    MarkdownMessageText(
+                                        markdown = line.text,
+                                        maxLines = if (expanded.value) Int.MAX_VALUE else 16,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                if (line.text.lines().size > 16) {
+                                    TextButton(onClick = { expanded.value = !expanded.value }) {
+                                        Text(if (expanded.value) "Mostra meno" else "Mostra tutto")
+                                    }
+                                }
                             }
                         }
                     }
