@@ -1,32 +1,30 @@
-# Microfase 49 — esito CI e avvio controllato probe Kilo
+# Microfase 49 — CI e risultato probe anonima Kilo
 
 Data: 2 dicembre 2026
 
-## Verifica CI della microfase 48
+## CI backend
+- Commit verificato: `f6befb6bad9a45e57119c18cd257a51ca52e1806`.
+- GitHub Actions run `46907301150`, workflow `Backend tests`: `completed / success`.
+- Job `test`: `completed / success`.
+- Step `Run backend tests`: `completed / success`.
 
-Il commit tracker `f6befb6bad9a45e57119c18cd257a51ca52e1806` ha una GitHub Actions run di tipo `push`:
-- Workflow: Backend tests
-- Run ID: `46907301150`
-- Stato: `completed`
-- Esito: `success`
-- Job `test`: `completed / success`
-- Step `Run backend tests`: `completed / success`
+## Probe Kilo live
+Run GitHub Actions: `46913162929` — workflow `Kilo anonymous free inference probe`.
+- Checkout: success.
+- Test offline di sicurezza: **5 test superati**.
+- Richiesta anonima di inferenza: **HTTP 429**.
+- Risultato complessivo probe: **FAIL** (il provider ha rifiutato la richiesta per rate limit).
+- Nessun retry, nessuna seconda richiesta, nessuna chiave e nessun fallback a pagamento.
 
-Questa run conferma che la suite backend del repository ha superato i test dopo il refactor del parser SSE condiviso.
+Il programma è arrivato al POST dopo aver selezionato un modello dal catalogo, ma il log non registra il corpo della risposta del provider. Non attribuiamo quindi il 429 a una causa più specifica di quella osservata. L'IP condiviso del runner può avere limiti diversi dall'uso personale, ma non lo assumiamo come spiegazione certa.
 
-## Probe anonima Kilo
+## Contenimento
+- Il trigger push temporaneo, aggiunto per avviare questa singola prova controllata, è stato rimosso subito dopo il 429.
+- Il workflow torna a essere solo manuale (`workflow_dispatch`): nessuna nuova richiesta automatica e nessun retry per aggirare il limite.
+- Kilo resta escluso dalla allowlist di produzione.
+- Non riprovare automaticamente né cambiare IP/account per eludere il rate limit. Un'eventuale nuova prova richiede una decisione esplicita e il rispetto dei limiti del provider dopo un'attesa appropriata.
 
-- Aggiornato `.github/workflows/kilo-anonymous-probe.yml` per mantenere `workflow_dispatch` e aggiungere un trigger `push` strettamente limitato alle modifiche del file workflow su `main`.
-- Questo consente un avvio automatico controllato della probe senza dover chiedere all'utente di entrare in GitHub Actions.
-- Il workflow esegue prima i test offline di sicurezza, poi al massimo una singola richiesta anonima verso un modello `:free` con prezzi input/output esplicitamente zero.
-- Nessuna autenticazione, retry, fallback, modello a pagamento o prompt personale.
+## Gate
+Kilo **non è approvato** per la chat SuperIA: non abbiamo una risposta AI reale dal provider. Non collegare l'adapter al router di produzione. Continuare con l'audit degli altri provider gratuiti e preparare l'integrazione soltanto per provider che superano i gate di costo, autenticazione, privacy e disponibilità.
 
-## Stato live
-
-Il commit che aggiorna il workflow deve generare la run. Il risultato della probe non è ancora disponibile in questo rapporto: verrà verificato consultando le run associate al commit.
-
-## Limiti
-
-- La probe da GitHub Actions non equivale ancora a una prova dall'Android o dal backend di produzione.
-- Anche un esito positivo abilita solo la successiva valutazione dell'integrazione; non autorizza automaticamente Kilo in produzione.
-- Nessun deploy e nessun APK.
+Nessun deploy, nessun account/chiave richiesti e nessun APK.
