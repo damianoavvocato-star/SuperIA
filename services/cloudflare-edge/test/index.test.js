@@ -35,7 +35,7 @@ function makeEnv({ fail = false, upstreamStatus = 200 } = {}) {
   return {
     env: {
       DB,
-      PAIRING_IP_HASH_SECRET: "test-only-secret",
+      PAIRING_IP_HASH_SECRET: "test-only-secret-with-at-least-32-bytes",
       API: {
         async fetch(request) {
           return new Response(JSON.stringify({ forwarded: new URL(request.url).pathname }), {
@@ -145,4 +145,19 @@ test("upstream API response is passed through unchanged", async () => {
   const { env } = makeEnv({ upstreamStatus: 401 });
   const response = await worker.fetch(makeRequest("/api/v1/health"), env);
   assert.equal(response.status, 401);
+});
+
+
+test("fails closed when the IP hashing secret is shorter than 32 bytes", async () => {
+  const { env } = makeEnv();
+  env.PAIRING_IP_HASH_SECRET = "too-short";
+  const result = await consumePairingAttempt(makeRequest(), env, 100);
+  assert.deepEqual(result, { allowed: false, unavailable: true });
+});
+
+test("fails closed when the IP hashing secret is absent", async () => {
+  const { env } = makeEnv();
+  delete env.PAIRING_IP_HASH_SECRET;
+  const result = await consumePairingAttempt(makeRequest(), env, 100);
+  assert.deepEqual(result, { allowed: false, unavailable: true });
 });
