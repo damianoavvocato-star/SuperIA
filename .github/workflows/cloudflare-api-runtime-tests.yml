@@ -1,0 +1,65 @@
+name: Cloudflare SuperIA API runtime tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/api/app/**"
+      - "services/api/pyproject.toml"
+      - "services/api/wrangler*.jsonc"
+      - ".github/workflows/cloudflare-api-runtime-tests.yml"
+  pull_request:
+    paths:
+      - "services/api/app/**"
+      - "services/api/pyproject.toml"
+      - "services/api/wrangler*.jsonc"
+      - ".github/workflows/cloudflare-api-runtime-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  api-runtime:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Setup uv and Python
+        uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+          enable-cache: true
+          cache-dependency-glob: "services/api/pyproject.toml"
+      - name: Install API Worker dependencies
+        working-directory: services/api
+        run: uv sync --group dev
+      - name: Run existing FastAPI app in local Python Worker
+        working-directory: services/api
+        shell: bash
+        run: |
+          set -euo pipefail
+          uv run pywrangler dev --config wrangler.probe.jsonc --ip 127.0.0.1 --port 8789 > /tmp/superia-api-worker.log 2>&1 &
+          worker_pid=$!
+          trap 'kill "$worker_pid" 2>/dev/null || true' EXIT
+          ready=0
+          for attempt in $(seq 1 60); do
+            if ! kill -0 "$worker_pid" 2>/dev/null; then
+              cat /tmp/superia-api-worker.log
+              exit 1
+            fi
+            if curl --silent --fail --max-time 2 http://127.0.0.1:8789/health >/tmp/superia-api-health.json; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          if [ "$ready" -ne 1 ]; then
+            cat /tmp/superia-api-worker.log
+            exit 1
+          fi
+          curl --silent --show-error --fail --max-time 10 http://127.0.0.1:8789/openapi.json | python -c 'import json,sys; d=json.load(sys.stdin); paths=d.get("paths",{}); assert "/api/v1/chat/stream" in paths; assert "/api/v1/research/scholarly" in paths; print("FastAPI routes loaded:", len(paths))'
