@@ -2377,3 +2377,10 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Ulteriori hardening dopo il run 46820411573: rifiuto delle porte diverse da 443, test relativo. CI sui commit `ba3cf410c80370360015c9696671c292fa8281ce`, `5ab949b2a130339c4657833010dc4eaf49ff1e3c` e `2c551c9970db082317a7591baecd6734ed6bfd11` ancora da completare/verificare.
 - Documenti aggiornati: `docs/FREE_AI_EXPANSION_PLAN.md`, `docs/FREE_PROVIDER_BILLING_AUDIT.md`, `docs/FREE_WEB_RESEARCH_IMPLEMENTATION.md`.
 - Fonti ufficiali: https://www.tavily.com/pricing ; https://help.tavily.com/articles/8298987937-billing-credits-usage-limits ; https://jina.ai/en-US/reader/ ; https://jina.ai/en-US/api-dashboard/rate-limit/ .
+
+
+## Protezione DNS e redirect per Jina Reader — 2 dicembre 2026
+- Rafforzato JinaReaderClient: prima di inoltrare un URL a r.jina.ai, risolve il dominio con timeout di 5 secondi e rifiuta indirizzi non globali, DNS vuoto o errori di risoluzione. La richiesta HTTP non segue redirect.
+- Aggiunti test mock per risoluzione DNS mista pubblico/privato, DNS non disponibile e redirect; nessun test esegue richieste DNS o HTTP reali.
+- Limite residuo documentato: resta possibile una discrepanza temporale tra DNS verificato dal backend e DNS risolto dal proxy Jina. Il servizio resta disattivato per impostazione predefinita e richiede approvazione esplicita.
+- Commit codice: 4d38b65e7d2b113edd69b4fd5dcc6f8c05033ef0; test: 33ee5005f4490b5748cd913ee4c56b9ff3aeb31b; documentazione: 4aa2d2f7386898e51fd5bc06846774817c920606.
