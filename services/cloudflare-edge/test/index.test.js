@@ -108,12 +108,18 @@ test("edge returns 503 rather than forwarding pairing when D1 fails", async () =
 
 test("edge returns 429 and Retry-After after the threshold", async () => {
   const { env } = makeEnv();
-  let response;
-  for (let attempt = 0; attempt < 6; attempt += 1) {
-    response = await worker.fetch(makeRequest(), env);
+  const originalNow = Date.now;
+  Date.now = () => 100_000;
+  try {
+    let response;
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      response = await worker.fetch(makeRequest(), env);
+    }
+    assert.equal(response.status, 429);
+    assert.equal(response.headers.get("retry-after"), "10");
+  } finally {
+    Date.now = originalNow;
   }
-  assert.equal(response.status, 429);
-  assert.equal(response.headers.get("retry-after"), "10");
 });
 
 test("non-pairing routes are forwarded without consuming pairing quota", async () => {
