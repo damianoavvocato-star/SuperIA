@@ -231,3 +231,16 @@ Queste operazioni non sono inferenza AI e non devono essere presentate come tali
 - Exa prezzi: https://exa.ai/pricing
 - SearXNG repository/licenza: https://github.com/searxng/searxng
 - Whisper repository/licenza: https://github.com/openai/whisper
+
+
+### Jina AI Reader — lettura URL gratuita senza chiave
+- La documentazione ufficiale descrive `https://r.jina.ai` come servizio Reader che converte URL in testo leggibile da LLM e supporta anche PDF.
+- La pagina ufficiale riporta 20 richieste/minuto senza API key; con chiave gratuita aumenta il limite ma l'API conta token in output. La lettura base senza chiave è quindi il candidato preferibile per estrazione URL a volume basso.
+- L'endpoint di ricerca `s.jina.ai` è bloccato senza chiave e ogni richiesta consuma token; non va confuso con il Reader.
+- Stato: candidato per una funzione separata "Leggi URL", con limite locale prudenziale inferiore al limite pubblico. Prima dell'integrazione vanno verificati termini d'uso e comportamento dell'endpoint; nessuna chiamata live eseguita.
+- Fonti: https://jina.ai/en-US/reader/ ; https://jina.ai/en-US/api-dashboard/rate-limit/ .
+
+### Google Custom Search JSON API — esclusa per nuova integrazione
+- La documentazione ufficiale dichiara 100 query/giorno gratuite, ma l'API è chiusa ai nuovi clienti e il servizio verrà dismesso il 1 gennaio 2027; le opzioni oltre quota richiedono billing.
+- Esito: non iniziare una nuova integrazione, anche se il piano Free nominale esiste ancora per i clienti già attivi.
+- Fonte: https://developers.google.com/custom-search/v1/overview .
