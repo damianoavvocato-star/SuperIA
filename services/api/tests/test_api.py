@@ -1639,6 +1639,8 @@ def test_research_read_requires_device_token():
 
 def test_research_read_returns_text_for_authenticated_device(auth_environment):
     class FakeReader:
+        enabled = True
+
         async def read(self, url):
             return {
                 "provider": "jina-reader",
@@ -1674,6 +1676,8 @@ def test_research_read_rate_limit_is_shared_across_devices(auth_environment):
         )
         assert allowed
     class FakeReader:
+        enabled = True
+
         async def read(self, url):
             raise AssertionError("Reader must not be called after global limit")
 
