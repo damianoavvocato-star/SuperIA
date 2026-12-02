@@ -67,7 +67,7 @@ async def hyperdrive_context_probe():
         config = _HYPERDRIVE_CONFIG.get()
         if not config or config.get("host") != "hyperdrive.probe.local":
             raise RuntimeError("Hyperdrive request context was lost before SSE iteration")
-        yield "data: hyperdrive-context-ok\\n\\n"
+        yield "data: hyperdrive-context-ok\n\n"
 
     return StreamingResponse(body(), media_type="text/event-stream")
 
