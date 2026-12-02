@@ -23,6 +23,39 @@ import org.junit.Test
 
 class OnlineAssistantClientTest {
     @Test
+    fun openRouterLinkStartRejectsPlainHttpBeforeOpeningConnection() {
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking {
+                OnlineAssistantClient.startOpenRouterLink(
+                    OnlineConnectionConfig("http://example.test", "device-token")
+                )
+            }
+        }
+    }
+
+    @Test
+    fun openRouterStatusRequiresConfiguredDeviceToken() {
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking {
+                OnlineAssistantClient.openRouterLinkStatus(
+                    OnlineConnectionConfig("https://example.test", "")
+                )
+            }
+        }
+    }
+
+    @Test
+    fun openRouterDisconnectRequiresConfiguredDeviceToken() {
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking {
+                OnlineAssistantClient.disconnectOpenRouter(
+                    OnlineConnectionConfig("https://example.test", "")
+                )
+            }
+        }
+    }
+
+    @Test
     fun streamingRefusesPlainHttpBeforeOpeningConnection() {
         assertThrows(IllegalArgumentException::class.java) {
             runBlocking {
