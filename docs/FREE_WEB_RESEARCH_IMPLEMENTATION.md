@@ -90,3 +90,11 @@ Il limite globale è condiviso nel database e quindi protegge più dispositivi c
 - Risposta limitata a 64 KiB; rate limit condiviso 20/minuto e 5/minuto per dispositivo; budget prudenziale persistente di 80 richieste al giorno UTC per tutti i dispositivi. Una risposta upstream 429 blocca OpenAlex fino al giorno UTC successivo.
 - Nessuna chiave OpenAlex viene creata o richiesta; non viene usato il percorso API con budget giornaliero a pagamento/prepagato. Non è un motore di ricerca generale del web, ma un indice scientifico.
 - Test unitari e API mock; nessuna richiesta reale e nessuna quota consumata.
+
+
+## Collegamento Android (client e pannello Ricerca) — 2 dicembre 2026
+- Aggiunto il client Android autenticato per le tre rotte: ricerca web Tavily, lettura URL Jina Reader e ricerca scientifica OpenAlex.
+- Nel pannello chat è disponibile il pannello Ricerca con campi per query e URL e azioni separate per ricerca web, studi scientifici e lettura pagina. I risultati vengono mostrati nel pannello senza inserirli automaticamente nel prompt della chat.
+- Il client richiede token dispositivo, accetta soltanto backend HTTPS, non segue redirect, limita le risposte a 64 KiB e non contiene chiavi provider.
+- Le funzioni remote restano dipendenti dal backend HTTPS/database e dalle attestazioni gratuite; Tavily e Jina sono disabilitati per default. OpenAlex usa solo API keyless con budget interno.
+- Aggiunti test JVM per i controlli preventivi HTTPS, credenziali e query; test/build Android non ancora eseguiti. Nessun APK creato.
