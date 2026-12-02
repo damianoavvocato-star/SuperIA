@@ -23,6 +23,7 @@ from app.research import (
     OpenAlexResearchClient,
     CrossrefResearchClient,
     WikipediaResearchClient,
+    ArxivResearchClient,
     TavilyResearchClient,
     exhaust_openalex_budget,
     exhaust_tavily_budget,
@@ -116,6 +117,11 @@ class ResearchReferenceRequest(BaseModel):
     max_results: int = Field(default=5, ge=1, le=5)
 
 
+class ResearchArxivRequest(BaseModel):
+    query: str = Field(min_length=3, max_length=300)
+    max_results: int = Field(default=5, ge=1, le=5)
+
+
 app = FastAPI(
     title="SuperIA API",
     version="0.4.0",
@@ -147,6 +153,11 @@ def get_crossref_client() -> CrossrefResearchClient:
 def get_wikipedia_client() -> WikipediaResearchClient:
     """Return the public Italian Wikipedia API client."""
     return WikipediaResearchClient()
+
+
+def get_arxiv_client() -> ArxivResearchClient:
+    """Return the public arXiv Atom metadata client."""
+    return ArxivResearchClient()
 
 
 @lru_cache(maxsize=1)
@@ -511,6 +522,39 @@ async def research_read(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail="È consentito soltanto un URL HTTPS pubblico.") from exc
 
+
+
+
+@app.post("/api/v1/research/arxiv", tags=["research"])
+async def research_arxiv(
+    request: ResearchArxivRequest,
+    device_id: str = Depends(require_api_token),
+    research: ArxivResearchClient = Depends(get_arxiv_client),
+) -> dict[str, object]:
+    """Search arXiv public metadata; serialize all requests at one per three seconds."""
+    database_url = _auth_database_path()
+    try:
+        device_allowed, device_retry, _ = consume_rate_limit(
+            database_url, f"research-arxiv-device:{device_id}", limit=5, window_seconds=60
+        )
+        global_allowed, global_retry, _ = consume_rate_limit(
+            database_url, "research-arxiv-global", limit=1, window_seconds=3
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Limite arXiv temporaneamente non disponibile.") from exc
+    if not device_allowed or not global_allowed:
+        retry_after = max(device_retry if not device_allowed else 1, global_retry if not global_allowed else 3)
+        raise HTTPException(status_code=429, detail="Limite pubblico arXiv raggiunto; attendi prima di riprovare.",
+                            headers={"Retry-After": str(retry_after)})
+    try:
+        return await research.search(request.query, max_results=request.max_results)
+    except ResearchQuotaExhausted as exc:
+        raise HTTPException(status_code=429, detail="arXiv richiede una pausa; riprova più tardi.",
+                            headers={"Retry-After": "5"}) from exc
+    except ResearchUpstreamError as exc:
+        raise HTTPException(status_code=502, detail="arXiv non è disponibile al momento.") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="Parametri arXiv non validi.") from exc
 
 
 @app.post("/api/v1/research/crossref", tags=["research"])
