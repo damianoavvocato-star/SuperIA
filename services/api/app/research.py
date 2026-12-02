@@ -96,7 +96,11 @@ def exhaust_tavily_budget(
             INSERT INTO research_usage_counters (provider_id, month_key, credits_used)
             VALUES ('tavily', ?, ?)
             ON CONFLICT (provider_id, month_key) DO UPDATE SET
-                credits_used = CASE\n                    WHEN research_usage_counters.credits_used > excluded.credits_used\n                    THEN research_usage_counters.credits_used\n                    ELSE excluded.credits_used\n                END
+                credits_used = CASE
+                    WHEN research_usage_counters.credits_used > excluded.credits_used
+                    THEN research_usage_counters.credits_used
+                    ELSE excluded.credits_used
+                END
             """,
             (month_key, monthly_limit),
         )
