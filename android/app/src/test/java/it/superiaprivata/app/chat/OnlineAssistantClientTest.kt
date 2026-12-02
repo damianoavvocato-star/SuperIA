@@ -1020,7 +1020,7 @@ data: {}
             runBlocking {
                 OnlineAssistantClient.streamAnonymousHorde(
                     listOf(ChatPromptMessage("user", "x".repeat(32_001))
-                ) {}
+                )) {}
             }
         }
     }
