@@ -294,3 +294,7 @@ Wrangler espone il binding AI come risorsa remote anche in ambiente locale e ric
 - Il pairing edge guard usa una sola upsert atomica per tentativo, salva solo HMAC-SHA-256 dell'IP, 5 tentativi/10 secondi per IP; D1 error/quota/missing secret/IP fail-closed con 503. Quota D1 esaurita non apre il pairing.
 - Test edge guard CI run 46867985289 SUCCESS: concorrenza, 429/Retry-After, reset finestra, no raw IP, D1 failure 503, secret mancante/corto, altre route forward senza consumo.
 - Fonte ufficiale: https://developers.cloudflare.com/d1/platform/pricing/ ; https://developers.cloudflare.com/d1/platform/limits/ ; https://developers.cloudflare.com/changelog/post/2026-09-01-d1-free-tier-limit-enforcement/ .
+
+
+### Esposizione backend e protezione pairing
+Il Worker API di produzione ha workers_dev=false e non deve essere raggiungibile direttamente da Internet. Il solo Worker pubblico è superia-pairing-edge, che applica il limite D1 su POST /api/v1/device/pair e inoltra tutte le route tramite Service Binding. La CI verifica questa configurazione statica; nessun deploy o binding reale è stato attivato.
