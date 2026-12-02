@@ -2384,3 +2384,12 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Aggiunti test mock per risoluzione DNS mista pubblico/privato, DNS non disponibile e redirect; nessun test esegue richieste DNS o HTTP reali.
 - Limite residuo documentato: resta possibile una discrepanza temporale tra DNS verificato dal backend e DNS risolto dal proxy Jina. Il servizio resta disattivato per impostazione predefinita e richiede approvazione esplicita.
 - Commit codice: 4d38b65e7d2b113edd69b4fd5dcc6f8c05033ef0; test: 33ee5005f4490b5748cd913ee4c56b9ff3aeb31b; documentazione: 4aa2d2f7386898e51fd5bc06846774817c920606.
+
+
+## Ricerca bibliografica OpenAlex gratuita e keyless — 2 dicembre 2026
+- Aggiunto OpenAlex per ricerca scientifica/metadati (non ricerca web generale): API base gratuita senza chiave o account, dati CC0. Nessuna API key, account o metodo di pagamento creato; il percorso con chiave/prepaid resta escluso.
+- Backend: adapter OpenAlex, endpoint autenticato POST /api/v1/research/scholarly, fino a 5 risultati, risposta massima 64 KiB, rate limit 5/min per dispositivo e 20/min globale, budget prudenziale persistente 80 richieste/giorno UTC; HTTP 429 esaurisce il budget fino al reset UTC.
+- Test mock per richiesta keyless, output metadata, validazione query, risposta 429, dimensione massima, budget giornaliero condiviso e autenticazione/route.
+- Nessuna richiesta live e nessuna quota consumata; endpoint non ancora collegato ad Android e non utilizzabile dall'app sul telefono.
+- Fonti ufficiali: https://help.openalex.org/api/authentication/ ; https://help.openalex.org/api/ .
+- Commit adapter: 0094f5903bb708bd475c1f92ad861f7e38729457; route: 46dc4d325fb22c88b90156d5f90ed63bf06fe1bd; hardening metadata: 8b90ec67353cacfe8b119936343c0062cccaf21f; test client: 9035d556adfaca7f1226f8f52c0163d65d44cd2c; test API: 3ca716066413253bb18c157df2da58665cc97dd7; docs implementation: 81ad81b6ce24466a12e92de887735bd5a3e89956; plan: 0bef650e1c1e084f8ed1c984e8acd0b4843ca86b; audit: 6743cf1ee489e60ceb2b615155cc3b985e92eb70.
