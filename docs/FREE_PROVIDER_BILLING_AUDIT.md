@@ -226,3 +226,10 @@ Nessun provider aggiunto alla allowlist, nessun account/chiave attivato, nessuna
 - Esito: candidato idoneo per ricerca bibliografica/metadati scientifici, non per ricerca web generale. La documentazione ufficiale dichiara uso base gratuito senza chiave e dati CC0; l'API key gratuita aumenta il budget ma non è necessaria e non viene usata. Le capacità a volume maggiore e il prepaid sono esclusi.
 - Implementazione SuperIA: rotta autenticata, massimo 5 risultati, risposta 64 KiB, budget prudenziale globale 80 richieste/giorno UTC, rate limit 20/min globale e 5/min per dispositivo; su HTTP 429 blocco fino al giorno UTC successivo. Nessuna credenziale, account o billing.
 - Fonte ufficiale: https://help.openalex.org/api/authentication/ e https://help.openalex.org/api/ .
+
+
+## Verifica gratuita Crossref e Wikimedia — 2 dicembre 2026
+- Crossref: accesso REST pubblico senza registrazione e senza chiave; dati bibliografici disponibili per riuso, ma eventuali abstract possono essere protetti da copyright. Pool Public limitato per query/filtri a 1 richiesta/s e concorrenza 1; SuperIA serializza e limita a 1/s globalmente. Metadata Plus è premium e non viene utilizzato.
+- Wikimedia: API soggette ai limiti 2026; limite non identificato 10 richieste/minuto, User-Agent-only fino a 200/minuto secondo la pagina ufficiale, ma SuperIA imposta un cap prudenziale 8/minuto globale e 5/minuto per dispositivo. Nessun account o token.
+- Esito: entrambi idonei come strumenti gratuiti entro limiti, non come LLM. La licenza dei contenuti Wikipedia dipende dalla pagina/progetto; il client mostra link di attribuzione.
+- Fonti ufficiali: https://www.crossref.org/documentation/retrieve-metadata/rest-api/ ; https://www.crossref.org/documentation/retrieve-metadata/rest-api/access-and-authentication/ ; https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits ; https://www.mediawiki.org/wiki/API:REST_API/Policies .
