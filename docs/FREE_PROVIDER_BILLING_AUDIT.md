@@ -170,3 +170,13 @@ Le condizioni cambiano: verificare di nuovo prima di ogni rilascio e durante l'e
 - Nota operativa: ZDR di Cloudflare vale per inferenza standard non stateful; logging, caching, AI Gateway, R2/KV/Durable Objects/Vectorize o altre funzioni stateful possono conservare contenuti. La configurazione SuperIA dovrà evitare tali percorsi per i prompt privati.
 - Il codice ora limita `PRODUCTION_PROVIDER_ORDER` a `("cloudflare",)`. Groq resta nell'elenco degli adapter esclusivamente per test; non è selezionabile in produzione.
 - Nessun account o metodo di pagamento creato, nessuna API key configurata, nessuna chiamata live e nessuna quota consumata.
+
+
+## Cloudflare: modello chat e gestione dei limiti — 2 dicembre 2026
+
+- Modello scelto per la prima integrazione chat: `@cf/zai-org/glm-4.7-flash`. La scheda ufficiale lo descrive come modello multilingue (oltre 100 lingue), ottimizzato per dialogo e instruction-following, con contesto 131.072 token, reasoning e function calling; la scheda dichiara Zero Data Retention. È un endpoint Cloudflare-hosted, quindi resta un servizio online e non scarica modelli sul telefono.
+- Ristretta la allowlist Cloudflare a questo singolo ID. Rimossa Gemma 4 dall'allowlist applicativa: la versione Cloudflare-hosted era comunque online, non locale, ma non serve introdurre un secondo modello prima di avere completato il primo collaudo.
+- Documentazione ufficiale Cloudflare: 10.000 Neurons al giorno nel piano Free; errori `3036` = quota gratuita giornaliera esaurita; `3040` = capacità temporaneamente esaurita; `5035` = modello riservato al piano Workers Paid. Solo `3040` può generare un cooldown breve e un nuovo tentativo; `3036` resta disabilitato fino a verifica manuale, senza suggerire upgrade o pagamenti.
+- La pagina prezzi dichiara reset a mezzanotte UTC, ma una segnalazione pubblica aperta nel repository ufficiale Cloudflare documenta casi in cui il blocco quota non è rientrato a mezzanotte. Per non creare richieste ripetute o presumere una riattivazione non certa, SuperIA non riabilita automaticamente la quota giornaliera esaurita: richiede verifica manuale prima di riattivare. La segnalazione non sostituisce la documentazione ufficiale, ma evidenzia un'incertezza operativa.
+- Fonti: [GLM-4.7-Flash model card](https://developers.cloudflare.com/workers-ai/models/glm-4.7-flash/); [Pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/); [Errors](https://developers.cloudflare.com/workers-ai/platform/errors/); [Limits](https://developers.cloudflare.com/workers-ai/platform/limits/); [Cloudflare Docs issue #34137](https://github.com/cloudflare/cloudflare-docs/issues/34137).
+- Nessuna chiamata live, nessuna API key o account creati, nessuna quota consumata.
