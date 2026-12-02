@@ -244,3 +244,8 @@ Queste operazioni non sono inferenza AI e non devono essere presentate come tali
 - La documentazione ufficiale dichiara 100 query/giorno gratuite, ma l'API è chiusa ai nuovi clienti e il servizio verrà dismesso il 1 gennaio 2027; le opzioni oltre quota richiedono billing.
 - Esito: non iniziare una nuova integrazione, anche se il piano Free nominale esiste ancora per i clienti già attivi.
 - Fonte: https://developers.google.com/custom-search/v1/overview .
+
+
+### Ricerca scientifica gratuita senza chiave — OpenAlex
+- Aggiunta l'integrazione keyless OpenAlex per metadati scientifici e pubblicazioni: accesso di base gratuito senza account o API key, dati CC0. Sono esclusi chiavi, prepaid usage e piani a pagamento.
+- L'adapter restituisce solo metadati compatti e link HTTPS; non scarica full text e non genera risposte AI. Budget interno 80 richieste/giorno UTC e rate limit condiviso.
