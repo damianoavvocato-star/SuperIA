@@ -1,0 +1,6 @@
+# Local Python environments must never be uploaded as Worker modules.
+.venv/
+.venv-workers/
+python_modules/.pytest_cache/
+tests/
+src/ai_stream_probe.py
