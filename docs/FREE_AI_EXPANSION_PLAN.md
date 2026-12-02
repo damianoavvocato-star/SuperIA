@@ -260,3 +260,13 @@ Queste operazioni non sono inferenza AI e non devono essere presentate come tali
 ### arXiv: preprint e metadati scientifici
 - Integrata l'API Atom pubblica di arXiv senza account o API key; metadati, abstract, autori e link. Nessun download PDF automatico.
 - Il limite di un accesso ogni tre secondi e una sola connessione è rispettato globalmente per l'intero backend; le regole vietano di distribuire le richieste su più macchine per aggirare il limite. Nessuna quota commerciale.
+
+
+### Cloudflare Workers AI via binding nativo Python
+- Nuovo percorso per evitare API key e token: il Worker usa il binding nativo env.AI e chiama il modello Cloudflare direttamente dal runtime Python.
+- Modello allowlist: @cf/zai-org/glm-4.7-flash, indicato da Cloudflare come compatibile con Workers Free; 131k context, multilingua, reasoning e function calling.
+- Workers Free dispone di 10.000 Neurons/giorno; superata la quota, le richieste vengono rifiutate. SuperIA non deve attivare Workers Paid o billing automatico.
+- Il router ha un hard-stop persistente su errore quota 3036 e cooldown per errore temporaneo 3040. Errore che indica piano a pagamento disabilita il provider.
+- Stato codice: binding collegato all'entrypoint Python, configurazione AI nel Wrangler di produzione, test mock per risposta e quota. Nessuna chiamata live o attivazione Cloudflare.
+- Limite attuale: l'inferenza è non-streaming internamente e produce un solo delta SSE; collegare lo stream del binding al parser Android/Backend prima del gate online.
+- Fonti: https://developers.cloudflare.com/workers/languages/python/ ; https://developers.cloudflare.com/workers-ai/models/glm-4.7-flash/ ; https://developers.cloudflare.com/workers-ai/platform/pricing/ .
