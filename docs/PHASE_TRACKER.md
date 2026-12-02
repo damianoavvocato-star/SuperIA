@@ -2592,3 +2592,12 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Corretto il test runtime readiness: un binding Workers AI locale presente ma non ancora sondato è uno stato valido (`configured_not_probed`), non equivale a provider live verificato.
 - Cloudflare SuperIA API runtime tests run 46867903534 SUCCESS sul commit 58eb8210fa423146ba02a7e0fad687befebde50a: 17 route FastAPI, PostgreSQL locale via Hyperdrive, streaming ReadableStream/Pyodide/FastAPI SSE e dry-run bundle 28,82 MiB.
 - Nessun deploy Cloudflare, database D1/Neon reale, segreto, account o inferenza AI live attivati. Restano da autorizzare e verificare su account reale: pairing edge HTTP 429/D1 fail-closed, CPU 10 ms del piano Workers Free, quota AI live e dispositivo Android.
+
+
+## Pairing edge guard e D1 Free — 2 dicembre 2026
+- Worker edge dedicato protegge POST /api/v1/device/pair: 5 tentativi per IP ogni 10 secondi, finestra atomica condivisa D1; IP memorizzato solo come HMAC-SHA-256, mai in chiaro.
+- D1 mancante, secret mancante/corto, IP header mancante, errori o quota D1 esaurita bloccano il pairing con 503 (fail-closed); soglia superata produce 429 e Retry-After.
+- Test CI edge guard run 46867985289 SUCCESS: concorrenza, quota, 429, reset finestra, privacy IP, fail-closed, pass-through route.
+- D1 Free: 5M righe lette/giorno, 100k scritte/giorno, 5GB storage totale e 500MB per database; al superamento delle quote daily, query rifiutate fino a mezzanotte UTC. Nessun costo automatico.
+- Worker edge non ancora distribuito: D1 database ID, secret HMAC, Service Binding API e URL backend reale da configurare e verificare su Cloudflare.
+- La configurazione backend e probe imposta limits.cpu_ms=10; il runtime locale passa con questo cap, ma non equivale a una misura CPU su Cloudflare remoto.
