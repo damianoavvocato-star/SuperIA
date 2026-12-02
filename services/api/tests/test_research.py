@@ -5,6 +5,7 @@ import httpx
 import pytest
 
 from app.research import (
+    JinaReaderClient,
     ResearchQuotaExhausted,
     TavilyResearchClient,
     exhaust_tavily_budget,
@@ -114,3 +115,61 @@ def test_tavily_provider_quota_exhaustion_disables_monthly_budget(tmp_path):
     allowed, used = reserve_tavily_credit(database, monthly_limit=2)
     assert allowed is False
     assert used == 2
+
+
+def test_jina_reader_fetches_https_url_without_api_key():
+    captured = {}
+
+    def handler(request):
+        captured["url"] = str(request.url)
+        captured["headers"] = dict(request.headers)
+        return httpx.Response(200, text="# Titolo\n\nTesto pagina")
+
+    factory = lambda **kwargs: httpx.AsyncClient(
+        transport=httpx.MockTransport(handler), **kwargs
+    )
+    reader = JinaReaderClient(client_factory=factory)
+    result = asyncio.run(reader.read("https://example.org/article"))
+
+    assert captured["url"] == "https://r.jina.ai/https://example.org/article"
+    assert "authorization" not in captured["headers"]
+    assert result["provider"] == "jina-reader"
+    assert "Testo pagina" in result["content"]
+
+
+@pytest.mark.parametrize("url", [
+    "http://example.org/article",
+    "https://localhost/private",
+    "https://127.0.0.1/admin",
+    "https://192.168.1.1/private",
+    "https://printer.local/",
+    "https://user:pass@example.org/private",
+])
+def test_jina_reader_rejects_non_public_or_unsafe_urls(url):
+    reader = JinaReaderClient()
+    with pytest.raises(ValueError):
+        asyncio.run(reader.read(url))
+
+
+def test_jina_reader_quota_limit_is_reported():
+    def handler(request):
+        return httpx.Response(429, text="rate limit")
+
+    factory = lambda **kwargs: httpx.AsyncClient(
+        transport=httpx.MockTransport(handler), **kwargs
+    )
+    reader = JinaReaderClient(client_factory=factory)
+    with pytest.raises(ResearchQuotaExhausted):
+        asyncio.run(reader.read("https://example.org/article"))
+
+
+def test_jina_reader_caps_extracted_content():
+    def handler(request):
+        return httpx.Response(200, content=b"x" * (64 * 1024 + 1))
+
+    factory = lambda **kwargs: httpx.AsyncClient(
+        transport=httpx.MockTransport(handler), **kwargs
+    )
+    reader = JinaReaderClient(client_factory=factory)
+    with pytest.raises(Exception, match="supera il limite"):
+        asyncio.run(reader.read("https://example.org/article"))
