@@ -20,6 +20,7 @@ import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import it.superiaprivata.app.device.DeviceProfileReader
 import it.superiaprivata.app.pairing.DeviceIdentityStore
 import it.superiaprivata.app.pairing.PairingInvite
+import it.superiaprivata.app.chat.OpenRouterConnectionPanel
 import it.superiaprivata.app.chat.AssistantChatPanel
 import it.superiaprivata.app.chat.CrashLogStore
 import it.superiaprivata.app.chat.LEGACY_WORKSPACE_ID
@@ -27,8 +28,25 @@ import it.superiaprivata.app.documents.DocumentsPanel
 import it.superiaprivata.app.multimedia.RenderforestPanel
 
 class MainActivity : ComponentActivity() {
+    private val oauthCallbackStatus = mutableStateOf<String?>(null)
+
+    private fun captureOAuthReturn(returnIntent: android.content.Intent?) {
+        val data = returnIntent?.data ?: return
+        if (data.scheme == "superia" && data.host == "oauth" && data.path == "/openrouter") {
+            oauthCallbackStatus.value = data.getQueryParameter("status")
+                ?.takeIf { it in setOf("connected", "error", "denied") }
+        }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        captureOAuthReturn(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        captureOAuthReturn(intent)
         CrashLogStore.install(applicationContext)
         val profileReader = DeviceProfileReader(this)
         setContent {
@@ -171,6 +189,9 @@ class MainActivity : ComponentActivity() {
                                             pairingError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                                         }
                                     }
+                                }
+                                item {
+                                    OpenRouterConnectionPanel(callbackStatus = oauthCallbackStatus.value)
                                 }
                                 item {
                                     RenderforestPanel()
