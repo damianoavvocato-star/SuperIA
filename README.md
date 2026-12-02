@@ -35,6 +35,7 @@ Su richiesta dell'utente, non generare, assemblare, firmare o pubblicare APK int
 ## Gratuità e hosting
 - Neon Free è stato verificato come database PostgreSQL permanente senza carta: 100 CU-hours, 1 GB storage e 5 GB egress per progetto/mese; il compute si sospende al raggiungimento dei limiti.
 - Hyperdrive Free: 100.000 query database/giorno, reset UTC; le query successive vengono rifiutate, senza addebiti.
+- D1 Free per il pairing edge: 5 milioni righe lette e 100.000 scritte/giorno, 5 GB storage; a quota esaurita le query falliscono e il pairing resta bloccato (fail-closed).
 - Cloudflare Workers Free include 100.000 richieste/giorno ma solo 10 ms CPU per richiesta; il bundle deve restare entro 64 MiB non compressi. Il dry-run attuale misura 28,82 MiB.
 - Non attivare Neon AI Gateway: richiede carta e crediti prepagati. SuperIA usa il binding Workers AI, non il gateway Neon.
 - Nessun account o servizio è stato attivato. Non collegare carte o abilitare piani a pagamento.
