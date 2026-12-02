@@ -181,11 +181,12 @@ object OnlineAssistantClient {
                 val detail = json?.optString("detail")?.takeIf { it.isNotBlank() }
                 throw IllegalStateException(detail ?: "Lettura stato OpenRouter non riuscita (HTTP $status).")
             }
-            require(json?.optString("provider") == "openrouter" &&
-                json.optBoolean("free_models_only", false)) {
+            val payload = json ?: throw IllegalStateException("Risposta di stato OpenRouter non valida.")
+            require(payload.optString("provider") == "openrouter" &&
+                payload.optBoolean("free_models_only", false)) {
                 "Risposta di stato OpenRouter non valida."
             }
-            OpenRouterLinkStatus(json.optBoolean("connected", false))
+            OpenRouterLinkStatus(payload.optBoolean("connected", false))
         } finally {
             connection.disconnect()
         }
