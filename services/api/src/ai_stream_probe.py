@@ -8,6 +8,7 @@ from js import Object, ReadableStream, Uint8Array
 from pyodide.ffi import create_proxy, to_js
 from workers import WorkerEntrypoint, asgi
 
+from app.database import _HYPERDRIVE_CONFIG, bind_hyperdrive_config, reset_hyperdrive_config
 from app.providers.free_router import (
     WORKERS_AI_BINDING_MODEL,
     _WORKERS_AI_BINDING,
@@ -60,10 +61,29 @@ async def stream_probe():
     return StreamingResponse(body(), media_type="text/event-stream")
 
 
+@app.get("/hyperdrive-context")
+async def hyperdrive_context_probe():
+    async def body():
+        config = _HYPERDRIVE_CONFIG.get()
+        if not config or config.get("host") != "hyperdrive.probe.local":
+            raise RuntimeError("Hyperdrive request context was lost before SSE iteration")
+        yield "data: hyperdrive-context-ok\\n\\n"
+
+    return StreamingResponse(body(), media_type="text/event-stream")
+
+
 class Default(WorkerEntrypoint):
     async def fetch(self, request):
-        token = bind_workers_ai_binding(_FakeWorkersAI())
+        ai_token = bind_workers_ai_binding(_FakeWorkersAI())
+        hyperdrive_token = bind_hyperdrive_config(
+            host="hyperdrive.probe.local",
+            port=5432,
+            user="probe",
+            password="probe-only-secret",
+            database="probe",
+        )
         try:
             return await asgi.fetch(app, request.js_object, self.env)
         finally:
-            reset_workers_ai_binding(token)
+            reset_hyperdrive_config(hyperdrive_token)
+            reset_workers_ai_binding(ai_token)
