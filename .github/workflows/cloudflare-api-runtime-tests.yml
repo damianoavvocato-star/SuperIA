@@ -113,6 +113,8 @@ jobs:
             exit 1
           fi
           python -c 'import json; raw=open("/tmp/superia-ai-stream-events.json").read(); d=[json.loads(line[6:]) for line in raw.splitlines() if line.startswith("data: ")]; assert [x.get("text") for x in d if x["event"] == "delta"] == ["Risposta ", "in streaming"]; assert d[-1]["event"] == "done"; print("Pyodide ReadableStream SSE bridge passed")'
+          curl --silent --show-error --fail --max-time 10 http://127.0.0.1:8790/hyperdrive-context | grep -q "data: hyperdrive-context-ok"
+          echo "Hyperdrive ContextVar survives deferred FastAPI SSE body"
       - name: Measure Worker bundle with dry-run (no deployment)
         working-directory: services/api
         shell: bash
