@@ -379,7 +379,9 @@ class ChatHistoryStoreInstrumentedTest {
             pending = true,
             requestId = requestId,
             requestMessages = listOf(
-                ChatPromptMessage("assistant", "Contesto precedente"),
+                ChatPromptMessage("system", "Rispondi in italiano."),
+                ChatPromptMessage("user", "Mi chiamo Luca."),
+                ChatPromptMessage("assistant", "Piacere, Luca."),
                 ChatPromptMessage("user", "Continua la risposta interrotta")
             )
         )
@@ -394,6 +396,32 @@ class ChatHistoryStoreInstrumentedTest {
         assertEquals(pending.text, restored.text)
         assertEquals(pending.id, restored.id)
         assertEquals(pending.requestMessages, restored.requestMessages)
+        assertEquals(4, restored.requestMessages!!.size)
+        assertEquals("Mi chiamo Luca.", restored.requestMessages!![1].content)
+        assertEquals("Piacere, Luca.", restored.requestMessages!![2].content)
+        assertEquals("Continua la risposta interrotta", restored.requestMessages!!.last().content)
+    }
+
+    @Test
+    fun retryReusesTheSameRequestIdAndCreatesOneOnlyForLegacyEntries() {
+        val existing = "9b3f3a2e-5a90-4b9f-8f7e-6c0d4d5e2a11"
+        assertEquals(existing, requestIdForRetry(existing))
+        val upgraded = requestIdForRetry(null)
+        assertEquals(upgraded, requestIdForRetry(upgraded))
+        assertTrue(runCatching { java.util.UUID.fromString(upgraded) }.isSuccess)
+    }
+
+    @Test
+    fun retryStreamReplacesOldPartialOutputThenAppendsOnlyNewDeltas() {
+        val partial = "Questa è una risposta interrotta"
+        val firstReplayDelta = "Questa è la risposta ripresa"
+        val secondReplayDelta = " e completata."
+        val afterFirst = mergeRetryStreamDelta(partial, firstReplayDelta, false)
+        val afterSecond = mergeRetryStreamDelta(afterFirst, secondReplayDelta, true)
+
+        assertEquals(firstReplayDelta, afterFirst)
+        assertEquals("Questa è la risposta ripresa e completata.", afterSecond)
+        assertFalse(afterSecond.contains(partial))
     }
 
     @Test
