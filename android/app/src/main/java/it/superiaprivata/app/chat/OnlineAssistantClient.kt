@@ -598,6 +598,13 @@ object OnlineAssistantClient {
                 output.toString(Charsets.UTF_8.name())
             }
             selectAvailableHordeChatModels(raw)
+        } catch (failure: Throwable) {
+            // disconnect() may unblock a blocking catalog read with IOException/EOF.
+            // Preserve coroutine cancellation rather than surfacing it as a provider error.
+            if (!currentCoroutineContext().isActive) {
+                throw CancellationException("Lettura del catalogo AI Horde annullata.", failure)
+            }
+            throw failure
         } finally {
             modelsCancellation.dispose()
             modelsConnection.disconnect()
@@ -634,10 +641,19 @@ object OnlineAssistantClient {
             require(contentType.equals("text/event-stream", ignoreCase = true)) {
                 "AI Horde ha restituito un formato inatteso: è richiesto uno stream SSE."
             }
-            connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
-                consumeOpenAiChatSse(reader) { piece ->
-                    withContext(kotlinx.coroutines.Dispatchers.Main) { onDelta(piece) }
+            try {
+                connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+                    consumeOpenAiChatSse(reader) { piece ->
+                        withContext(kotlinx.coroutines.Dispatchers.Main) { onDelta(piece) }
+                    }
                 }
+            } catch (failure: Throwable) {
+                // A disconnect used to cancel readLine() can surface as EOF or IOException.
+                // Keep cancellation semantics consistent with the authenticated stream.
+                if (!currentCoroutineContext().isActive) {
+                    throw CancellationException("Streaming AI Horde annullato.", failure)
+                }
+                throw failure
             }
         } finally {
             cancellationHandle.dispose()
