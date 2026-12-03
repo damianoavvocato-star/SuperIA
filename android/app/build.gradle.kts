@@ -13,7 +13,7 @@ val hasStableSigning = listOf(
     stableStorePassword,
     stableKeyAlias,
     stableKeyPassword
-).all { !it.isNullOrBlank() }
+).all { !it.isNullOrBlank() } && stableKeystorePath?.let { file(it).isFile } == true
 
 val ciVersionCode = maxOf(1, System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1)
 
@@ -42,6 +42,11 @@ android {
     }
 
     buildTypes {
+        getByName("debug") {
+            if (hasStableSigning) {
+                signingConfig = signingConfigs.getByName("stable")
+            }
+        }
         getByName("release") {
             isMinifyEnabled = false
             if (hasStableSigning) {
