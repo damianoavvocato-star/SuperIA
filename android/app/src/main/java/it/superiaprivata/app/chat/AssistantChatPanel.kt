@@ -20,6 +20,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -146,6 +148,8 @@ fun AssistantChatPanel(
     var exportStatus by remember { mutableStateOf<String?>(null) }
     var generationError by remember { mutableStateOf<String?>(null) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showMainMenu by remember { mutableStateOf(false) }
+    var showWorkspaceActions by rememberSaveable { mutableStateOf(false) }
     var showResearchTools by rememberSaveable { mutableStateOf(false) }
     var researchQuery by rememberSaveable { mutableStateOf("") }
     var researchUrl by rememberSaveable { mutableStateOf("") }
@@ -272,33 +276,78 @@ fun AssistantChatPanel(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    if (messages.isNotEmpty()) {
-                        TextButton(
-                            enabled = !generating,
-                            onClick = { exportConversationPicker.launch("superia-conversazione.txt") }
-                        ) { Text("Esporta") }
-                        TextButton(
-                            enabled = !generating,
-                            onClick = {
-                                scope.launch {
-                                    try {
-                                        withContext(Dispatchers.IO) { historyStore.clear() }
-                                        messages.clear()
-                                        storageError = null
-                                        exportStatus = null
-                                    } catch (error: Exception) {
-                                        storageError = error.message ?: "Errore nella cancellazione"
+                androidx.compose.material3.Box {
+                    OutlinedButton(onClick = { showMainMenu = true }) { Text("Menu") }
+                    DropdownMenu(expanded = showMainMenu, onDismissRequest = { showMainMenu = false }) {
+                        DropdownMenuItem(text = { Text("Nuova chat") }, onClick = {
+                            showMainMenu = false
+                            runCatching {
+                                val created = workspaceStore.create("Nuova chat", ChatWorkspace.Kind.CHAT)
+                                workspaces = workspaceStore.list(includeArchived = true)
+                                selectedWorkspaceId = created.id
+                                attachedDocumentContext = null
+                                attachmentStatus = null
+                                generationError = null
+                                exportStatus = null
+                                draft = ""
+                            }.onFailure { storageError = it.message ?: "Creazione chat non riuscita." }
+                        })
+                        DropdownMenuItem(text = { Text("Nuovo progetto") }, onClick = {
+                            showMainMenu = false
+                            runCatching {
+                                val created = workspaceStore.create("Nuovo progetto", ChatWorkspace.Kind.PROJECT)
+                                workspaces = workspaceStore.list(includeArchived = true)
+                                selectedWorkspaceId = created.id
+                                attachedDocumentContext = null
+                                attachmentStatus = null
+                                generationError = null
+                                exportStatus = null
+                                draft = ""
+                            }.onFailure { storageError = it.message ?: "Creazione progetto non riuscita." }
+                        })
+                        if (messages.isNotEmpty()) {
+                            DropdownMenuItem(
+                                text = { Text("Esporta conversazione") },
+                                enabled = !generating,
+                                onClick = {
+                                    showMainMenu = false
+                                    exportConversationPicker.launch("superia-conversazione.txt")
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Svuota conversazione") },
+                                enabled = !generating,
+                                onClick = {
+                                    showMainMenu = false
+                                    scope.launch {
+                                        try {
+                                            withContext(Dispatchers.IO) { historyStore.clear() }
+                                            messages.clear()
+                                            storageError = null
+                                            exportStatus = null
+                                        } catch (error: Exception) {
+                                            storageError = error.message ?: "Errore nella cancellazione"
+                                        }
                                     }
                                 }
-                            }
-                        ) { Text("Svuota") }
-                    }
-                    OutlinedButton(onClick = { showResearchTools = !showResearchTools }) {
-                        Text(if (showResearchTools) "Chiudi ricerca" else "Ricerca")
-                    }
-                    OutlinedButton(onClick = { showSettings = !showSettings }) {
-                        Text(if (showSettings) "Chiudi" else "Impostazioni")
+                            )
+                        }
+                        DropdownMenuItem(text = { Text(if (showResearchTools) "Nascondi ricerca" else "Ricerca online") }, onClick = {
+                            showMainMenu = false
+                            showResearchTools = !showResearchTools
+                        })
+                        DropdownMenuItem(text = { Text(if (showSettings) "Chiudi impostazioni" else "Impostazioni") }, onClick = {
+                            showMainMenu = false
+                            showSettings = !showSettings
+                        })
+                        DropdownMenuItem(text = { Text(if (showArchivedWorkspaces) "Mostra chat attive" else "Mostra archiviate") }, onClick = {
+                            showMainMenu = false
+                            showArchivedWorkspaces = !showArchivedWorkspaces
+                        })
+                        DropdownMenuItem(text = { Text(if (showWorkspaceActions) "Nascondi gestione chat" else "Gestisci chat") }, onClick = {
+                            showMainMenu = false
+                            showWorkspaceActions = !showWorkspaceActions
+                        })
                     }
                 }
             }
@@ -410,51 +459,6 @@ fun AssistantChatPanel(
                     }
                 }
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-            ) {
-                OutlinedButton(
-                    enabled = !generating && !importingDocument && !selectingDocument,
-                    onClick = {
-                        runCatching {
-                            val created = workspaceStore.create("Nuova chat", ChatWorkspace.Kind.CHAT)
-                            workspaces = workspaceStore.list(includeArchived = true)
-                            selectedWorkspaceId = created.id
-                            attachedDocumentContext = null
-                            attachmentStatus = null
-                            generationError = null
-                            exportStatus = null
-                            draft = ""
-                        }.onFailure { storageError = it.message ?: "Creazione chat non riuscita." }
-                    }
-                ) { Text("＋ Nuova chat") }
-                OutlinedButton(
-                    enabled = !generating && !importingDocument && !selectingDocument,
-                    onClick = {
-                        runCatching {
-                            val created = workspaceStore.create("Nuovo progetto", ChatWorkspace.Kind.PROJECT)
-                            workspaces = workspaceStore.list(includeArchived = true)
-                            selectedWorkspaceId = created.id
-                            attachedDocumentContext = null
-                            attachmentStatus = null
-                            generationError = null
-                            exportStatus = null
-                            draft = ""
-                        }.onFailure { storageError = it.message ?: "Creazione progetto non riuscita." }
-                    }
-                ) { Text("＋ Progetto") }
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
-            ) {
-                TextButton(
-                    enabled = !generating && !importingDocument && !selectingDocument,
-                    onClick = { showArchivedWorkspaces = !showArchivedWorkspaces }
-                ) { Text(if (showArchivedWorkspaces) "Mostra attive" else "Archiviate") }
-            }
             val visibleWorkspaces = workspaces.filter { it.archived == showArchivedWorkspaces }
             androidx.compose.foundation.lazy.LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -484,7 +488,7 @@ fun AssistantChatPanel(
                     }
                 }
             }
-            Row(
+            if (showWorkspaceActions) Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -826,12 +830,25 @@ fun AssistantChatPanel(
             }
 
             messages.lastOrNull { it.pending }?.let { pendingLine ->
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)
-                ) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Richiesta non completata", style = MaterialTheme.typography.titleSmall)
-                        Text("L'app è stata chiusa o la richiesta online si è interrotta prima della risposta. Puoi riprovare senza reinserire il messaggio.")
+                if (generating) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
+                        androidx.compose.material3.CircularProgressIndicator(
+                            modifier = Modifier.padding(2.dp),
+                            strokeWidth = 2.dp
+                        )
+                        Text("SuperIA sta preparando la risposta…", style = MaterialTheme.typography.bodySmall)
+                    }
+                } else {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                    ) {
+                    Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("La risposta si è interrotta", style = MaterialTheme.typography.titleSmall)
+                        Text("Il messaggio è conservato. Puoi riprendere senza riscriverlo.", style = MaterialTheme.typography.bodySmall)
                         OutlinedButton(
                             enabled = initialHistory.isSuccess && !generating,
                             onClick = {
@@ -908,7 +925,8 @@ fun AssistantChatPanel(
                                 }
                             },
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text("Riprendi richiesta") }
+                        ) { Text("Riprova") }
+                    }
                     }
                 }
             }
