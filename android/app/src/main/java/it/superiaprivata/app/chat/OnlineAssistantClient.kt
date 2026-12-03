@@ -625,6 +625,7 @@ object OnlineAssistantClient {
                 .put("stream", true)
                 .put("max_tokens", 512)
                 .put("temperature", 0.7)
+                .put("horde", anonymousHordeContextOptions())
                 .toString().toByteArray(Charsets.UTF_8)
             connection.outputStream.use { it.write(body) }
             val status = connection.responseCode
@@ -837,6 +838,9 @@ internal suspend fun consumeSseEvents(
 }
 
 }
+
+internal fun anonymousHordeContextOptions(): JSONObject =
+    JSONObject().put("context_fit", "truncate_oldest")
 
 internal fun selectAvailableHordeChatModels(raw: String, limit: Int = 5): List<String> {
     require(limit in 1..5) { "Il numero di modelli AI Horde deve essere compreso tra 1 e 5." }
