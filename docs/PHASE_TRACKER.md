@@ -2847,3 +2847,18 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Commit backend `a03d084`, test `437773e`.
 - Backend run `46918416626` e Worker runtime run `46918416527` in corso all'ultimo controllo.
 - Report: `docs/MICROFASE_55_OPENROUTER_STATUS_INITIALIZATION.md`.
+
+
+## Microfase 56 — verifica CI e stato della chat online (3 dicembre 2026)
+- Sul commit `a24e1bae982f677bcbc8b977e527c215037401ea` i tre workflow sono risultati superati: Backend `47127234700`, SuperIA Android `47127234656`, Android fast checks `47127234778`.
+- Corretto il test Android aggiungendo l'import mancante di `assertFalse`.
+- Il gate di inferenza end-to-end sul dispositivo resta aperto; nessun APK creato.
+- Report: `docs/MICROFASE_56_CI_AND_CHAT_READINESS_2026-12-03.md`.
+
+## Microfase 57 — cancellazione corretta dello streaming anonimo (3 dicembre 2026)
+- Il client AI Horde converte le eccezioni di chiusura connessione in cancellazione coroutine solo se la coroutine è effettivamente annullata, sia durante il catalogo modelli sia durante lo stream SSE.
+- Commit: `7479fd6d877c6e60dafebab867c40f264041ff4d`.
+- SuperIA Android tests `47189280889`, Android fast checks `47189281433`, Backend tests `47189280976`: tutti **success**.
+- La costruzione della cronologia multi-turno e del payload è coperta da test unitari; la risposta AI reale su due turni resta da verificare sul telefono.
+- Nessun APK creato; nessun account o metodo di pagamento aggiunto.
+- Report: `docs/MICROFASE_57_ANONYMOUS_STREAM_CANCELLATION_2026-12-03.md`.
