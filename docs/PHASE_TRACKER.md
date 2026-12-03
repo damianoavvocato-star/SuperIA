@@ -2889,3 +2889,13 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - CI sul commit finale: Backend `47192230246`, Android fast checks `47192230185`, SuperIA Android tests `47192230168`: tutti **success**.
 - Nessun APK creato. Resta aperto il test reale sul telefono di due turni consecutivi con memoria del primo turno.
 - Report: `docs/MICROFASE_60_FRIENDLY_CHAT_RECOVERY_2026-12-03.md`.
+
+## Microfase 61 — recupero retry multi-turno (3 dicembre 2026)
+- Esteso il test strumentato del ripristino per conservare payload multi-turno completo (system, user, assistant, user) dopo la ricreazione dello store.
+- Aggiunti test per il riuso dell'UUID stabile e per la sostituzione del testo parziale al primo delta del nuovo stream, con append dei delta successivi.
+- Audit backend: `test_interrupted_stream_can_retry_same_request_id_and_then_replay` verifica retry recuperabile e replay completato senza seconda chiamata provider sul percorso autenticato.
+- Nota: il percorso anonimo AI Horde non dispone della stessa idempotenza backend; il retry può creare una nuova generazione, ma non concatena il testo parziale precedente nella risposta mostrata.
+- Commit test: `cbb91a9dcb0cd6739cb0bab1da4b0e1d2f6d792f`.
+- CI al momento: Backend `47192952481` **success**; Android fast checks `47192952487` e SuperIA Android tests `47192952332` ancora **in progress**.
+- Nessun APK creato. Resta aperto il test live su telefono di due turni consecutivi con memoria del primo turno.
+- Report: `docs/MICROFASE_61_MULTI_TURN_RETRY_RECOVERY_2026-12-03.md`.
