@@ -202,6 +202,24 @@ class ChatPromptBuilderTest {
     }
 
     @Test
+    fun buildMessagesPrioritizesNewestCompleteTurnsWhenContextBudgetIsTight() {
+        val messages = ChatPromptBuilder.buildMessages(
+            history = listOf(
+                ChatLine(1L, "Contesto molto vecchio " + "V".repeat(5_000), "user"),
+                ChatLine(2L, "Dettaglio recente da ricordare", "user"),
+                ChatLine(3L, "Risposta recente da mantenere", "assistant")
+            ),
+            newPrompt = "N".repeat(30_000)
+        )
+
+        assertEquals("user", messages.last().role)
+        assertEquals("N".repeat(30_000), messages.last().content)
+        assertTrue(messages.any { it.role == "user" && it.content == "Dettaglio recente da ricordare" })
+        assertTrue(messages.any { it.role == "assistant" && it.content == "Risposta recente da mantenere" })
+        assertTrue(messages.sumOf { it.content.length } <= ChatPromptBuilder.MAX_TOTAL_PROMPT_CHARACTERS)
+    }
+
+    @Test
     fun buildMessagesNeverExceedsTheTotalPromptLimit() {
         val messages = ChatPromptBuilder.buildMessages(
             history = listOf(
