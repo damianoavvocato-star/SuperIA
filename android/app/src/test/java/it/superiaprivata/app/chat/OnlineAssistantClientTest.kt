@@ -942,9 +942,16 @@ data: {}
 
 
     @Test
-    fun anonymousHordeContextOptionsPreserveLatestTurnWhenContextIsTooLong() {
-        val options = anonymousHordeContextOptions()
-        assertEquals("truncate_oldest", options.optString("context_fit"))
+    fun anonymousHordePayloadIncludesContextFitAndFullConversation() {
+        val payload = buildAnonymousHordeChatPayload(
+            listOf(ChatPromptMessage("system", "Rispondi in italiano"), ChatPromptMessage("user", "Ciao")),
+            listOf("model-a", "model-b")
+        )
+        assertEquals("truncate_oldest", payload.getJSONObject("horde").getString("context_fit"))
+        assertEquals(2, payload.getJSONArray("messages").length())
+        assertEquals("Ciao", payload.getJSONArray("messages").getJSONObject(1).getString("content"))
+        assertEquals("model-a", payload.getJSONArray("models").getString(0))
+        assertTrue(payload.getBoolean("stream"))
     }
 
     @Test
