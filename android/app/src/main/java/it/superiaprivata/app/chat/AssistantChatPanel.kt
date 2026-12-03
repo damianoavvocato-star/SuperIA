@@ -841,15 +841,15 @@ fun AssistantChatPanel(
                             modifier = Modifier.padding(2.dp),
                             strokeWidth = 2.dp
                         )
-                        Text("SuperIA sta preparando la risposta…", style = MaterialTheme.typography.bodySmall)
+                        Text("SuperIA sta rispondendo…", style = MaterialTheme.typography.bodySmall)
                     }
                 } else {
                     Card(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                     ) {
                     Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("La risposta si è interrotta", style = MaterialTheme.typography.titleSmall)
-                        Text("Il messaggio è conservato. Puoi riprendere senza riscriverlo.", style = MaterialTheme.typography.bodySmall)
+                        Text("Vuoi continuare?", style = MaterialTheme.typography.titleSmall)
+                        Text("Il tuo messaggio è al sicuro. Puoi continuare senza riscriverlo.", style = MaterialTheme.typography.bodySmall)
                         OutlinedButton(
                             enabled = initialHistory.isSuccess && !generating,
                             onClick = {
@@ -926,7 +926,7 @@ fun AssistantChatPanel(
                                 }
                             },
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text("Riprova") }
+                        ) { Text("Continua") }
                     }
                     }
                 }
@@ -1091,7 +1091,7 @@ fun AssistantChatPanel(
                 Text("Problema con la cronologia protetta: $it", color = MaterialTheme.colorScheme.error)
             }
             generationError?.let {
-                Text("Errore AI: $it", color = MaterialTheme.colorScheme.error)
+                Text("Non sono riuscito a completare la risposta. Il tuo messaggio è conservato: puoi riprovare.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (!onlineConfigured) {
                 Text(
