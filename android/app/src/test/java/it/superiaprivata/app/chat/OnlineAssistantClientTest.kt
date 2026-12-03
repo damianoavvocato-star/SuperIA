@@ -1009,6 +1009,28 @@ data: {}
     }
 
     @Test
+    fun chatFailuresAreTranslatedIntoSafeActionableItalianMessages() {
+        assertTrue(friendlyChatFailure(java.net.SocketTimeoutException("Read timed out"))
+            .contains("impiegando troppo tempo"))
+        assertTrue(friendlyChatFailure(IllegalStateException("AI Horde HTTP 429: rate limit"))
+            .contains("richieste gratuite"))
+        assertTrue(friendlyChatFailure(IllegalStateException("No eligible worker"))
+            .contains("modelli gratuiti disponibili"))
+        assertTrue(friendlyChatFailure(IllegalStateException("AI Horde ha interrotto la risposta"))
+            .contains("testo ricevuto è conservato"))
+        assertTrue(friendlyChatFailure(java.io.IOException("Connection reset"))
+            .contains("connessione Internet"))
+    }
+
+    @Test
+    fun chatFailuresNeverExposeRawProviderDetails() {
+        val message = friendlyChatFailure(IllegalStateException("secret-token internal provider payload"))
+        assertFalse(message.contains("secret-token"))
+        assertFalse(message.contains("provider payload"))
+        assertTrue(message.contains("messaggio è conservato"))
+    }
+
+    @Test
     fun anonymousHordeSseCollectsOpenAiCompatibleDeltasAndDoneMarker() = runBlocking {
         val deltas = mutableListOf<String>()
         val stream = """
