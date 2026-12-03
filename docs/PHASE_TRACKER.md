@@ -1,7 +1,17 @@
 # Registro operativo delle fasi — SuperIA
 
-Aggiornato: 2 dicembre 2026
+Aggiornato: 3 dicembre 2026
 Ambito: esclusivamente il repository SuperIA. Questo registro separa codice presente, test CI, collaudo reale e rilascio.
+
+
+## Aggiornamento — 3 dicembre 2026: firma stabile e blocco APK ripristinato
+
+- L'utente ha installato sul Realme C75 la build di riferimento del run GitHub Actions `47058263341`, dopo aver disinstallato la precedente build firmata con una chiave diversa.
+- Il log del run conferma che il keystore stabile è stato decodificato dal secret `SUPERIA_KEYSTORE_BASE64`; il workflow ha passato a Gradle le variabili dei segreti di firma. Nessun valore segreto è stato esposto.
+- Artifact storico di riferimento: `SuperIA-debug-apk`, ID `15695694118`. Questa build serve soltanto come baseline installata per il futuro controllo di aggiornamento; non certifica ancora in modo indipendente il fingerprint del certificato.
+- Corretto il workflow Android: dal commit `80f0e59414204e7fa96eb78dc764126d550820d2` esegue soltanto `testDebugUnitTest` e `compileDebugAndroidTestKotlin`. Sono stati rimossi assemblaggio APK, firma temporanea, preparazione keystore nel job CI e caricamento artifact.
+- Nessun nuovo APK deve essere generato finché tutti i gate della chat online non sono superati. Il keystore stabile, alias, password e `applicationId` devono restare invariati per la futura build definitiva.
+- Criterio del prossimo rilascio: verificare che la build definitiva abbia `versionCode` maggiore e lo stesso certificato della baseline, quindi installarla sopra l'app esistente senza disinstallarla. La compatibilità della firma non è ancora stata verificata confrontando i fingerprint.
 
 ## Verifica emulatore Android — 26 novembre 2026
 - Run `45796356330` sul commit `2dea1b02`: test unitari Android superati e APK debug temporanei compilati; test strumentali non avviati.
