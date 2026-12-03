@@ -2880,3 +2880,12 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Resta aperto il test live su telefono: due messaggi consecutivi e verifica che la seconda risposta ricordi il primo turno.
 - Nessun APK creato; nessun account o metodo di pagamento aggiunto.
 - Report: `docs/MICROFASE_59_ANONYMOUS_HORDE_TRANSPORT_TEST_2026-12-03.md`.
+
+## Microfase 60 — messaggi di recupero chat comprensibili (3 dicembre 2026)
+- Il client converte timeout, limiti anonimi, assenza di worker/modelli, interruzioni SSE e problemi di rete in messaggi brevi e utili; non mostra dettagli grezzi del provider.
+- L'interfaccia mostra lo stesso messaggio sia durante il primo invio sia quando si usa «Continua». Messaggi e testo parziale restano conservati.
+- Aggiunti test delle categorie e di non esposizione di token/dettagli interni.
+- Commit: classificatore `06cc1b47efa7ef66290d858e3fb649c7e1bdae97`, UI `d920ad64cb711c688860ba54adef8293c2746b83`, test `47c1a6dae7d8f741b21fc1baad31226aa53c435f`, fix Compose `ebf877442f8220537a74f0f1f707ae8991e5ca22`.
+- CI sul commit finale: Backend `47192230246`, Android fast checks `47192230185`, SuperIA Android tests `47192230168`: tutti **success**.
+- Nessun APK creato. Resta aperto il test reale sul telefono di due turni consecutivi con memoria del primo turno.
+- Report: `docs/MICROFASE_60_FRIENDLY_CHAT_RECOVERY_2026-12-03.md`.
