@@ -1068,4 +1068,77 @@ data: {}
 
 
 
+
+    @Test
+    fun anonymousHordeDiscoversModelsAndPostsTheEntireMultiTurnConversation() = runBlocking {
+        Dispatchers.setMain(Dispatchers.Unconfined)
+        try {
+            class RecordingConnection(
+                url: URL,
+                private val response: String,
+                private val responseType: String
+            ) : HttpURLConnection(url) {
+                val requestBody = ByteArrayOutputStream()
+                val requestHeaders = mutableMapOf<String, String>()
+                override fun connect() {}
+                override fun usingProxy(): Boolean = false
+                override fun disconnect() {}
+                override fun getOutputStream() = requestBody
+                override fun getInputStream() = ByteArrayInputStream(response.toByteArray(Charsets.UTF_8))
+                override fun getResponseCode(): Int = 200
+                override fun getContentType(): String = responseType
+                override fun setRequestProperty(key: String, value: String) {
+                    requestHeaders[key.lowercase()] = value
+                    super.setRequestProperty(key, value)
+                }
+            }
+
+            val modelResponse = """{"data":[{"id":"free-model","supported_parameters":["max_tokens","temperature"],"x_horde":{"workers":2,"queued":0}}]}"""
+            val chatResponse = "data: " + """{"choices":[{"delta":{"content":"Ricordo il primo turno"},"finish_reason":null}]}""" + "\n\ndata: [DONE]\n\n"
+            val opened = mutableListOf<RecordingConnection>()
+            val deltas = mutableListOf<String>()
+            val answer = OnlineAssistantClient.streamAnonymousHordeInternal(
+                listOf(
+                    ChatPromptMessage("system", "Sei SuperIA."),
+                    ChatPromptMessage("user", "Mi chiamo Luca."),
+                    ChatPromptMessage("assistant", "Piacere, Luca."),
+                    ChatPromptMessage("user", "Come mi chiamo?")
+                ),
+                { url ->
+                    val connection = if (url.path.endsWith("/models")) {
+                        RecordingConnection(url, modelResponse, "application/json")
+                    } else {
+                        RecordingConnection(url, chatResponse, "text/event-stream; charset=utf-8")
+                    }
+                    opened += connection
+                    connection
+                }
+            ) { deltas += it }
+
+            assertEquals("Ricordo il primo turno", answer)
+            assertEquals(listOf(answer), deltas)
+            assertEquals(2, opened.size)
+            assertTrue(opened[0].url.path.endsWith("/v1/models"))
+            assertTrue(opened[1].url.path.endsWith("/v1/chat/completions"))
+            assertEquals("Bearer 0000000000", opened[0].requestHeaders["authorization"])
+            assertEquals("Bearer 0000000000", opened[1].requestHeaders["authorization"])
+            assertEquals("application/json", opened[0].requestHeaders["accept"])
+            assertEquals("text/event-stream", opened[1].requestHeaders["accept"])
+
+            val payload = org.json.JSONObject(opened[1].requestBody.toString(Charsets.UTF_8.name()))
+            assertEquals("free-model", payload.getJSONArray("models").getString(0))
+            val messages = payload.getJSONArray("messages")
+            assertEquals(4, messages.length())
+            assertEquals("system", messages.getJSONObject(0).getString("role"))
+            assertEquals("Mi chiamo Luca.", messages.getJSONObject(1).getString("content"))
+            assertEquals("assistant", messages.getJSONObject(2).getString("role"))
+            assertEquals("Come mi chiamo?", messages.getJSONObject(3).getString("content"))
+            assertEquals("truncate_oldest", payload.getJSONObject("horde").getString("context_fit"))
+            assertFalse(payload.getJSONObject("horde").getBoolean("include_reasoning"))
+            assertTrue(payload.getBoolean("stream"))
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
 }
