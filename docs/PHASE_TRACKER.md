@@ -2871,3 +2871,12 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Resta aperto il gate di inferenza reale sul telefono: due messaggi consecutivi nella stessa chat e verifica che il secondo ricordi il primo. I test di persistenza non dimostrano l'inferenza live.
 - Nessun APK creato; nessun provider aggiunto, account o pagamento richiesto.
 - Report: `docs/MICROFASE_58_CHAT_RECOVERY_RETRY_AUDIT_2026-12-03.md`.
+
+## Microfase 59 — test integrato del trasporto anonimo AI Horde (3 dicembre 2026)
+- Estratto `streamAnonymousHordeInternal` con factory di connessione iniettabile; il percorso pubblico conserva il trasporto HTTPS reale e le stesse impostazioni.
+- Aggiunto test simulato dell'intero flusso: catalogo modelli, scelta del modello gratuito con worker, POST OpenAI-compatible, header anonimi, payload multi-turno con ruoli, opzioni Horde e parsing SSE fino a `[DONE]`.
+- Il test non contatta il provider e non consuma richieste reali. Commit trasporto `8a5a85f5981a4d159eb5e47f634e121ba9dc7cbb`; commit test `a93b305621ae43a9d808a6dc7a5314871163b295`.
+- CI del commit test non ancora disponibile al momento dell'aggiornamento; attendere i workflow Android prima di dichiarare esito.
+- Resta aperto il test live su telefono: due messaggi consecutivi e verifica che la seconda risposta ricordi il primo turno.
+- Nessun APK creato; nessun account o metodo di pagamento aggiunto.
+- Report: `docs/MICROFASE_59_ANONYMOUS_HORDE_TRANSPORT_TEST_2026-12-03.md`.
