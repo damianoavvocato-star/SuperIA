@@ -575,7 +575,7 @@ object OnlineAssistantClient {
             setRequestProperty("Accept", "application/json")
         }
         val modelsCancellation = registerDisconnectOnCancellation(currentCoroutineContext().job, modelsConnection)
-        val modelId = try {
+        val modelIds = try {
             val status = modelsConnection.responseCode
             if (status !in 200..299) {
                 val detail = modelsConnection.errorStream?.use { readBoundedHttpErrorBody(it) }.orEmpty()
@@ -597,7 +597,7 @@ object OnlineAssistantClient {
                 }
                 output.toString(Charsets.UTF_8.name())
             }
-            selectFirstHordeChatModel(raw)
+            selectAvailableHordeChatModels(raw)
         } finally {
             modelsCancellation.dispose()
             modelsConnection.disconnect()
@@ -620,7 +620,7 @@ object OnlineAssistantClient {
                 messageArray.put(JSONObject().put("role", message.role).put("content", message.content))
             }
             val body = JSONObject()
-                .put("model", modelId)
+                .put("models", JSONArray(modelIds))
                 .put("messages", messageArray)
                 .put("stream", true)
                 .put("max_tokens", 512)
@@ -838,19 +838,39 @@ internal suspend fun consumeSseEvents(
 
 }
 
-internal fun selectFirstHordeChatModel(raw: String): String {
+internal fun selectAvailableHordeChatModels(raw: String, limit: Int = 5): List<String> {
+    require(limit in 1..5) { "Il numero di modelli AI Horde deve essere compreso tra 1 e 5." }
     val root = runCatching { JSONObject(raw) }.getOrElse {
         throw IllegalStateException("AI Horde ha restituito un catalogo modelli non valido.")
     }
     val models = root.optJSONArray("data")
         ?: throw IllegalStateException("Il catalogo AI Horde non contiene modelli.")
+    data class Candidate(val id: String, val load: Double)
+    val candidates = mutableListOf<Candidate>()
+    val seen = mutableSetOf<String>()
     for (index in 0 until models.length()) {
-        val id = models.optJSONObject(index)?.opt("id") as? String ?: continue
-        val normalized = id.trim()
-        if (normalized.isNotBlank() && normalized.length <= 256) return normalized
+        val card = models.optJSONObject(index) ?: continue
+        val id = (card.opt("id") as? String)?.trim().orEmpty()
+        if (id.isBlank() || id.length > 256 || !seen.add(id)) continue
+        val supported = card.optJSONArray("supported_parameters") ?: continue
+        val supportedNames = (0 until supported.length()).mapNotNull { supported.optString(it).takeIf(String::isNotBlank) }.toSet()
+        if ("max_tokens" !in supportedNames || "temperature" !in supportedNames) continue
+        val horde = card.optJSONObject("x_horde") ?: continue
+        val workers = horde.optInt("workers", 0)
+        if (workers < 1) continue
+        val queued = horde.optDouble("queued", Double.POSITIVE_INFINITY)
+        val load = if (queued.isFinite() && queued >= 0.0) queued / workers else Double.POSITIVE_INFINITY
+        candidates += Candidate(id, load)
     }
-    throw IllegalStateException("Nessun modello chat AI Horde è disponibile in questo momento.")
+    val selected = candidates.sortedBy { it.load }.take(limit).map { it.id }
+    if (selected.isEmpty()) {
+        throw IllegalStateException("Nessun modello chat gratuito con worker disponibili e parametri compatibili è presente in questo momento.")
+    }
+    return selected
 }
+
+internal fun selectFirstHordeChatModel(raw: String): String =
+    selectAvailableHordeChatModels(raw, 1).first()
 
 internal suspend fun consumeOpenAiChatSse(
     reader: java.io.BufferedReader,
