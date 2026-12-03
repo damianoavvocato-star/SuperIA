@@ -78,10 +78,14 @@ object ChatPromptBuilder {
         val remainingAfterPrompt = (MAX_TOTAL_PROMPT_CHARACTERS - prompt.length).coerceAtLeast(0)
         var historyBudget = minOf(MAX_HISTORY_CHARACTERS, remainingAfterPrompt)
         val boundedHistoryReversed = mutableListOf<ChatPromptMessage>()
-        for (line in selectedHistory.asReversed()) {
-            if (historyBudget <= 12) break
+        for ((index, line) in selectedHistory.withIndex().reversed()) {
+            val remainingMessages = selectedHistory.size - index
+            val minimumOverhead = 12 * remainingMessages
+            if (historyBudget <= minimumOverhead) break
             val role = if (line.role == "assistant") "assistant" else "user"
-            val contentBudget = historyBudget - 12
+            // Share the remaining budget across the messages still to be included,
+            // so one long assistant answer cannot erase the user question it answers.
+            val contentBudget = (historyBudget - minimumOverhead) / remainingMessages
             val content = if (line.text.length > contentBudget) {
                 // Preserve the beginning of a user message (often its question);
                 // preserve the end of an assistant answer (often its conclusion).
