@@ -220,6 +220,35 @@ class ChatPromptBuilderTest {
     }
 
     @Test
+    fun keepsBeginningOfLongUserMessageWhenHistoryMustBeTrimmed() {
+        val question = "La domanda iniziale è importante. " + "X".repeat(7_000)
+        val messages = ChatPromptBuilder.buildMessages(
+            history = listOf(ChatLine(1L, question, "user")),
+            newPrompt = "Nuova richiesta"
+        )
+
+        assertTrue(messages.any { it.role == "user" && it.content.startsWith("La domanda iniziale è importante.") })
+    }
+
+    @Test
+    fun keepsRecentConversationTurnsBeforeOptionalMemoryAndDocuments() {
+        val messages = ChatPromptBuilder.buildMessages(
+            history = listOf(
+                ChatLine(1L, "Dettaglio della chat da ricordare", "user"),
+                ChatLine(2L, "Risposta precedente importante", "assistant")
+            ),
+            newPrompt = "N".repeat(25_000),
+            memorySummary = "M".repeat(6_000),
+            documentContext = "D".repeat(6_000)
+        )
+
+        assertTrue(messages.any { it.role == "user" && it.content == "Dettaglio della chat da ricordare" })
+        assertTrue(messages.any { it.role == "assistant" && it.content == "Risposta precedente importante" })
+        assertTrue(messages.last().content == "N".repeat(25_000))
+        assertTrue(messages.sumOf { it.content.length } <= ChatPromptBuilder.MAX_TOTAL_PROMPT_CHARACTERS)
+    }
+
+    @Test
     fun buildMessagesNeverExceedsTheTotalPromptLimit() {
         val messages = ChatPromptBuilder.buildMessages(
             history = listOf(
