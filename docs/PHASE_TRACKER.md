@@ -2862,3 +2862,12 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - La costruzione della cronologia multi-turno e del payload è coperta da test unitari; la risposta AI reale su due turni resta da verificare sul telefono.
 - Nessun APK creato; nessun account o metodo di pagamento aggiunto.
 - Report: `docs/MICROFASE_57_ANONYMOUS_STREAM_CANCELLATION_2026-12-03.md`.
+
+## Microfase 58 — audit recupero conversazione e retry (3 dicembre 2026)
+- Audit statico di `AssistantChatPanel.kt`, `ChatHistoryStore.kt` e test: verificati UUID stabile, payload completo congelato e cifrato prima della rete, retry con payload invariato, merge corretto dei delta e flush su completamento/errore/cancellazione.
+- La persistenza usa AES-GCM/Android Keystore e AtomicFile; validazione e test coprono payload pendente, ID, retry e risposta parziale. Il test strumentato copre il ripristino dopo riavvio del processo.
+- Nessuna modifica applicativa necessaria in questa microfase; audit statico superato.
+- Android tests `47189280889`, Android fast checks `47189281433` e Backend tests `47189280976` sul commit applicativo `7479fd6d877c6e60dafebab867c40f264041ff4d`: tutti **success**. Backend tests sul successivo commit documentale: `47189622381` **success**.
+- Resta aperto il gate di inferenza reale sul telefono: due messaggi consecutivi nella stessa chat e verifica che il secondo ricordi il primo. I test di persistenza non dimostrano l'inferenza live.
+- Nessun APK creato; nessun provider aggiunto, account o pagamento richiesto.
+- Report: `docs/MICROFASE_58_CHAT_RECOVERY_RETRY_AUDIT_2026-12-03.md`.
