@@ -948,6 +948,7 @@ data: {}
             listOf("model-a", "model-b")
         )
         assertEquals("truncate_oldest", payload.getJSONObject("horde").getString("context_fit"))
+        assertFalse(payload.getJSONObject("horde").getBoolean("include_reasoning"))
         assertEquals(2, payload.getJSONArray("messages").length())
         assertEquals("Ciao", payload.getJSONArray("messages").getJSONObject(1).getString("content"))
         assertEquals("model-a", payload.getJSONArray("models").getString(0))
