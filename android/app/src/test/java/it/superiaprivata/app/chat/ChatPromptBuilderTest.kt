@@ -283,4 +283,26 @@ class ChatPromptBuilderTest {
     }
 
 
+    @Test
+    fun longRecentAssistantAnswerDoesNotEraseTheUserQuestionItAnswers() {
+        val question = "Domanda recente: " + "Q".repeat(5_000)
+        val answer = "Conclusione della risposta: " + "A".repeat(5_000)
+        val messages = ChatPromptBuilder.buildMessages(
+            history = listOf(
+                ChatLine(101L, question, "user"),
+                ChatLine(102L, answer, "assistant")
+            ),
+            newPrompt = "Continua"
+        )
+
+        val userIndex = messages.indexOfFirst { it.role == "user" && it.content.startsWith("Domanda recente:") }
+        val assistantIndex = messages.indexOfFirst { it.role == "assistant" && it.content.startsWith("Conclusione della risposta:") }
+        assertTrue(userIndex >= 0)
+        assertTrue(assistantIndex > userIndex)
+        assertTrue(messages[assistantIndex].content.endsWith("A".repeat(20)))
+        assertEquals("Continua", messages.last().content)
+    }
+
+
+
 }
