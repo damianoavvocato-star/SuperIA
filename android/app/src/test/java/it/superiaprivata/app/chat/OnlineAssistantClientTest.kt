@@ -1049,6 +1049,22 @@ data: {}
     }
 
     @Test
+    fun anonymousHordeSseStopsAtDoneAndIgnoresTrailingProviderData() = runBlocking {
+        val stream = """
+            data: {"choices":[{"delta":{"content":"Risposta completa"}}]}
+
+            data: [DONE]
+
+            data: this trailing payload must never be parsed
+
+        """.trimIndent() + "\n"
+        val deltas = mutableListOf<String>()
+        val answer = consumeOpenAiChatSse(stream.reader().buffered()) { deltas += it }
+        assertEquals("Risposta completa", answer)
+        assertEquals(listOf("Risposta completa"), deltas)
+    }
+
+    @Test
     fun anonymousHordeSseSurfacesProviderErrorsWithoutRetry() {
         val stream = """data: {"error":{"message":"No eligible worker"}}
 
