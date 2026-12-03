@@ -2896,6 +2896,6 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Audit backend: `test_interrupted_stream_can_retry_same_request_id_and_then_replay` verifica retry recuperabile e replay completato senza seconda chiamata provider sul percorso autenticato.
 - Nota: il percorso anonimo AI Horde non dispone della stessa idempotenza backend; il retry può creare una nuova generazione, ma non concatena il testo parziale precedente nella risposta mostrata.
 - Commit test: `cbb91a9dcb0cd6739cb0bab1da4b0e1d2f6d792f`.
-- CI al momento: Backend `47192952481` **success**; Android fast checks `47192952487` e SuperIA Android tests `47192952332` ancora **in progress**.
+- CI finale: Backend `47192952481`, Android fast checks `47192952487` e SuperIA Android tests `47192952332`: tutti **success**.
 - Nessun APK creato. Resta aperto il test live su telefono di due turni consecutivi con memoria del primo turno.
 - Report: `docs/MICROFASE_61_MULTI_TURN_RETRY_RECOVERY_2026-12-03.md`.
