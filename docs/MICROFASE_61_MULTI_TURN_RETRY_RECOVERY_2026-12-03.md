@@ -24,8 +24,8 @@ Questa idempotenza riguarda il percorso backend autenticato. Il percorso anonimo
 
 ## CI
 - Backend tests `47192952481`: **success**.
-- Android fast checks `47192952487`: **in progress** al momento dell'aggiornamento.
-- SuperIA Android tests `47192952332`: **in progress** al momento dell'aggiornamento.
+- Android fast checks `47192952487`: **success**.
+- SuperIA Android tests `47192952332`: **success**.
 
 ## Limiti e gate aperti
 I test non dimostrano l'inferenza live su AI Horde. Rimane necessario il test sul telefono: due messaggi consecutivi nella stessa chat e verifica che la seconda risposta ricordi il primo turno. Nessun APK creato.
