@@ -830,7 +830,9 @@ internal suspend fun consumeSseEvents(
 }
 
 internal fun anonymousHordeContextOptions(): JSONObject =
-    JSONObject().put("context_fit", "truncate_oldest")
+    JSONObject()
+        .put("context_fit", "truncate_oldest")
+        .put("include_reasoning", false)
 
 internal fun buildAnonymousHordeChatPayload(
     messages: List<ChatPromptMessage>,
