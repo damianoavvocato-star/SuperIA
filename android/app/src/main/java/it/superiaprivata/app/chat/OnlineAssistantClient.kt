@@ -615,17 +615,7 @@ object OnlineAssistantClient {
         }
         val cancellationHandle = registerDisconnectOnCancellation(currentCoroutineContext().job, connection)
         try {
-            val messageArray = JSONArray()
-            messages.forEach { message ->
-                messageArray.put(JSONObject().put("role", message.role).put("content", message.content))
-            }
-            val body = JSONObject()
-                .put("models", JSONArray(modelIds))
-                .put("messages", messageArray)
-                .put("stream", true)
-                .put("max_tokens", 512)
-                .put("temperature", 0.7)
-                .put("horde", anonymousHordeContextOptions())
+            val body = buildAnonymousHordeChatPayload(messages, modelIds)
                 .toString().toByteArray(Charsets.UTF_8)
             connection.outputStream.use { it.write(body) }
             val status = connection.responseCode
@@ -841,6 +831,23 @@ internal suspend fun consumeSseEvents(
 
 internal fun anonymousHordeContextOptions(): JSONObject =
     JSONObject().put("context_fit", "truncate_oldest")
+
+internal fun buildAnonymousHordeChatPayload(
+    messages: List<ChatPromptMessage>,
+    modelIds: List<String>,
+): JSONObject {
+    val messageArray = JSONArray()
+    messages.forEach { message ->
+        messageArray.put(JSONObject().put("role", message.role).put("content", message.content))
+    }
+    return JSONObject()
+        .put("models", JSONArray(modelIds))
+        .put("messages", messageArray)
+        .put("stream", true)
+        .put("max_tokens", 512)
+        .put("temperature", 0.7)
+        .put("horde", anonymousHordeContextOptions())
+}
 
 internal fun selectAvailableHordeChatModels(raw: String, limit: Int = 5): List<String> {
     require(limit in 1..5) { "Il numero di modelli AI Horde deve essere compreso tra 1 e 5." }
