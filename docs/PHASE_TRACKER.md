@@ -2,6 +2,17 @@
 
 Aggiornato: 3 dicembre 2026
 
+## Aggiornamento — Microfase 63, priorità dei turni recenti sotto pressione del contesto (3 dicembre 2026)
+
+- Audit di `ChatPromptBuilder.buildMessages`: ruoli user/assistant distinti, nuova richiesta mantenuta in coda, budget cronologia assegnato dai turni più recenti e ordine cronologico preservato.
+- Aggiunto `buildMessagesPrioritizesNewestCompleteTurnsWhenContextBudgetIsTight`, che verifica la conservazione dei turni user/assistant recenti quando il nuovo prompt occupa gran parte del budget.
+- Commit test: `2a5488b809c4fb22edac323ddeb7cb1823c0c5ef`.
+- Workflow del commit test: Android fast checks `47194790968`, Backend tests `47194790977`, SuperIA Android tests `47194791062`; al momento dell'aggiornamento risultano in coda.
+- Microfase 62 confermata completa: Android fast checks `47194307434`, Backend tests `47194307428`, SuperIA Android tests `47194307392`: tutti success.
+- Nessuna modifica UI, nessun provider aggiunto, nessun APK generato.
+- Resta aperto il test live su telefono di due messaggi consecutivi nella stessa chat, con verifica che il secondo turno ricordi il primo.
+- Report: [MICROFASE_63_RECENT_TURNS_CONTEXT_PRIORITY_2026-12-03.md](MICROFASE_63_RECENT_TURNS_CONTEXT_PRIORITY_2026-12-03.md).
+
 ## Aggiornamento — Microfase 62, confine di completamento SSE AI Horde (3 dicembre 2026)
 
 - Aggiunto il test Android `anonymousHordeSseStopsAtDoneAndIgnoresTrailingProviderData`: dopo il marker SSE `[DONE]` il parser deve terminare e ignorare eventuali eventi successivi.
