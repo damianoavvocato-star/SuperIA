@@ -17,7 +17,7 @@ Verificare il percorso Android completo dell'invio anonimo senza consumare richi
 ## Stato
 - Commit trasporto iniettabile: `8a5a85f5981a4d159eb5e47f634e121ba9dc7cbb`.
 - Commit test: `a93b305621ae43a9d808a6dc7a5314871163b295`.
-- CI sul commit test non ancora restituita al momento della registrazione; non dichiarare i test superati finché i workflow Android non terminano.
+- CI sul commit test: Android fast checks run `47191402840` **success** (step Android unit tests completato con successo); Backend tests run `47191402947` **success**. Il workflow separato `SuperIA Android tests` run `47191402689` risulta ancora `pending` senza job avviati al controllo del 3 dicembre.
 - Nessun APK creato; nessun account, token privato o pagamento aggiunto.
 
 ## Gate ancora aperto
