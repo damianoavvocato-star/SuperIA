@@ -912,6 +912,32 @@ internal fun selectAvailableHordeChatModels(raw: String, limit: Int = 5): List<S
 internal fun selectFirstHordeChatModel(raw: String): String =
     selectAvailableHordeChatModels(raw, 1).first()
 
+/**
+ * Converts transport/provider failures into short, actionable Italian copy.
+ * Never exposes raw provider payloads, headers, tokens, or implementation details.
+ */
+internal fun friendlyChatFailure(error: Throwable): String {
+    val detail = error.message.orEmpty().lowercase()
+    return when {
+        error is java.net.SocketTimeoutException ||
+            "timed out" in detail || "timeout" in detail ->
+            "La risposta sta impiegando troppo tempo. Il messaggio è conservato: puoi riprovare."
+        "429" in detail || "rate limit" in detail ||
+            "limite anonimo" in detail || "richieste anonime" in detail ->
+            "Le richieste gratuite sono momentaneamente al limite. Riprova tra poco."
+        "503" in detail || "no eligible worker" in detail ||
+            "no worker" in detail || "nessun modello chat gratuito" in detail ->
+            "Al momento non ci sono modelli gratuiti disponibili. Il messaggio è conservato: puoi riprovare tra poco."
+        "interrotto" in detail || "senza completare" in detail ||
+            "closed the stream" in detail ->
+            "La risposta si è interrotta prima di terminare. Il testo ricevuto è conservato: puoi continuare."
+        error is java.io.IOException ->
+            "La connessione Internet si è interrotta. Il messaggio è conservato: controlla la rete e riprova."
+        else ->
+            "Non sono riuscito a completare la risposta. Il tuo messaggio è conservato: puoi riprovare."
+    }
+}
+
 internal suspend fun consumeOpenAiChatSse(
     reader: java.io.BufferedReader,
     onDelta: suspend (String) -> Unit,
