@@ -1,7 +1,10 @@
 package it.superiaprivata.app.chat
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.net.Uri
 import android.os.SystemClock
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -925,10 +928,24 @@ fun AssistantChatPanel(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
-                                Text(
-                                    if (line.role == "assistant") "SuperIA" else "Tu",
-                                    style = MaterialTheme.typography.labelMedium
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        if (line.role == "assistant") "SuperIA" else "Tu",
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                    TextButton(
+                                        enabled = line.text.isNotBlank(),
+                                        onClick = {
+                                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                            clipboard.setPrimaryClip(ClipData.newPlainText("Messaggio SuperIA", line.text))
+                                            Toast.makeText(context, "Messaggio copiato", Toast.LENGTH_SHORT).show()
+                                        }
+                                    ) { Text("Copia") }
+                                }
                                 val expanded = remember(line.id) { mutableStateOf(false) }
                                 SelectionContainer {
                                     MarkdownMessageText(
