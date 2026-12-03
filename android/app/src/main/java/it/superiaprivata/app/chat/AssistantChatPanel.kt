@@ -1090,8 +1090,8 @@ fun AssistantChatPanel(
             storageError?.let {
                 Text("Problema con la cronologia protetta: $it", color = MaterialTheme.colorScheme.error)
             }
-            generationError?.let {
-                Text(generationError, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            generationError?.let { message ->
+                Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (!onlineConfigured) {
                 Text(
