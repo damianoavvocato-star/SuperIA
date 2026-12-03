@@ -73,25 +73,19 @@ object ChatPromptBuilder {
         var memory = memorySummary?.trim()?.take(MAX_HISTORY_CHARACTERS).orEmpty()
         var document = documentContext?.trim()?.take(MAX_DOCUMENT_CONTEXT_CHARACTERS).orEmpty()
 
-        var remaining = (MAX_TOTAL_PROMPT_CHARACTERS - prompt.length).coerceAtLeast(0)
-        if (memory.isNotBlank()) remaining -= memoryHeading.length + 2
-        if (document.isNotBlank()) remaining -= documentHeading.length + 2
-        remaining = remaining.coerceAtLeast(0)
-
-        if (memory.length > remaining) memory = memory.take(remaining)
-        remaining = (remaining - memory.length).coerceAtLeast(0)
-        if (document.length > remaining) document = document.take(remaining)
-        remaining = (remaining - document.length).coerceAtLeast(0)
-
-        // Keep the newest turns first when the total prompt budget is tight.
-        var historyBudget = minOf(MAX_HISTORY_CHARACTERS, remaining)
+        // Reserve space for the actual conversation before optional memory/doc extracts.
+        // The newest chat turns outrank auxiliary context when the provider budget is tight.
+        val remainingAfterPrompt = (MAX_TOTAL_PROMPT_CHARACTERS - prompt.length).coerceAtLeast(0)
+        var historyBudget = minOf(MAX_HISTORY_CHARACTERS, remainingAfterPrompt)
         val boundedHistoryReversed = mutableListOf<ChatPromptMessage>()
         for (line in selectedHistory.asReversed()) {
             if (historyBudget <= 12) break
             val role = if (line.role == "assistant") "assistant" else "user"
             val contentBudget = historyBudget - 12
             val content = if (line.text.length > contentBudget) {
-                line.text.takeLast(contentBudget)
+                // Preserve the beginning of a user message (often its question);
+                // preserve the end of an assistant answer (often its conclusion).
+                if (role == "user") line.text.take(contentBudget) else line.text.takeLast(contentBudget)
             } else {
                 line.text
             }
@@ -101,6 +95,17 @@ object ChatPromptBuilder {
             }
         }
         val boundedHistory = boundedHistoryReversed.asReversed()
+        val historyCost = boundedHistory.sumOf { it.content.length + 12 }
+        var contextBudget = (remainingAfterPrompt - historyCost).coerceAtLeast(0)
+
+        // Only use what remains after the latest conversation turns have been retained.
+        val memoryOverhead = if (memory.isNotBlank()) memoryHeading.length + 2 else 0
+        val documentOverhead = if (document.isNotBlank()) documentHeading.length + 2 else 0
+        val separatorOverhead = if (memory.isNotBlank() && document.isNotBlank()) 1 else 0
+        contextBudget = (contextBudget - memoryOverhead - documentOverhead - separatorOverhead).coerceAtLeast(0)
+        if (memory.length > contextBudget) memory = memory.take(contextBudget)
+        contextBudget = (contextBudget - memory.length).coerceAtLeast(0)
+        if (document.length > contextBudget) document = document.take(contextBudget)
 
         val context = buildString {
             if (memory.isNotBlank()) {
