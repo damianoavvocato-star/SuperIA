@@ -555,6 +555,17 @@ object OnlineAssistantClient {
     suspend fun streamAnonymousHorde(
         messages: List<ChatPromptMessage>,
         onDelta: suspend (String) -> Unit,
+    ): String = streamAnonymousHordeInternal(
+        messages,
+        { url -> url.openConnection() as HttpURLConnection },
+        onDelta
+    )
+
+    /** Injectable transport keeps the complete anonymous HTTP flow testable without live requests. */
+    internal suspend fun streamAnonymousHordeInternal(
+        messages: List<ChatPromptMessage>,
+        connectionFactory: (URL) -> HttpURLConnection,
+        onDelta: suspend (String) -> Unit,
     ): String = withContext(Dispatchers.IO) {
         require(messages.isNotEmpty() && messages.size <= 60) {
             "La conversazione deve contenere da 1 a 60 messaggi."
@@ -566,7 +577,7 @@ object OnlineAssistantClient {
             "La conversazione supera il limite complessivo di 32.000 caratteri."
         }
 
-        val modelsConnection = (URL(AI_HORDE_MODELS_URL).openConnection() as HttpURLConnection).apply {
+        val modelsConnection = connectionFactory(URL(AI_HORDE_MODELS_URL)).apply {
             requestMethod = "GET"
             instanceFollowRedirects = false
             connectTimeout = 20_000
@@ -610,7 +621,7 @@ object OnlineAssistantClient {
             modelsConnection.disconnect()
         }
 
-        val connection = (URL(AI_HORDE_CHAT_URL).openConnection() as HttpURLConnection).apply {
+        val connection = connectionFactory(URL(AI_HORDE_CHAT_URL)).apply {
             requestMethod = "POST"
             instanceFollowRedirects = false
             connectTimeout = 20_000
