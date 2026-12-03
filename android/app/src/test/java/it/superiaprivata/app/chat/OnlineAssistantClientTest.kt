@@ -942,6 +942,12 @@ data: {}
 
 
     @Test
+    fun anonymousHordeContextOptionsPreserveLatestTurnWhenContextIsTooLong() {
+        val options = anonymousHordeContextOptions()
+        assertEquals("truncate_oldest", options.optString("context_fit"))
+    }
+
+    @Test
     fun anonymousHordePrefersModelsWithLowerQueuePerOnlineWorker() {
         val models = selectAvailableHordeChatModels(
             """{"data":[
