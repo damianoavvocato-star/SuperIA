@@ -1,6 +1,16 @@
 # Registro operativo delle fasi — SuperIA
 
 Aggiornato: 3 dicembre 2026
+
+## Aggiornamento — Microfase 62, confine di completamento SSE AI Horde (3 dicembre 2026)
+
+- Aggiunto il test Android `anonymousHordeSseStopsAtDoneAndIgnoresTrailingProviderData`: dopo il marker SSE `[DONE]` il parser deve terminare e ignorare eventuali eventi successivi.
+- Commit test: `fbe43921034c43e009636129c54e162566fcb9b8`.
+- Il parser già interrompeva correttamente il ciclo su `[DONE]`; la microfase aggiunge una regressione automatizzata per proteggere questo comportamento.
+- Il workflow Android fast checks associato al commit è in esecuzione; non dichiarare superato finché GitHub Actions non restituisce `success`.
+- Nessuna modifica UI, nessun provider aggiunto, nessun APK generato.
+- Resta aperto il test live su telefono di due messaggi consecutivi nella stessa chat, con verifica che il secondo turno ricordi il primo.
+- Report: [MICROFASE_62_SSE_DONE_BOUNDARY_2026-12-03.md](MICROFASE_62_SSE_DONE_BOUNDARY_2026-12-03.md).
 Ambito: esclusivamente il repository SuperIA. Questo registro separa codice presente, test CI, collaudo reale e rilascio.
 
 
