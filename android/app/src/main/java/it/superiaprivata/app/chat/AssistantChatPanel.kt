@@ -277,7 +277,7 @@ fun AssistantChatPanel(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                androidx.compose.material3.Box {
+                Box {
                     OutlinedButton(onClick = { showMainMenu = true }) { Text("Menu") }
                     DropdownMenu(expanded = showMainMenu, onDismissRequest = { showMainMenu = false }) {
                         DropdownMenuItem(text = { Text("Nuova chat") }, onClick = {
