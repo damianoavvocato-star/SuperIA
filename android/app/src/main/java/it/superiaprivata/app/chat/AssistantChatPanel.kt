@@ -918,7 +918,7 @@ fun AssistantChatPanel(
                                         generationError = "Memoria insufficiente durante la preparazione della richiesta. Riprova."
                                         runCatching { withContext(NonCancellable) { streamPersister.flush(messages) } }
                                     } catch (error: Exception) {
-                                        generationError = error.message ?: "Ripresa della richiesta non riuscita."
+                                        generationError = friendlyChatFailure(error)
                                         runCatching { withContext(NonCancellable) { streamPersister.flush(messages) } }
                                     } finally {
                                         generating = false
@@ -1074,7 +1074,7 @@ fun AssistantChatPanel(
                                     generationError = "Memoria insufficiente durante l'inferenza. Chiudi le altre app e riprova."
                                     runCatching { withContext(NonCancellable) { streamPersister.flush(messages) } }
                                 } catch (error: Exception) {
-                                    generationError = error.message ?: "Errore durante la richiesta online."
+                                    generationError = friendlyChatFailure(error)
                                     runCatching { withContext(NonCancellable) { streamPersister.flush(messages) } }
                                 } finally {
                                     generating = false
@@ -1091,7 +1091,7 @@ fun AssistantChatPanel(
                 Text("Problema con la cronologia protetta: $it", color = MaterialTheme.colorScheme.error)
             }
             generationError?.let {
-                Text("Non sono riuscito a completare la risposta. Il tuo messaggio è conservato: puoi riprovare.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(generationError, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (!onlineConfigured) {
                 Text(
