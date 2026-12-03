@@ -4,6 +4,18 @@ Aggiornato: 3 dicembre 2026
 Ambito: esclusivamente il repository SuperIA. Questo registro separa codice presente, test CI, collaudo reale e rilascio.
 
 
+## Aggiornamento — 3 dicembre 2026: CI senza APK e audit provider
+
+- Commit workflow Android: `80f0e59414204e7fa96eb78dc764126d550820d2`.
+- Run Android tests `47122003186`: **success**. Superati `testDebugUnitTest` e `compileDebugAndroidTestKotlin`; nessun task assemble, nessun APK e nessun artifact.
+- Run Backend tests `47122003220`: **success**. La suite backend è terminata senza errori.
+- La micro-fase 06 resta completata e la baseline CI Android è aggiornata; la micro-fase 07 resta completata con nuova conferma CI. Questi esiti non sono test con provider di produzione né collaudo sul telefono.
+- Audit documentale provider aggiornato consultando le pagine ufficiali disponibili: Cloudflare Workers AI dichiara una quota gratuita di 10.000 Neurons al giorno e che, superata la quota, le operazioni falliscono; alcuni modelli richiedono comunque un piano o crediti pagati e vanno esclusi. La configurazione SuperIA resta limitata al modello esplicitamente allowlistato e con hard-stop.
+- Google Gemini API Free dichiara che i contenuti possono essere usati per migliorare i prodotti; questo è compatibile con la preferenza espressa dall'utente, ma non autorizza mai un upgrade o billing automatico.
+- Cohere dichiara che le chiavi Trial gratuite non sono consentite per uso production/commerciale: non considerarle provider di produzione per SuperIA.
+- I confronti indipendenti individuano altre API con quote gratuite, ma non sono sufficienti da soli a dichiarare un provider approvato. Restano necessari verifica dei termini ufficiali, assenza di metodo di pagamento, hard-stop e test con credenziale reale.
+- Stato invariato: nessun provider di produzione configurato, nessun backend pubblico pronto, micro-fase 36 bloccata. Nessun APK generato.
+
 ## Aggiornamento — 3 dicembre 2026: firma stabile e blocco APK ripristinato
 
 - L'utente ha installato sul Realme C75 la build di riferimento del run GitHub Actions `47058263341`, dopo aver disinstallato la precedente build firmata con una chiave diversa.
