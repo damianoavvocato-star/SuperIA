@@ -942,28 +942,54 @@ data: {}
 
 
     @Test
-    fun anonymousHordeSelectsFirstPublishedModelFromLiveCatalog() {
-        val model = selectFirstHordeChatModel(
-            """{"data":[{"id":"model-one"},{"id":"model-two"}]}"""
+    fun anonymousHordePrefersModelsWithLowerQueuePerOnlineWorker() {
+        val models = selectAvailableHordeChatModels(
+            """{"data":[
+                {"id":"busy-model","supported_parameters":["max_tokens","temperature"],"x_horde":{"workers":1,"queued":20}},
+                {"id":"fast-model","supported_parameters":["max_tokens","temperature"],"x_horde":{"workers":2,"queued":0.2}},
+                {"id":"backup-model","supported_parameters":["max_tokens","temperature"],"x_horde":{"workers":1,"queued":2}}
+            ]}"""
         )
-        assertEquals("model-one", model)
+        assertEquals(listOf("fast-model", "backup-model", "busy-model"), models)
     }
 
     @Test
-    fun anonymousHordeSkipsMalformedCatalogEntries() {
-        val model = selectFirstHordeChatModel(
-            """{"data":[{},{"id":null},{"id":"  model-valid  "}]}"""
+    fun anonymousHordeSkipsMalformedOfflineAndIncompatibleModels() {
+        val models = selectAvailableHordeChatModels(
+            """{"data":[
+                {},
+                {"id":null},
+                {"id":"offline","supported_parameters":["max_tokens","temperature"],"x_horde":{"workers":0,"queued":0}},
+                {"id":"no-temperature","supported_parameters":["max_tokens"],"x_horde":{"workers":3,"queued":0}},
+                {"id":"  model-valid  ","supported_parameters":["max_tokens","temperature"],"x_horde":{"workers":1,"queued":1}}
+            ]}"""
         )
-        assertEquals("model-valid", model)
+        assertEquals(listOf("model-valid"), models)
+    }
+
+    @Test
+    fun anonymousHordeLimitsModelFallbackListToFiveDistinctModels() {
+        val cards = (1..7).joinToString(",") { index ->
+            """{"id":"model-$index","supported_parameters":["max_tokens","temperature"],"x_horde":{"workers":1,"queued":$index}}"""
+        }
+        assertEquals(
+            listOf("model-1", "model-2", "model-3", "model-4", "model-5"),
+            selectAvailableHordeChatModels("""{"data":[$cards]}""")
+        )
     }
 
     @Test
     fun anonymousHordeRejectsEmptyOrMalformedModelCatalog() {
         assertThrows(IllegalStateException::class.java) {
-            selectFirstHordeChatModel("""{"data":[]}""")
+            selectAvailableHordeChatModels("""{"data":[]}""")
         }
         assertThrows(IllegalStateException::class.java) {
-            selectFirstHordeChatModel("""{"models":[]}""")
+            selectAvailableHordeChatModels("""{"models":[]}""")
+        }
+        assertThrows(IllegalStateException::class.java) {
+            selectAvailableHordeChatModels(
+                """{"data":[{"id":"offline","supported_parameters":["max_tokens","temperature"],"x_horde":{"workers":0,"queued":0}}]}"""
+            )
         }
     }
 
