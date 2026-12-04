@@ -290,6 +290,76 @@ fun AssistantChatPanel(
         }
     }
 
+    val allFilesPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        val targetWorkspaceId = pendingMediaWorkspaceId
+        pendingMediaWorkspaceId = null
+        selectingDocument = false
+        if (uris.isNotEmpty() && targetWorkspaceId != null) {
+            scope.launch {
+                importingDocument = true
+                attachmentStatus = "Analisi e importazione dei file in corso…"
+                val importedDocuments = mutableListOf<String>()
+                val storedOtherFiles = mutableListOf<String>()
+                val failures = mutableListOf<String>()
+                try {
+                    val documentRepository = LocalDocumentRepository(context, targetWorkspaceId)
+                    val mediaRepository = MediaWorkspaceRepository(context, targetWorkspaceId)
+                    val extractor = DocumentTextExtractor(context)
+                    withContext(Dispatchers.IO) {
+                        uris.forEach { uri ->
+                            try {
+                                val displayName = context.contentResolver.query(
+                                    uri,
+                                    arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+                                    null,
+                                    null,
+                                    null
+                                )?.use { cursor ->
+                                    if (cursor.moveToFirst()) {
+                                        val index = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                                        if (index >= 0) cursor.getString(index) else null
+                                    } else null
+                                } ?: "file senza nome"
+                                val extension = displayName.substringAfterLast('.', "").lowercase()
+                                if (extension in DocumentTextExtractor.SUPPORTED_EXTENSIONS) {
+                                    val document = documentRepository.import(uri, extractor)
+                                    importedDocuments += "${document.title}\n${document.text.take(6000)}"
+                                } else {
+                                    mediaRepository.import(uri, MediaAssetSource.IMPORTED)
+                                    storedOtherFiles += displayName
+                                }
+                            } catch (error: Exception) {
+                                failures += error.message ?: "File non importato"
+                            }
+                        }
+                    }
+                    if (selectedWorkspaceId == targetWorkspaceId) {
+                        if (importedDocuments.isNotEmpty()) {
+                            val newContext = "File allegati alla conversazione:\n" +
+                                importedDocuments.joinToString("\n\n")
+                            attachedDocumentContext = listOfNotNull(attachedDocumentContext, newContext)
+                                .filter { it.isNotBlank() }.joinToString("\n\n")
+                        }
+                        val parts = buildList {
+                            if (importedDocuments.isNotEmpty()) add("${importedDocuments.size} documenti testuali letti e aggiunti al contesto.")
+                            if (storedOtherFiles.isNotEmpty()) add("${storedOtherFiles.size} altri file conservati nell'archivio privato della chat; la loro analisi richiederà il relativo modulo di formato.")
+                            if (failures.isNotEmpty()) add("${failures.size} file non importati: ${failures.take(2).joinToString("; ")}")
+                        }
+                        attachmentStatus = parts.joinToString(" ")
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    attachmentStatus = error.message ?: "Importazione dei file non riuscita."
+                } finally {
+                    importingDocument = false
+                }
+            }
+        }
+    }
+
     val exportConversationPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/plain")
     ) { uri ->
@@ -1093,6 +1163,12 @@ fun AssistantChatPanel(
                             pendingDocumentWorkspaceId = selectedWorkspaceId
                             selectingDocument = true
                             documentPicker.launch(arrayOf("application/pdf", "text/plain", "text/csv", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"))
+                        })
+                        DropdownMenuItem(text = { Text("Tutti i file") }, onClick = {
+                            showAttachmentMenu = false
+                            pendingMediaWorkspaceId = selectedWorkspaceId
+                            selectingDocument = true
+                            allFilesPicker.launch(arrayOf("*/*"))
                         })
                     }
                 }
