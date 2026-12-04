@@ -28,6 +28,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import it.superiaprivata.app.multimedia.MediaAsset
 import it.superiaprivata.app.multimedia.MediaWorkspaceRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -95,6 +96,9 @@ fun EditorTimelineVideoSequence(
                 if (hasNonVideoVisuals) append(" · le foto non sono incluse")
                 append(" · pause e intervalli della timeline non sono ancora rispettati")
             }
+        } catch (cancelled: CancellationException) {
+            created.forEach { runCatching { it.delete() } }
+            throw cancelled
         } catch (error: Exception) {
             created.forEach { runCatching { it.delete() } }
             status = "Anteprima sequenza non disponibile: ${error.message ?: "file non leggibile o spazio insufficiente"}"
