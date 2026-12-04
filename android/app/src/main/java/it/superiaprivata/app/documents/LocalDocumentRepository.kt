@@ -203,6 +203,6 @@ class LocalDocumentRepository(context: Context, workspaceId: String? = null) {
         const val MAX_DOCUMENTS = 50
         const val MAX_TOTAL_BYTES = 200L * 1024L * 1024L
         const val MAX_ARCHIVE_BYTES = 1 * 1024 * 1024
-        val SUPPORTED_EXTENSIONS = setOf("pdf", "docx", "txt", "csv")
+        val SUPPORTED_EXTENSIONS = DocumentTextExtractor.SUPPORTED_EXTENSIONS
     }
 }
