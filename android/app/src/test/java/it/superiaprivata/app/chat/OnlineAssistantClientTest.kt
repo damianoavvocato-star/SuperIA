@@ -1226,6 +1226,18 @@ data: {}
     }
 
     @Test
+    fun anonymousHordeDoesNotLetAnIneligibleDuplicateHideAUsableModel() {
+        val models = selectAvailableHordeChatModels(
+            """{"data":[
+                {"id":"shared-model","supported_parameters":["max_tokens"],"x_horde":{"workers":4,"queued":0}},
+                {"id":"shared-model","supported_parameters":["max_tokens","temperature"],"x_horde":{"workers":2,"queued":1}},
+                {"id":"other-model","supported_parameters":["max_tokens","temperature"],"x_horde":{"workers":1,"queued":3}}
+            ]}"""
+        )
+        assertEquals(listOf("shared-model", "other-model"), models)
+    }
+
+    @Test
     fun anonymousHordeRejectsModelFallbackLimitsOutsideSupportedRange() {
         assertThrows(IllegalArgumentException::class.java) {
             selectAvailableHordeChatModels(
