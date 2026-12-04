@@ -16,15 +16,15 @@ class EditorCompositionPreviewPlanTest {
     private fun project(vararg tracks: EditorTrack) =
         EditorProject("project", "Preview", tracks = tracks.toList())
 
-    @Test fun acceptsOneContiguousVisualTrackAndOneAudioTrackWithLeadingGap() {
+    @Test fun acceptsContiguousVisualAndAudioTracks() {
         val plan = EditorCompositionPreviewPlan.build(project(
             EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(
                 clip("v1", EditorMediaKind.VIDEO, 0, 2_000),
                 clip("photo", EditorMediaKind.IMAGE, 2_000, 3_000)
             )),
             EditorTrack("audio", "Audio", EditorMediaKind.AUDIO, listOf(
-                clip("a1", EditorMediaKind.AUDIO, 1_000, 1_000),
-                clip("a2", EditorMediaKind.AUDIO, 2_500, 1_000)
+                clip("a1", EditorMediaKind.AUDIO, 0, 1_000),
+                clip("a2", EditorMediaKind.AUDIO, 1_000, 1_000)
             ))
         ))
         assertTrue(plan.isSupported)
@@ -51,6 +51,21 @@ class EditorCompositionPreviewPlanTest {
         ))
         assertFalse(overlap.isSupported)
         assertTrue(overlap.unsupportedReasons.any { it.contains("sovrapposizioni") })
+    }
+
+
+    @Test fun rejectsAudioGapsBecauseCompositionPlayerCannotRenderThem() {
+        val plan = EditorCompositionPreviewPlan.build(project(
+            EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(
+                clip("v1", EditorMediaKind.VIDEO, 0, 2_000)
+            )),
+            EditorTrack("audio", "Audio", EditorMediaKind.AUDIO, listOf(
+                clip("a1", EditorMediaKind.AUDIO, 0, 500),
+                clip("a2", EditorMediaKind.AUDIO, 1_000, 500)
+            ))
+        ))
+        assertFalse(plan.isSupported)
+        assertTrue(plan.unsupportedReasons.any { it.contains("non supporta intervalli vuoti") })
     }
 
     @Test fun rejectsMultipleVisualTracksAndTransitions() {
