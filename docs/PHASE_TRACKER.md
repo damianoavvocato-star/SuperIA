@@ -5962,3 +5962,13 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Nessun APK creato. CI Android da verificare sul commit applicativo.
 - Commit UI: `ac5a80ed71d2d941a799f8adf2e582d3d9b57146`.
 - Report: `docs/MICROFASE_71_UNIFIED_CHAT_NO_FUNCTIONS_DASHBOARD.md`.
+
+
+## Microfase 72 — selezione universale “Tutti i file” dalla chat (4 dicembre 2026)
+- Aggiunta nel menu del pulsante + la voce “Tutti i file”, basata sul selettore documenti Android `OpenMultipleDocuments` con MIME `*/*`.
+- L'utente può cercare file da tutte le posizioni rese disponibili dai provider documentali Android, senza dover conoscere estensione o categoria.
+- I formati testuali/PDF/DOCX già supportati vengono estratti e aggiunti al contesto della conversazione; gli altri file vengono conservati cifrati nell'archivio privato del workspace per l'elaborazione da parte dei moduli specifici.
+- La UI comunica separatamente file letti, file conservati ma non ancora analizzabili e importazioni fallite: non dichiara di aver analizzato formati non supportati.
+- Limite importante: Android mostra solo le posizioni rese accessibili dai document provider installati e autorizzate dall'utente; non consente l'accesso indiscriminato alle aree private di altre app. Il file originale non viene modificato.
+- Commit applicativo: `a1f0562f813a07da352980ee2f1dd66515a51e6d`.
+- Nessun APK creato; CI da verificare.
