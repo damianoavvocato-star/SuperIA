@@ -1195,9 +1195,13 @@ fun AssistantChatPanel(
                                                         id = "asset-${asset.id}",
                                                         assetId = asset.id,
                                                         kind = if (asset.mediaKind == MediaKind.VIDEO) EditorMediaKind.VIDEO else EditorMediaKind.IMAGE,
-                                                        startMs = index * 5_000L,
-                                                        durationMs = 5_000L,
-                                                        title = if (asset.mediaKind == MediaKind.VIDEO) "Video ${index + 1}" else "Foto ${index + 1}"
+                                                        startMs = visual.take(index).sumOf { it.durationMs ?: 5_000L },
+                                                        durationMs = asset.durationMs ?: 5_000L,
+                                                        title = when {
+                                                            asset.mediaKind == MediaKind.VIDEO && asset.durationMs == null -> "Video ${index + 1} · durata stimata"
+                                                            asset.mediaKind == MediaKind.IMAGE -> "Foto ${index + 1} · 5 s iniziali"
+                                                            else -> "Video ${index + 1}"
+                                                        }
                                                     )
                                                 }
                                             )
@@ -1212,9 +1216,9 @@ fun AssistantChatPanel(
                                                         id = "asset-${asset.id}",
                                                         assetId = asset.id,
                                                         kind = EditorMediaKind.AUDIO,
-                                                        startMs = index * 5_000L,
-                                                        durationMs = 5_000L,
-                                                        title = "Audio ${index + 1}"
+                                                        startMs = audio.take(index).sumOf { it.durationMs ?: 5_000L },
+                                                        durationMs = asset.durationMs ?: 5_000L,
+                                                        title = if (asset.durationMs == null) "Audio ${index + 1} · durata stimata" else "Audio ${index + 1}"
                                                     )
                                                 }
                                             )
