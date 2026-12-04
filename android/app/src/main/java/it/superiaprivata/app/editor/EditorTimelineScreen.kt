@@ -30,17 +30,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.util.UUID
+import it.superiaprivata.app.multimedia.MediaAsset
 import kotlin.math.roundToInt
 
 /**
  * Minimal native timeline surface for an editing session.
  *
- * It edits timeline metadata only. It does not decode, preview, or render media.
+ * It edits timeline metadata and shows a still preview of the selected encrypted media asset.
+ * It does not play video or render/export the edited timeline.
  * The caller owns persistence and connects the project to the active chat workspace.
  */
 @Composable
 fun EditorTimelineScreen(
     initialProject: EditorProject,
+    mediaAssets: List<MediaAsset> = emptyList(),
     modifier: Modifier = Modifier,
     onProjectChanged: (EditorProject) -> Unit = {},
     onClose: () -> Unit = {}
@@ -52,6 +55,7 @@ fun EditorTimelineScreen(
     val selected = project.tracks.asSequence()
         .flatMap { it.clips.asSequence() }
         .firstOrNull { it.id == selectedClipId }
+    val selectedAsset = selected?.let { clip -> mediaAssets.firstOrNull { it.id == clip.assetId } }
 
     fun applyEdit(operation: (EditorProject) -> EditorProject) {
         runCatching { history.apply(operation) }
@@ -202,6 +206,8 @@ fun EditorTimelineScreen(
                 }
             }
 
+            EditorMediaPreview(asset = selectedAsset)
+
             selected?.let { clip ->
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                     Column(
@@ -254,8 +260,8 @@ fun EditorTimelineScreen(
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
             Text(
-                "Editor timeline in preparazione: in questa fase le modifiche riguardano la struttura del montaggio. " +
-                    "Anteprima video ed esportazione non sono ancora disponibili.",
+                "L'anteprima mostra un'immagine o il primo fotogramma del file selezionato. " +
+                    "Riproduzione video, rendering ed esportazione non sono ancora disponibili.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
