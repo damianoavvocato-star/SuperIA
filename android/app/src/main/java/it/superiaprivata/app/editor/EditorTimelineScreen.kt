@@ -105,11 +105,22 @@ fun EditorTimelineScreen(
                 ) { Text("Ripeti") }
             }
 
-            Text(
-                "Le durate mostrate sono provvisorie (5 secondi per elemento): il catalogo media non contiene ancora la durata reale dei file.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            val estimatedDurations = project.tracks.flatMap { it.clips }
+                .filter { it.title.contains("durata stimata") }
+            if (estimatedDurations.isNotEmpty()) {
+                Text(
+                    "${estimatedDurations.size} clip non hanno una durata leggibile: per ora usano 5 secondi provvisori. Puoi regolarle nella timeline.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (project.tracks.flatMap { it.clips }.any { it.title.contains("Foto") }) {
+                Text(
+                    "Le foto partono da 5 secondi, modificabili nella timeline; video e audio usano la durata rilevata quando disponibile.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             Text("TRACCE", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
             if (project.tracks.isEmpty()) {
                 Text(
