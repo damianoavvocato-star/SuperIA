@@ -60,7 +60,7 @@ data class EditorCompositionPreviewPlan(
             var audioCursor = 0L
             audioClips.forEach { clip ->
                 if (clip.kind != EditorMediaKind.AUDIO) reasons += "La traccia audio contiene un elemento non supportato."
-                if (clip.startMs < audioCursor) reasons += "Le sovrapposizioni audio non sono ancora supportate."
+                if (clip.startMs != audioCursor) reasons += "La traccia audio deve essere continua e iniziare da zero: CompositionPlayer non supporta intervalli vuoti."
                 if (clip.speed != 1.0) reasons += "La variazione di velocità audio non è ancora supportata."
                 audioCursor = maxOf(audioCursor, clip.endMs)
             }
