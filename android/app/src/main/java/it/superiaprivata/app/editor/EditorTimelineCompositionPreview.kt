@@ -241,4 +241,3 @@ private suspend fun decryptAssetToCache(context: Context, asset: MediaAsset): Fi
             throw error
         }
     }
-}
