@@ -15,7 +15,12 @@ val hasStableSigning = listOf(
     stableKeyPassword
 ).all { !it.isNullOrBlank() } && stableKeystorePath?.let { file(it).isFile } == true
 
-val ciVersionCode = maxOf(1, System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1)
+val ciVersionCode = maxOf(
+    1,
+    System.getenv("SUPERIA_VERSION_CODE")?.toIntOrNull()
+        ?: System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
+        ?: 1
+)
 
 android {
     namespace = "it.superiaprivata.app"
