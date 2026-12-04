@@ -10,6 +10,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import it.superiaprivata.app.multimedia.MediaWorkspaceRepository
 
 @RunWith(AndroidJUnit4::class)
 class ChatWorkspaceStoreInstrumentedTest {
@@ -85,6 +86,14 @@ class ChatWorkspaceStoreInstrumentedTest {
             save(listOf(ChatLine(3L, "segreto da conservare", "user")))
             saveProjectMemory("memoria da conservare")
         }
+        val targetMediaDir = File(context.filesDir, "media/${target.id}").apply { mkdirs() }
+        val targetMediaCopy = File(targetMediaDir, "${java.util.UUID.randomUUID()}.media.enc")
+            .apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        val targetMediaMetadata = File(targetMediaDir, "${java.util.UUID.randomUUID()}.meta.enc")
+            .apply { writeBytes(byteArrayOf(4, 5, 6)) }
+        val otherMediaDir = File(context.filesDir, "media/${other.id}").apply { mkdirs() }
+        val otherMediaCopy = File(otherMediaDir, "${java.util.UUID.randomUUID()}.media.enc")
+            .apply { writeBytes(byteArrayOf(7, 8, 9)) }
 
         val result = ChatWorkspaceDeletion.delete(context, target.id)
 
@@ -102,6 +111,9 @@ class ChatWorkspaceStoreInstrumentedTest {
         assertFalse(File(context.filesDir, "conversation_history_${target.id}.enc.bak").exists())
         assertFalse(File(context.filesDir, "project_memory_${target.id}.enc.bak").exists())
         assertFalse(File(context.filesDir, "documents/${target.id}").exists())
+        assertFalse(targetMediaCopy.exists())
+        assertFalse(targetMediaMetadata.exists())
+        assertTrue(otherMediaCopy.exists())
     }
 
     @Test
