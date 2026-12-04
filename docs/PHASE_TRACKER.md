@@ -1,3 +1,11 @@
+## Nuova specifica — compatibilità universale dei file (4 dicembre 2026)
+
+- Aggiunta `docs/UNIVERSAL_FILE_COMPATIBILITY_SPEC_2026-12-04.md` (commit `092409516ad8fe9a1604a60a38cf4b6d2625e3d3`): matrice estesa per immagini/RAW, documenti/ebook, Office, testo/codice, audio/video/sottotitoli, archivi, email, database, dataset, GIS, CAD e 3D.
+- Aggiornata la roadmap multimodale (commit `ee560a6cef006855e98652efc7b04bf9e5e4b9bd`) con requisiti di sicurezza, riconoscimento del formato reale, conversioni in copia e priorità F0–F10.
+- Stato effettivo iniziale: estrattore documenti PDF/DOCX/TXT/CSV; Media Workspace importa già immagini/video/audio in forma cifrata, ma ciò non equivale ancora a preview o analisi AI. Gli altri formati elencati sono obiettivi, non capacità già disponibili.
+- Prossimo lavoro tecnico: F1, fingerprinting MIME/magic bytes e diagnostica; quindi F2, estrazione sicura di Markdown, HTML, XML, JSON, YAML, log, codice, sottotitoli e TSV con test automatici.
+- Nessun APK creato. Nessuna nuova dipendenza o provider esterno attivato. Le microfasi saranno implementate e verificate singolarmente.
+
 ## Aggiornamento — Microfase 69, verifica CI e piano di persistenza multimediale (4 dicembre 2026)
 
 - Verifica del commit test `d3242dbfdc3e8ca4be9815351e665810fb96d333`: Android fast checks `47348348201` **success**; Backend tests `47348348102` **success**; SuperIA Android tests `47348348129` ancora **in_progress** al momento del controllo.
