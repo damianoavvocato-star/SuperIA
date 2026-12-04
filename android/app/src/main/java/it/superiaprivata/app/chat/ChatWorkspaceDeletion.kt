@@ -2,6 +2,7 @@ package it.superiaprivata.app.chat
 
 import android.content.Context
 import it.superiaprivata.app.documents.LocalDocumentRepository
+import it.superiaprivata.app.multimedia.MediaWorkspaceRepository
 
 /**
  * Fail-closed deletion for one workspace, including the migrated legacy workspace after verification.
@@ -37,6 +38,8 @@ internal object ChatWorkspaceDeletion {
         history.loadProjectMemory()
         val documents = LocalDocumentRepository(appContext, workspaceId)
         documents.list()
+        val media = MediaWorkspaceRepository(appContext, workspaceId)
+        media.list()
 
         // Ensure there will still be an active destination after deleting the
         // selected workspace. Creating an empty fallback is non-destructive.
@@ -54,6 +57,7 @@ internal object ChatWorkspaceDeletion {
         // Delete only app-owned UUID-scoped archives. If any step fails, keep the
         // index record so the partial cleanup remains visible and retryable.
         documents.deleteAllWorkspaceDocuments()
+        media.deleteAll()
         history.deleteWorkspaceData()
         workspaceStore.removeAfterDataCleanup(workspaceId)
 
