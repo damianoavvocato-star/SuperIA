@@ -58,7 +58,12 @@ class MediaWorkspaceRepository(context: Context, workspaceId: String) {
             }
             mediaOutput = mediaAtomic.startWrite()
             mediaOutput.write(cipher.iv)
-            CipherOutputStream(mediaOutput, cipher).use { encrypted ->
+            // CipherOutputStream must finalize the GCM tag, but must not close
+            // AtomicFile's descriptor before finishWrite() syncs and commits it.
+            val nonClosingOutput = object : java.io.FilterOutputStream(mediaOutput) {
+                override fun close() { flush() }
+            }
+            CipherOutputStream(nonClosingOutput, cipher).use { encrypted ->
                 input.use { sourceStream ->
                     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                     while (true) {
