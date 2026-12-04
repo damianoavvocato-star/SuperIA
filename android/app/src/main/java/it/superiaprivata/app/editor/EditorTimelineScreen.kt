@@ -207,7 +207,7 @@ fun EditorTimelineScreen(
             }
 
             EditorMediaPreview(asset = selectedAsset)
-            EditorTimelineVideoSequence(project = project, mediaAssets = mediaAssets)
+            EditorTimelineCompositionPreview(project = project, mediaAssets = mediaAssets)
 
             selected?.let { clip ->
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
