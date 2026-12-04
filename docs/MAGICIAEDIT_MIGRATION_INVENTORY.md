@@ -72,8 +72,10 @@ Questi elementi restano la base. I media importati da MagicIAedit dovranno esser
 - [x] README, dipendenze, backend, modelli, speech pipeline e adapter provider esaminati.
 - [x] Prima classificazione direct/adapt/rewrite/exclude completata.
 - [ ] Licenza e diritti di riuso verificati.
+- [x] Operazioni timeline Kotlin aggiunte: spostamento, taglio inizio/fine, divisione, rimozione e cronologia annulla/ripristina.
+- [x] Test unitari per operazioni e cronologia aggiunti.
 - [x] Primo modulo Kotlin implementato (modello nativo progetto/tracce/clip, keyframe e grading).
-- [ ] Test SuperIA eseguiti (test unitari aggiunti; esecuzione CI non ancora rilevata).
+- [ ] Test SuperIA eseguiti (test unitari aggiunti per modello e operazioni; esecuzione CI non ancora rilevata).
 - [ ] Backup indipendente del repository sorgente verificato.
 - [ ] Repository sorgente eliminabile solo dopo completamento e autorizzazione finale.
 
