@@ -100,7 +100,7 @@ class MediaWorkspaceRepository(context: Context, workspaceId: String) {
         require(file.name == "$id.meta.enc" && UUID.fromString(id).toString() == id) {
             "Identificativo archivio multimediale non valido."
         }
-        require(File(root, "$id.media.enc").isFile) { "File multimediale mancante per $id." }
+        require(File(root, "$id.media.enc").let { it.isFile || File(it.absolutePath + ".bak").isFile }) { "File multimediale mancante per $id." }
         MediaAsset(
             id = id,
             workspaceId = item.getString("workspaceId"),
@@ -160,8 +160,11 @@ class MediaWorkspaceRepository(context: Context, workspaceId: String) {
             it.name.endsWith(".media.enc.bak") || it.name.endsWith(".meta.enc.bak")) }) {
             "L'archivio contiene file non riconosciuti."
         }
-        return files.filter { it.name.endsWith(".meta.enc") }
-            .sortedBy { it.name }
+        return files.asSequence().filter { it.name.endsWith(".meta.enc") || it.name.endsWith(".meta.enc.bak") }
+            .map { if (it.name.endsWith(".meta.enc.bak")) File(it.absolutePath.removeSuffix(".bak")) else it }
+            .distinctBy { it.absolutePath }
+            .filter { it.exists() || File(it.absolutePath + ".bak").exists() }
+            .sortedBy { it.name }.toList()
     }
 
     private fun writeEncryptedMetadata(file: File, clear: ByteArray) {
