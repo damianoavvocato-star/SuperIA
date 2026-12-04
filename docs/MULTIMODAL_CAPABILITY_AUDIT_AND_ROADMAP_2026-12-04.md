@@ -109,3 +109,14 @@ Ricerca web, memoria per progetto, strumenti di programmazione, analisi dati, tr
 - Gemini API pricing/free tier: https://ai.google.dev/gemini-api/docs/pricing (verificare per singolo modello/capability; il piano free può usare i contenuti per migliorare i prodotti).
 - Cloudflare Workers AI limits: https://developers.cloudflare.com/workers-ai/platform/limits/ (quote e limiti per task/modello; non equivale a generazione video gratuita).
 - Google AI Studio: https://ai.google.dev/gemini-api/docs (API e modelli effettivamente disponibili).
+
+
+## Estensione — compatibilità universale dei file (4 dicembre 2026)
+
+La gestione documentale non si limiterà a PDF/DOCX/TXT/CSV. La matrice dettagliata, i requisiti di sicurezza, i formati aggiuntivi e le priorità F0–F10 sono specificati in [UNIVERSAL_FILE_COMPATIBILITY_SPEC_2026-12-04.md](UNIVERSAL_FILE_COMPATIBILITY_SPEC_2026-12-04.md).
+
+La matrice comprende immagini raster/RAW, documenti ed ebook, formati Office, testo/markup/codice, fogli e presentazioni, audio/video/sottotitoli, archivi, email, database, dataset scientifici, GIS, CAD e modelli 3D. Si tratta di obiettivi da implementare e verificare, non di supporto già disponibile.
+
+Nuove regole: rilevare il formato reale tramite MIME e magic bytes; non fidarsi dell'estensione; non eseguire macro, script o binari; proteggere da ZIP bomb, path traversal e parser bomb; conservare l'originale; conversioni solo in copie; isolare e cifrare per workspace; usare provider AI soltanto quando la capability è realmente supportata e la quota gratuita è verificata. In caso di errore o formato non disponibile, mostrare il limite senza inventare risultati.
+
+Priorità successive: F1 fingerprinting/diagnostica; F2 formati testuali e codice; F3 Office Open XML; quindi formati OpenDocument/legacy, PDF/OCR multilingue, immagini RAW, audio/video, archivi/email/database e CAD/3D/GIS. Ogni adapter dovrà superare controlli licenza, sicurezza, dimensione APK, RAM, test e prova sul dispositivo. Nessun APK intermedio.
