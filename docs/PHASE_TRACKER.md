@@ -5910,3 +5910,20 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Commit principali: archivio iniziale `e1792cf73c274df2ce97cb77bac454611e145c32`, streaming cifrato `297c14f6f0a1a8b194bf39dbaf0500f6b79c4057`, test `974bc05faf2c1abacf5c617576061eb6f84cfa95`, recupero backup `e3f5ae216f75694a84352c793526dab97db3b1b2`.
 - CI sul commit test `974bc05faf2c1abacf5c617576061eb6f84cfa95`: Android fast checks e Backend tests in esecuzione; SuperIA Android tests in attesa. Occorre attendere e correggere eventuali errori prima di dichiarare la microfase verificata.
 - Nessun APK creato; nessun provider attivato; UI della chat invariata.
+
+
+## Microfase 69 — integrazione archivio multimediale nella cancellazione chat (4 dicembre 2026)
+- La cancellazione definitiva esegue ora il preflight degli asset multimediali cifrati e invoca la pulizia del solo archivio UUID della chat selezionata prima di rimuovere l'indice.
+- Aggiunto un test strumentato che prepara asset di prova cifrati con Android Keystore e verifica che la cancellazione elimini media e metadati della chat target lasciando intatti quelli di un'altra chat.
+- Commit integrazione: `964ef995ee422493f01f59557dbdac6577fcbf57`; test con fixture cifrate: `12b68363467b20becfda845014659e066e63dc04 `.
+- La verifica CI del commit finale è in corso; nessun APK creato.
+
+## Microfase 70 — selezione e importazione di media dalla chat (4 dicembre 2026)
+- Aggiunto al pulsante allegati esistente un menu compatto con tre scelte: foto e video, file audio, documento. La schermata della chat non è stata ridisegnata e non sono stati aggiunti pulsanti permanenti.
+- Foto e video usano il Photo Picker Android multiplo (massimo 10 elementi); audio usa il selettore documenti limitato a `audio/*`; i documenti mantengono il flusso esistente.
+- Ogni elemento multimediale viene copiato nello spazio privato cifrato del workspace selezionato. Il picker non concede accesso generale alla galleria e gli originali non vengono modificati.
+- Corretto il flusso di scrittura streaming affinché la chiusura del CipherOutputStream finalizzi il tag GCM senza chiudere prematuramente il descrittore AtomicFile prima del commit.
+- Riferimento Android ufficiale: Photo Picker consente la selezione puntuale di immagini/video e fallback automatico senza permesso generale alla libreria: https://developer.android.com/training/data-storage/shared/photo-picker
+- Commit UI/import: `28085f442391efc4f6843e9bfba4fd4cf8254dbb`; source audio: `e409d7bb8819a68279c6082d7c4f22841a38524c`; correzione stream: `f35677cf831bafe84462b8887b090f7779658a52`.
+- CI sul commit più recente: in attesa di completamento. Non considerare la microfase verificata finché Android fast checks e SuperIA Android tests non terminano con success.
+- Nessun APK creato; nessun permesso generale di lettura galleria aggiunto; nessun provider a pagamento o account aggiunto.
