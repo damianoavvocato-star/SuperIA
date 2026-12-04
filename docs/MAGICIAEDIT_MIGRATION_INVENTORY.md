@@ -88,7 +88,8 @@ Questi elementi restano la base. I media importati da MagicIAedit dovranno esser
 - [x] Progetto editor serializzato con schema versionato e salvato in archivio AES-GCM separato per ogni workspace chat, con `AtomicFile`.
 - [x] Apertura editor: carica il progetto salvato; se assente crea e salva la prima timeline dagli asset cifrati disponibili.
 - [x] Autosalvataggio dopo ogni modifica, inclusi annulla/ripeti; il salvataggio è serializzato per evitare sovrascritture concorrenti.
-- [x] Cancellazione chat: `ChatHistoryStore.deleteWorkspaceData()` elimina anche il file progetto editor e il relativo backup AtomicFile.
+- [x] Cancellazione chat: la verifica preventiva legge anche il progetto editor; `ChatHistoryStore.deleteWorkspaceData()` elimina il file progetto e il relativo backup AtomicFile.
+- [x] Caricamento fail-closed: un archivio editor illeggibile non viene trattato come progetto vuoto e non viene sovrascritto automaticamente.
 - [x] Test strumentali aggiunti per cifratura a riposo, isolamento tra workspace, recupero progetto e cancellazione.
 - [x] Test strumentali Android per round-trip del codec JSON e rifiuto di schema non supportati.
 - [ ] Esecuzione build/test Android e verifica su dispositivo ancora da effettuare.
