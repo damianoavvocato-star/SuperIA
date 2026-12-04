@@ -189,9 +189,8 @@ private fun buildMedia3Composition(
             )
         }
         val mediaItem = mediaBuilder.build()
-        val sourceDurationMs = maxOf(asset.durationMs ?: sourceEnd, sourceEnd)
         val edited = EditedMediaItem.Builder(mediaItem)
-            .setDurationUs(Math.multiplyExact(sourceDurationMs, 1_000L))
+            .setDurationUs(Math.multiplyExact(clip.durationMs, 1_000L))
             .apply {
                 if (audioOnly) setRemoveVideo(true) else setRemoveAudio(true)
                 if (clip.kind == EditorMediaKind.IMAGE) setFrameRate(project.fps)
