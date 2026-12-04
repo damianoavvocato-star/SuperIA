@@ -5927,3 +5927,10 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Commit UI/import: `28085f442391efc4f6843e9bfba4fd4cf8254dbb`; source audio: `e409d7bb8819a68279c6082d7c4f22841a38524c`; correzione stream: `f35677cf831bafe84462b8887b090f7779658a52`.
 - CI sul commit più recente: in attesa di completamento. Non considerare la microfase verificata finché Android fast checks e SuperIA Android tests non terminano con success.
 - Nessun APK creato; nessun permesso generale di lettura galleria aggiunto; nessun provider a pagamento o account aggiunto.
+
+
+### Aggiornamento verifiche e correzioni — 4 dicembre 2026
+- Il test di cancellazione chat ora usa fixture media realmente cifrate con la stessa chiave Android Keystore dell'app, così il preflight verifica metadati autentici e non archivi fittizi.
+- La pulizia riconosce e rimuove anche i backup AtomicFile `.bak` dei media; aggiunto test dedicato.
+- Commit fixture: `12b68363467b20becfda845014659e066e63dc04`; fix commit streaming GCM/AtomicFile: `f35677cf831bafe84462b8887b090f7779658a52`; cleanup backup: `99605f31eaed643041dd8fb51a1c029029e02d85`; test backup: `71a5a12ffb4c0953cdd8283df236ee05afd7885c`.
+- I workflow Android fast checks e SuperIA Android tests sul commit più recente sono ancora da completare; non dichiarare superata la CI finché non termina.
