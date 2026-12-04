@@ -100,20 +100,29 @@ fun EditorMediaPreview(
 private fun decodePreview(context: Context, asset: MediaAsset): Bitmap? {
     val repository = MediaWorkspaceRepository(context, asset.workspaceId)
     return when {
-        asset.mimeType.startsWith("image/") -> decodeImage(repository, asset.id)
+        asset.mimeType.startsWith("image/") -> decodeImage(context, repository, asset)
         asset.mimeType.startsWith("video/") -> decodeVideo(context, repository, asset)
         else -> null
     }
 }
 
-private fun decodeImage(repository: MediaWorkspaceRepository, assetId: String): Bitmap? {
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    repository.openDecrypted(assetId).use { BitmapFactory.decodeStream(it, null, bounds) }
-    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-    var sample = 1
-    while (bounds.outWidth / sample > 1600 || bounds.outHeight / sample > 1600) sample *= 2
-    val options = BitmapFactory.Options().apply { inSampleSize = sample }
-    return repository.openDecrypted(assetId).use { BitmapFactory.decodeStream(it, null, options) }
+private fun decodeImage(context: Context, repository: MediaWorkspaceRepository, asset: MediaAsset): Bitmap? {
+    val temporary = File.createTempFile("superia-image-preview-", ".media", context.cacheDir)
+    return try {
+        // Drain the decrypted AES-GCM stream to EOF before decoding so its authentication tag is checked.
+        repository.openDecrypted(asset.id).use { input ->
+            temporary.outputStream().use { output -> input.copyTo(output, DEFAULT_BUFFER_SIZE) }
+        }
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(temporary.absolutePath, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (bounds.outWidth / sample > 1600 || bounds.outHeight / sample > 1600) sample *= 2
+        val options = BitmapFactory.Options().apply { inSampleSize = sample }
+        BitmapFactory.decodeFile(temporary.absolutePath, options)
+    } finally {
+        runCatching { temporary.delete() }
+    }
 }
 
 private fun decodeVideo(context: Context, repository: MediaWorkspaceRepository, asset: MediaAsset): Bitmap? {
