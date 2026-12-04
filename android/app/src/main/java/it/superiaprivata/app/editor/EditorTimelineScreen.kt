@@ -36,8 +36,8 @@ import kotlin.math.roundToInt
 /**
  * Minimal native timeline surface for an editing session.
  *
- * It edits timeline metadata and shows a still preview of the selected encrypted media asset.
- * It does not play video or render/export the edited timeline.
+ * It edits timeline metadata, previews the selected encrypted asset, and exposes the
+ * supported Media3 composition preview. It does not render/export an MP4 file.
  * The caller owns persistence and connects the project to the active chat workspace.
  */
 @Composable
@@ -261,7 +261,7 @@ fun EditorTimelineScreen(
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
             Text(
-                "La sequenza video è una preview concatenata dei soli video. Intervalli, transizioni, foto, tracce audio separate, rendering ed esportazione MP4 non sono ancora integrati.",
+                "La preview Media3 supporta una sequenza visiva continua (video e foto) e al massimo una traccia audio continua. Non è ancora un renderer completo: niente intervalli vuoti, sovrapposizioni, transizioni, effetti avanzati o esportazione MP4.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
