@@ -116,3 +116,18 @@ Questi elementi restano la base. I media importati da MagicIAedit dovranno esser
 - Backend tests [run 47431723775](https://github.com/damianoavvocato-star/SuperIA/actions/runs/47431723775): **SUCCESS**.
 - La compilazione dei test strumentali è riuscita, ma il workflow non li esegue su emulatore: non equivale ancora a una prova su telefono.
 - La nuova anteprima è quindi compilata e i test unitari del progetto sono passati in CI; resta necessaria la verifica visiva su un dispositivo Android.
+
+
+## Microfase successiva — riproduzione audio/video
+
+- [x] Aggiunte le dipendenze AndroidX Media3 ExoPlayer e UI.
+- [x] Creato `EditorMediaPlayer` per riprodurre audio e video con controlli standard.
+- [x] Il lettore usa una copia temporanea nella cache privata, decifrata dall'archivio AES-GCM specifico della chat.
+- [x] La copia viene letta fino a EOF prima dell'avvio: così il tag di autenticazione AES-GCM viene verificato prima che il player apra il file.
+- [x] La copia temporanea viene eliminata quando il lettore esce dalla composizione; se la preparazione fallisce viene eliminata subito.
+- [x] Collegato il lettore alla preview dell'editor per asset `audio/*` e `video/*`; le immagini mantengono la preview statica.
+- [ ] CI Android sul commit `b1a27abd9944cc37d0523bfba94a73563383373b` è in esecuzione (run [47432326648](https://github.com/damianoavvocato-star/SuperIA/actions/runs/47432326648)); backend [run 47432326600](https://github.com/damianoavvocato-star/SuperIA/actions/runs/47432326600) sta completando i passaggi finali dopo test riusciti.
+- [ ] Prova reale su telefono ancora necessaria.
+- [ ] Il lettore riproduce un singolo asset selezionato: non è ancora una preview sincronizzata dell'intera timeline e non esporta MP4.
+
+**Nota:** la riproduzione richiede spazio temporaneo nella cache privata sufficiente per una copia decifrata del media. Se il dispositivo non ha spazio o il formato/codec non è supportato da Android/Media3, il player mostra un errore e non modifica il file cifrato originale.
