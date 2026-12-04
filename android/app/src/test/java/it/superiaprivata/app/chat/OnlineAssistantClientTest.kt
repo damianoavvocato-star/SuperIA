@@ -1179,4 +1179,36 @@ data: {}
         }
     }
 
+
+    @Test
+    fun promptBuilderConversationIsForwardedToAnonymousPayloadWithoutFlatteningTurns() {
+        val history = listOf(
+            ChatLine(101L, "Mi chiamo Luca.", "user"),
+            ChatLine(102L, "Piacere, Luca. Come posso aiutarti?", "assistant"),
+            ChatLine(103L, "Sto lavorando a SuperIA.", "user")
+        )
+        val latestQuestion = "Come mi chiamo?"
+        val preparedMessages = ChatPromptBuilder.buildMessages(
+            history = history,
+            newPrompt = latestQuestion,
+            documentContext = "Nota: il progetto è un'app Android.",
+            memorySummary = "Il nome del progetto è SuperIA."
+        )
+
+        val payload = buildAnonymousHordeChatPayload(preparedMessages, listOf("free-model"))
+        val transmitted = payload.getJSONArray("messages")
+
+        assertEquals(preparedMessages.size, transmitted.length())
+        preparedMessages.forEachIndexed { index, expected ->
+            val actual = transmitted.getJSONObject(index)
+            assertEquals(expected.role, actual.getString("role"))
+            assertEquals(expected.content, actual.getString("content"))
+        }
+        assertEquals("user", transmitted.getJSONObject(transmitted.length() - 1).getString("role"))
+        assertEquals(latestQuestion, transmitted.getJSONObject(transmitted.length() - 1).getString("content"))
+        assertTrue(preparedMessages.any { it.role == "assistant" && it.content.contains("Piacere, Luca") })
+        assertTrue(preparedMessages.any { it.content.contains("Nota: il progetto") })
+        assertTrue(preparedMessages.any { it.content.contains("Il nome del progetto è SuperIA") })
+    }
+
 }
