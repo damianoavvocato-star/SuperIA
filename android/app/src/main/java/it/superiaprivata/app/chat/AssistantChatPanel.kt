@@ -245,7 +245,7 @@ fun AssistantChatPanel(
                 try {
                     val repository = MediaWorkspaceRepository(context, targetWorkspaceId)
                     val imported = withContext(Dispatchers.IO) {
-                        uris.map { uri -> repository.import(uri, MediaAssetSource.PHOTO_PICKER) }
+                        uris.map { uri -> repository.import(uri, MediaAssetSource.IMPORTED) }
                     }
                     if (selectedWorkspaceId == targetWorkspaceId) {
                         attachmentStatus = "${imported.size} contenuto/i multimediale/i salvato/i in modo cifrato in questa chat."
