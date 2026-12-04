@@ -82,6 +82,19 @@ class EditorCompositionPreviewPlanTest {
         assertTrue(plan.unsupportedReasons.any { it.contains("transizioni") })
     }
 
+    @Test fun rejectsAudioTransitionsAndKeyframes() {
+        val plan = EditorCompositionPreviewPlan.build(project(
+            EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(
+                clip("v1", EditorMediaKind.VIDEO, 0, 2_000)
+            )),
+            EditorTrack("audio", "Audio", EditorMediaKind.AUDIO, listOf(
+                clip("a1", EditorMediaKind.AUDIO, 0, 2_000, transition = 250)
+            ))
+        ))
+        assertFalse(plan.isSupported)
+        assertTrue(plan.unsupportedReasons.any { it.contains("Effetti, transizioni e keyframe audio") })
+    }
+
     @Test fun ignoresMutedTracksAndRejectsSpeedChanges() {
         val plan = EditorCompositionPreviewPlan.build(project(
             EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(
