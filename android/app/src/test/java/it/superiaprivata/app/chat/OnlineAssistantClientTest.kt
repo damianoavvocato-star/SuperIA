@@ -1211,4 +1211,27 @@ data: {}
         assertTrue(preparedMessages.any { it.content.contains("Il nome del progetto è SuperIA") })
     }
 
+    @Test
+    fun anonymousHordeKeepsUnknownQueueModelsBehindMeasuredWorkersAndDeduplicatesIds() {
+        val models = selectAvailableHordeChatModels(
+            """{"data":[
+                {"id":"unknown-load","supported_parameters":["max_tokens","temperature"],"x_horde":{"workers":1}},
+                {"id":"measured-load","supported_parameters":["max_tokens","temperature"],"x_horde":{"workers":1,"queued":0}},
+                {"id":"measured-load","supported_parameters":["max_tokens","temperature"],"x_horde":{"workers":8,"queued":0}},
+                {"id":"invalid-queue","supported_parameters":["max_tokens","temperature"],"x_horde":{"workers":2,"queued":-1}}
+            ]}"""
+        )
+
+        assertEquals(listOf("measured-load", "unknown-load", "invalid-queue"), models)
+    }
+
+    @Test
+    fun anonymousHordeRejectsModelFallbackLimitsOutsideSupportedRange() {
+        assertThrows(IllegalArgumentException::class.java) {
+            selectAvailableHordeChatModels(
+                """{"data":[{"id":"model","supported_parameters":["max_tokens","temperature"],"x_horde":{"workers":1,"queued":0}}]}""",
+                6
+            )
+        }
+    }
 }
