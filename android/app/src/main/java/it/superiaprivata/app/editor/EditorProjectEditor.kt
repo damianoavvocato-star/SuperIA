@@ -80,7 +80,7 @@ object EditorProjectEditor {
         val left = clip.copy(
             durationMs = leftDuration,
             transitionAfterMs = 0L,
-            keyframes = clip.keyframes.filter { it.timeMs <= leftDuration }
+            keyframes = clip.keyframes.filter { it.timeMs < leftDuration }
         )
         val right = clip.copy(
             id = rightClipId,
