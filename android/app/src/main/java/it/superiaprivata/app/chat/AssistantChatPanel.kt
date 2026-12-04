@@ -763,7 +763,7 @@ fun AssistantChatPanel(
                     title = { Text("Eliminare definitivamente?") },
                     text = {
                         Text(
-                            "Verranno eliminati cronologia, memoria e documenti cifrati di «${activeWorkspace?.title ?: "questa chat"}». " +
+                            "Verranno eliminati cronologia, memoria, documenti, media importati e progetto editor cifrati di «${activeWorkspace?.title ?: "questa chat"}». " +
                                 "L'operazione non si può annullare. File esportati in altre app e contenuti esterni non verranno toccati."
                         )
                         if (generating) {
