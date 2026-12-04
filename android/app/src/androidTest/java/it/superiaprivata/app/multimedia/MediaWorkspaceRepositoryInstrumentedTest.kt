@@ -62,6 +62,8 @@ class MediaWorkspaceRepositoryInstrumentedTest {
             .apply { writeBytes(byteArrayOf(1, 2, 3)) }
         val metadataArchive = File(mediaRoot, "$workspaceId/${UUID.randomUUID()}.meta.enc")
             .apply { writeBytes(byteArrayOf(4, 5, 6)) }
+        val backupArchive = File(mediaRoot, "$workspaceId/${UUID.randomUUID()}.media.enc.bak")
+            .apply { writeBytes(byteArrayOf(9, 8, 7)) }
         val otherArchive = File(mediaRoot, "$otherWorkspaceId/${UUID.randomUUID()}.media.enc")
         assertTrue(otherArchive.parentFile!!.mkdirs())
         otherArchive.writeBytes(byteArrayOf(7, 8, 9))
@@ -70,6 +72,7 @@ class MediaWorkspaceRepositoryInstrumentedTest {
 
         assertFalse(mediaArchive.exists())
         assertFalse(metadataArchive.exists())
+        assertFalse(backupArchive.exists())
         assertTrue(otherArchive.exists())
     }
 }
