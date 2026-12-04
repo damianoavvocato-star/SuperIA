@@ -1,0 +1,83 @@
+package it.superiaprivata.app.editor
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class EditorCompositionPreviewPlanTest {
+    private fun clip(
+        id: String,
+        kind: EditorMediaKind,
+        start: Long,
+        duration: Long,
+        speed: Double = 1.0,
+        transition: Long = 0L
+    ) = EditorClip(id, "asset-$id", kind, start, duration, speed = speed, transitionAfterMs = transition)
+
+    private fun project(vararg tracks: EditorTrack) =
+        EditorProject("project", "Preview", tracks = tracks.toList())
+
+    @Test fun acceptsOneContiguousVisualTrackAndOneAudioTrackWithLeadingGap() {
+        val plan = EditorCompositionPreviewPlan.build(project(
+            EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(
+                clip("v1", EditorMediaKind.VIDEO, 0, 2_000),
+                clip("photo", EditorMediaKind.IMAGE, 2_000, 3_000)
+            )),
+            EditorTrack("audio", "Audio", EditorMediaKind.AUDIO, listOf(
+                clip("a1", EditorMediaKind.AUDIO, 1_000, 1_000),
+                clip("a2", EditorMediaKind.AUDIO, 2_500, 1_000)
+            ))
+        ))
+        assertTrue(plan.isSupported)
+        assertEquals(2, plan.visualClips.size)
+        assertEquals(2, plan.audioClips.size)
+        assertEquals(5_000L, plan.durationMs)
+    }
+
+    @Test fun rejectsVisualGapsAndOverlaps() {
+        val gap = EditorCompositionPreviewPlan.build(project(
+            EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(
+                clip("v1", EditorMediaKind.VIDEO, 0, 1_000),
+                clip("v2", EditorMediaKind.VIDEO, 2_000, 1_000)
+            ))
+        ))
+        assertFalse(gap.isSupported)
+        assertTrue(gap.unsupportedReasons.any { it.contains("intervalli vuoti") })
+
+        val overlap = EditorCompositionPreviewPlan.build(project(
+            EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(
+                clip("v1", EditorMediaKind.VIDEO, 0, 2_000),
+                clip("v2", EditorMediaKind.VIDEO, 1_000, 1_000)
+            ))
+        ))
+        assertFalse(overlap.isSupported)
+        assertTrue(overlap.unsupportedReasons.any { it.contains("sovrapposizioni") })
+    }
+
+    @Test fun rejectsMultipleVisualTracksAndTransitions() {
+        val plan = EditorCompositionPreviewPlan.build(project(
+            EditorTrack("v1", "Video 1", EditorMediaKind.VIDEO, listOf(
+                clip("a", EditorMediaKind.VIDEO, 0, 1_000, transition = 300)
+            )),
+            EditorTrack("v2", "Video 2", EditorMediaKind.VIDEO, listOf(
+                clip("b", EditorMediaKind.VIDEO, 0, 1_000)
+            ))
+        ))
+        assertFalse(plan.isSupported)
+        assertTrue(plan.unsupportedReasons.any { it.contains("una sola traccia visiva") })
+        assertTrue(plan.unsupportedReasons.any { it.contains("transizioni") })
+    }
+
+    @Test fun ignoresMutedTracksAndRejectsSpeedChanges() {
+        val plan = EditorCompositionPreviewPlan.build(project(
+            EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(
+                clip("v1", EditorMediaKind.VIDEO, 0, 1_000, speed = 2.0)
+            )),
+            EditorTrack("muted", "Muted", EditorMediaKind.VIDEO, listOf(
+                clip("v2", EditorMediaKind.VIDEO, 0, 1_000)
+            ), muted = true)
+        ))
+        assertFalse(plan.isSupported)
+        assertEquals("video", plan.visualTrackId)
+        assertTrue(plan.unsupportedReasons.any { it.contains("velocità") })
+    }
+}
