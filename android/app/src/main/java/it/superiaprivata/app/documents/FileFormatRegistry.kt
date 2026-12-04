@@ -56,7 +56,7 @@ object FileFormatRegistry {
     )
 
     fun extensionOf(fileName: String): String {
-        val name = fileName.substringAfterLast('/').substringAfterLast('\\\\')
+        val name = fileName.substringAfterLast('/')
         val dot = name.lastIndexOf('.')
         if (dot >= 0 && dot < name.lastIndex) return name.substring(dot + 1).lowercase()
         return name.lowercase().takeIf { it in setOf("dockerfile", "makefile", "gemfile", "procfile") }.orEmpty()
