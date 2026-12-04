@@ -5898,3 +5898,15 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Test automatizzati senza chiamate reali al provider. Resta aperto il gate live sul Realme C75: due messaggi consecutivi nella stessa chat e verifica che la seconda risposta ricordi il primo turno.
 - Nessun APK creato; nessun provider a pagamento, account obbligatorio o metodo di pagamento aggiunto; UI approvata invariata.
 - Report: `docs/MICROFASE_66_HORDE_MODEL_SELECTION_GUARDS_2026-12-04.md`.
+
+
+## Microfase 69 — archivio multimediale privato per chat (4 dicembre 2026)
+- CI sul commit precedente al repository media: Android fast checks e Backend tests **success**; SuperIA Android tests **success**.
+- Aggiunto `MediaWorkspaceRepository`: copia i file selezionati in un archivio privato specifico del workspace e cifra i contenuti AES-GCM con chiave non esportabile Android Keystore.
+- La copia viene eseguita a streaming (limite 500 MB), senza caricare l'intero video in RAM. I metadati sono cifrati separatamente e recuperabili con AtomicFile.
+- Aggiunto accesso a stream decifrato per elaborazioni successive; il riferimento URI originale resta metadato di origine, non viene mai cancellato.
+- La pulizia è limitata alla cartella UUID del workspace, rifiuta file non riconosciuti e non tocca gli originali della galleria.
+- Aggiunti test strumentati per isolamento tra workspace, pulizia selettiva e blocco su file sconosciuti.
+- Commit principali: archivio iniziale `e1792cf73c274df2ce97cb77bac454611e145c32`, streaming cifrato `297c14f6f0a1a8b194bf39dbaf0500f6b79c4057`, test `974bc05faf2c1abacf5c617576061eb6f84cfa95`, recupero backup `e3f5ae216f75694a84352c793526dab97db3b1b2`.
+- CI sul commit test `974bc05faf2c1abacf5c617576061eb6f84cfa95`: Android fast checks e Backend tests in esecuzione; SuperIA Android tests in attesa. Occorre attendere e correggere eventuali errori prima di dichiarare la microfase verificata.
+- Nessun APK creato; nessun provider attivato; UI della chat invariata.
