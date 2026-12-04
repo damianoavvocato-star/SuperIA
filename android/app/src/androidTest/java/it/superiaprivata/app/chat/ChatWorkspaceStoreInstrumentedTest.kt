@@ -10,7 +10,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import it.superiaprivata.app.multimedia.MediaWorkspaceRepository
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import org.json.JSONObject
 
 @RunWith(AndroidJUnit4::class)
 class ChatWorkspaceStoreInstrumentedTest {
@@ -87,13 +93,12 @@ class ChatWorkspaceStoreInstrumentedTest {
             saveProjectMemory("memoria da conservare")
         }
         val targetMediaDir = File(context.filesDir, "media/${target.id}").apply { mkdirs() }
-        val targetMediaCopy = File(targetMediaDir, "${java.util.UUID.randomUUID()}.media.enc")
-            .apply { writeBytes(byteArrayOf(1, 2, 3)) }
-        val targetMediaMetadata = File(targetMediaDir, "${java.util.UUID.randomUUID()}.meta.enc")
-            .apply { writeBytes(byteArrayOf(4, 5, 6)) }
+        val targetMediaId = writeEncryptedMediaAsset(target.id, targetMediaDir, "immagine-target")
+        val targetMediaCopy = File(targetMediaDir, "$targetMediaId.media.enc")
+        val targetMediaMetadata = File(targetMediaDir, "$targetMediaId.meta.enc")
         val otherMediaDir = File(context.filesDir, "media/${other.id}").apply { mkdirs() }
-        val otherMediaCopy = File(otherMediaDir, "${java.util.UUID.randomUUID()}.media.enc")
-            .apply { writeBytes(byteArrayOf(7, 8, 9)) }
+        val otherMediaId = writeEncryptedMediaAsset(other.id, otherMediaDir, "immagine-altro")
+        val otherMediaCopy = File(otherMediaDir, "$otherMediaId.media.enc")
 
         val result = ChatWorkspaceDeletion.delete(context, target.id)
 
@@ -198,4 +203,44 @@ class ChatWorkspaceStoreInstrumentedTest {
         }
         assertTrue(missingRejected)
     }
+    private fun writeEncryptedMediaAsset(workspaceId: String, directory: File, sourceName: String): String {
+        val key = mediaKey()
+        val id = java.util.UUID.randomUUID().toString()
+        val clear = byteArrayOf(1, 2, 3)
+        val mediaCipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key) }
+        File(directory, "$id.media.enc").writeBytes(mediaCipher.iv + mediaCipher.doFinal(clear))
+        val metadata = JSONObject()
+            .put("id", id)
+            .put("workspaceId", workspaceId)
+            .put("sourceUri", "content://test/$sourceName")
+            .put("mimeType", "image/png")
+            .put("sizeBytes", clear.size)
+            .put("createdAtEpochMs", System.currentTimeMillis())
+            .put("source", "PHOTO_PICKER")
+            .put("state", "READY")
+            .toString().toByteArray(Charsets.UTF_8)
+        val metadataCipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key) }
+        File(directory, "$id.meta.enc").writeBytes(metadataCipher.iv + metadataCipher.doFinal(metadata))
+        return id
+    }
+
+    private fun mediaKey(): SecretKey {
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (keyStore.getKey("superia_media_assets_aes", null) as? SecretKey)?.let { return it }
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(
+            KeyGenParameterSpec.Builder(
+                "superia_media_assets_aes",
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+            )
+                .setKeySize(256)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true)
+                .build()
+        )
+        return generator.generateKey()
+    }
+
+
 }
