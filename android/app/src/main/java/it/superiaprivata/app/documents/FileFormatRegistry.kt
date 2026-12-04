@@ -55,17 +55,21 @@ object FileFormatRegistry {
         "tf", "patch", "diff"
     )
 
-    fun isKnownExtension(fileName: String): Boolean {
-        val extension = fileName.substringAfterLast('.', "").lowercase()
-        return extension in knownExtensions
+    fun extensionOf(fileName: String): String {
+        val name = fileName.substringAfterLast('/').substringAfterLast('\\\\')
+        val dot = name.lastIndexOf('.')
+        if (dot >= 0 && dot < name.lastIndex) return name.substring(dot + 1).lowercase()
+        return name.lowercase().takeIf { it in setOf("dockerfile", "makefile", "gemfile", "procfile") }.orEmpty()
     }
+
+    fun isKnownExtension(fileName: String): Boolean = extensionOf(fileName) in knownExtensions
 
     fun fingerprint(
         fileName: String,
         declaredMimeType: String?,
         header: ByteArray
     ): FileFormatFingerprint {
-        val extension = fileName.substringAfterLast('.', "").lowercase()
+        val extension = extensionOf(fileName)
         val signatureMime = detectSignature(header)
         val normalizedDeclared = declaredMimeType
             ?.substringBefore(';')
