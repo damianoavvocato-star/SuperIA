@@ -200,3 +200,12 @@ Questi elementi restano la base. I media importati da MagicIAedit dovranno esser
 - A pure capability planner and unit tests reject visual gaps, visual overlaps, multiple visual/audio tracks, speed changes, transitions, keyframes, color grading and text layers rather than silently presenting an incorrect preview.
 - Media3 CompositionPlayer is experimental. Its documented supported preview cases include one sequential visual sequence and one audio sequence; multiple visual sequences / picture-in-picture remain in active development. Crossfades are not supported by the Composition API. References: [CompositionPlayer preview guide](https://developer.android.com/media/media3/transformer/compositionplayer) and [Composition API guide](https://developer.android.com/media/media3/transformer/composition).
 - This is not yet a full timeline renderer: visual gaps, overlapping layers, multiple audio tracks, transitions, effects, subtitles, synchronized dubbing, and MP4 export remain unimplemented. Instrumented playback has not yet been verified on a physical Android device.
+
+
+### CompositionPlayer constraints verified against Media3 1.6.1 source
+
+- Verified the actual 1.6.1 `CompositionPlayer` implementation: `setComposition` rejects compositions containing gaps, and setting the composition initializes the player; there is no public `prepare()` call to invoke on this Player API.
+- Updated the preview capability planner to reject audio gaps as well as visual gaps and overlaps. The preview no longer inserts `addGap` into an audio sequence.
+- Each `EditedMediaItem` now declares the trimmed clip duration, not the full original asset duration.
+- Player instances are recreated when the immutable project changes; cleanup reads the latest decrypted temporary-file list.
+- The previous CI run exposed a Kotlin syntax error (extra trailing brace) in the initial preview component. That syntax issue was corrected. Subsequent CI status for the latest branch head has not yet been returned, so the component must not be described as build-verified.
