@@ -27,23 +27,47 @@ class DocumentTextExtractor(context: Context) {
         const val MAX_TEXT_CHARACTERS = 200_000
         private const val MAX_PDF_PAGES = 250
         private const val MAX_OCR_PAGES = 20
+
+        val TEXT_EXTENSIONS = setOf(
+            "txt", "csv", "tsv", "md", "markdown", "rst",
+            "html", "htm", "xhtml", "xml", "json", "jsonl", "ndjson",
+            "yaml", "yml", "toml", "ini", "cfg", "conf", "log", "properties",
+            "srt", "vtt", "ass", "ssa", "lrc",
+            "kt", "kts", "java", "js", "jsx", "ts", "tsx", "py",
+            "c", "h", "cpp", "hpp", "cs", "go", "rs", "swift", "dart",
+            "php", "rb", "r", "sh", "bash", "ps1", "sql",
+            "gradle", "tf", "dockerfile", "diff", "patch", "env"
+        )
+        val SUPPORTED_EXTENSIONS = TEXT_EXTENSIONS + setOf("pdf", "docx")
     }
 
     fun extract(uri: Uri): ExtractedDocument {
         val title = queryDisplayName(uri) ?: "documento"
         val extension = title.substringAfterLast('.', "").lowercase()
-        require(extension in setOf("pdf", "txt", "csv", "docx")) {
-            "Formato non supportato. Seleziona un PDF, DOCX, TXT o CSV."
+        require(extension in SUPPORTED_EXTENSIONS) {
+            "Formato non ancora supportato per l'estrazione testuale: .$extension. Il file originale non è stato modificato."
         }
         val bytes = appContext.contentResolver.openInputStream(uri)?.use {
             readBounded(it, MAX_FILE_BYTES)
         } ?: throw IllegalArgumentException("Impossibile aprire il documento selezionato.")
 
+        val fingerprint = FileFormatRegistry.fingerprint(
+            title,
+            appContext.contentResolver.getType(uri),
+            bytes.copyOfRange(0, minOf(bytes.size, 64))
+        )
+        require(fingerprint.confidence != FileFormatFingerprint.Confidence.MISMATCH) {
+            fingerprint.warning ?: "Il contenuto del file non corrisponde all'estensione."
+        }
+        require(fingerprint.confidence != FileFormatFingerprint.Confidence.UNKNOWN) {
+            "Il contenuto del file non è riconoscibile come documento testuale supportato."
+        }
+
         val extracted = when (extension) {
             "pdf" -> extractPdf(bytes)
             "docx" -> extractDocx(bytes)
-            "txt", "csv" -> decodeText(bytes)
-            else -> error("Formato non supportato.")
+            in TEXT_EXTENSIONS -> decodeText(bytes)
+            else -> error("Formato non supportato per l'estrazione testuale.")
         }.trim()
 
         require(extracted.isNotBlank()) {
