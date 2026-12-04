@@ -2,7 +2,7 @@ package it.superiaprivata.app.editor
 
 /**
  * Describes the safe subset that Media3 CompositionPlayer can preview today:
- * one gap-free visual sequence and at most one audio sequence with optional gaps.
+ * one gap-free visual sequence and at most one gap-free audio sequence.
  * Multi-layer compositing, transitions and per-clip effects remain explicitly unsupported.
  */
 data class EditorCompositionPreviewPlan(
@@ -36,12 +36,22 @@ data class EditorCompositionPreviewPlan(
                 compareBy<EditorClip> { it.startMs }.thenBy { it.id }
             )
 
-            if (visualClips.isEmpty()) reasons += "Aggiungi almeno un video o una foto alla traccia visiva."
-            var visualCursor = 0L
-            visualClips.forEach { clip ->
+            // Validate effects on every active track, even when the track count itself
+            // already makes the preview unsupported. Never hide a second limitation.
+            visualTracks.flatMap { it.clips }.forEach { clip ->
                 if (clip.kind != EditorMediaKind.VIDEO && clip.kind != EditorMediaKind.IMAGE) {
                     reasons += "La traccia visiva contiene un elemento non supportato."
                 }
+                if (clip.speed != 1.0) reasons += "La variazione di velocità non è ancora supportata nella preview."
+                if (clip.transitionAfterMs > 0L) reasons += "Le transizioni non sono ancora supportate nella preview."
+                if (clip.keyframes.isNotEmpty() || clip.colorGrade != EditorColorGrade()) {
+                    reasons += "Keyframe e regolazioni colore non sono ancora applicati nella preview."
+                }
+            }
+
+            if (visualClips.isEmpty()) reasons += "Aggiungi almeno un video o una foto alla traccia visiva."
+            var visualCursor = 0L
+            visualClips.forEach { clip ->
                 if (clip.startMs != visualCursor) {
                     reasons += if (clip.startMs > visualCursor) {
                         "Sono presenti intervalli vuoti nella traccia visiva."
@@ -49,19 +59,19 @@ data class EditorCompositionPreviewPlan(
                         "Sono presenti sovrapposizioni nella traccia visiva."
                     }
                 }
-                if (clip.speed != 1.0) reasons += "La variazione di velocità non è ancora supportata nella preview."
-                if (clip.transitionAfterMs > 0L) reasons += "Le transizioni non sono ancora supportate nella preview."
-                if (clip.keyframes.isNotEmpty() || clip.colorGrade != EditorColorGrade()) {
-                    reasons += "Keyframe e regolazioni colore non sono ancora applicati nella preview."
-                }
                 visualCursor = maxOf(visualCursor, clip.endMs)
             }
 
+            audioTracks.flatMap { it.clips }.forEach { clip ->
+                if (clip.kind != EditorMediaKind.AUDIO) reasons += "La traccia audio contiene un elemento non supportato."
+                if (clip.speed != 1.0) reasons += "La variazione di velocità audio non è ancora supportata."
+                if (clip.transitionAfterMs > 0L || clip.keyframes.isNotEmpty() || clip.colorGrade != EditorColorGrade()) {
+                    reasons += "Effetti, transizioni e keyframe audio non sono ancora supportati nella preview."
+                }
+            }
             var audioCursor = 0L
             audioClips.forEach { clip ->
-                if (clip.kind != EditorMediaKind.AUDIO) reasons += "La traccia audio contiene un elemento non supportato."
                 if (clip.startMs != audioCursor) reasons += "La traccia audio deve essere continua e iniziare da zero: CompositionPlayer non supporta intervalli vuoti."
-                if (clip.speed != 1.0) reasons += "La variazione di velocità audio non è ancora supportata."
                 audioCursor = maxOf(audioCursor, clip.endMs)
             }
 
