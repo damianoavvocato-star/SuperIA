@@ -169,3 +169,18 @@ Questi elementi restano la base. I media importati da MagicIAedit dovranno esser
 - [ ] I nuovi test richiedono ancora esecuzione CI e prova su dispositivo; non sono dichiarati superati.
 
 **Nota CI:** il workflow Android è configurato per `pull_request` e per `push` su `main` soltanto. I commit diretti alla branch di integrazione non attivano il trigger push; l'esecuzione deve arrivare dal workflow della PR o essere avviata con un meccanismo supportato. Nessun esito CI viene presunto.
+
+
+## Microfase — istruzioni per il renderer audio/video
+
+- [x] Aggiunto `EditorTimelineRenderInstructionResolver`: per un timestamp produce un contratto immutabile con i livelli visivi, le sorgenti audio e i clip non ancora supportati.
+- [x] I livelli visivi conservano ordine traccia, asset, posizione sorgente, velocità, trasformazioni, opacità e color grading.
+- [x] Le proprietà animate X/Y, scala, rotazione e opacità vengono risolte tramite il valutatore dei keyframe; l'opacità viene limitata all'intervallo 0–1.
+- [x] Descritta la transizione in uscita e il suo progresso temporale quando il clip entra nella finestra di transizione configurata.
+- [x] Le sorgenti audio sono separate dai livelli visivi e conservano offset sorgente e velocità; le tracce silenziate sono escluse.
+- [x] I clip testo vengono segnalati come non supportati invece di essere ignorati o rappresentati come già renderizzati.
+- [x] Aggiunti test per livelli video/foto/audio, ordine tracce, calcolo sorgente, keyframe, transizioni, mute, testo non supportato e gap visivi.
+- [ ] Queste sono istruzioni dati per un renderer futuro: nessuna composizione grafica, transizione, mix audio, decoding sincronizzato o export viene ancora eseguito.
+- [ ] CI sul commit che include questa microfase e prova su dispositivo sono ancora da verificare.
+
+**Correzione piano temporale:** il piano segmentato ora include anche un eventuale vuoto iniziale da 0 al primo clip. Sono stati aggiunti test dedicati; il piano copre così l'intero intervallo temporale attivo, senza far partire implicitamente la riproduzione dal primo elemento.
