@@ -207,6 +207,7 @@ fun EditorTimelineScreen(
             }
 
             EditorMediaPreview(asset = selectedAsset)
+            EditorTimelineVideoSequence(project = project, mediaAssets = mediaAssets)
 
             selected?.let { clip ->
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
@@ -260,8 +261,7 @@ fun EditorTimelineScreen(
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
             Text(
-                "L'anteprima mostra un'immagine o il primo fotogramma del file selezionato. " +
-                    "Riproduzione video, rendering ed esportazione non sono ancora disponibili.",
+                "La sequenza video è una preview concatenata dei soli video. Intervalli, transizioni, foto, tracce audio separate, rendering ed esportazione MP4 non sono ancora integrati.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
