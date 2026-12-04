@@ -52,6 +52,8 @@ import androidx.compose.ui.unit.dp
 import it.superiaprivata.app.documents.DocumentTextExtractor
 import it.superiaprivata.app.documents.LocalDocumentContextBuilder
 import it.superiaprivata.app.documents.LocalDocumentRepository
+import it.superiaprivata.app.multimedia.MediaAssetSource
+import it.superiaprivata.app.multimedia.MediaWorkspaceRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Dispatchers
@@ -167,6 +169,8 @@ fun AssistantChatPanel(
     var importingDocument by remember { mutableStateOf(false) }
     var selectingDocument by remember { mutableStateOf(false) }
     var pendingDocumentWorkspaceId by remember { mutableStateOf<String?>(null) }
+    var pendingMediaWorkspaceId by remember { mutableStateOf<String?>(null) }
+    var showAttachmentMenu by remember { mutableStateOf(false) }
     val onlineConfigured = pairedEndpoint.isNotBlank() && backendToken.isNotBlank()
     val workspaceDocumentContext = documentContext.takeIf {
         documentContextWorkspaceId == selectedWorkspaceId
@@ -221,6 +225,64 @@ fun AssistantChatPanel(
                     throw error
                 } catch (error: Exception) {
                     attachmentStatus = error.message ?: "Importazione documento non riuscita."
+                } finally {
+                    importingDocument = false
+                }
+            }
+        }
+    }
+
+    val visualMediaPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickMultipleVisualMedia(10)
+    ) { uris ->
+        val targetWorkspaceId = pendingMediaWorkspaceId
+        pendingMediaWorkspaceId = null
+        selectingDocument = false
+        if (uris.isNotEmpty() && targetWorkspaceId != null) {
+            scope.launch {
+                importingDocument = true
+                attachmentStatus = "Importazione foto e video in corso…"
+                try {
+                    val repository = MediaWorkspaceRepository(context, targetWorkspaceId)
+                    val imported = withContext(Dispatchers.IO) {
+                        uris.map { uri -> repository.import(uri, MediaAssetSource.PHOTO_PICKER) }
+                    }
+                    if (selectedWorkspaceId == targetWorkspaceId) {
+                        attachmentStatus = "${imported.size} contenuto/i multimediale/i salvato/i in modo cifrato in questa chat."
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    attachmentStatus = error.message ?: "Importazione multimediale non riuscita."
+                } finally {
+                    importingDocument = false
+                }
+            }
+        }
+    }
+
+    val audioPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        val targetWorkspaceId = pendingMediaWorkspaceId
+        pendingMediaWorkspaceId = null
+        selectingDocument = false
+        if (uris.isNotEmpty() && targetWorkspaceId != null) {
+            scope.launch {
+                importingDocument = true
+                attachmentStatus = "Importazione audio in corso…"
+                try {
+                    val repository = MediaWorkspaceRepository(context, targetWorkspaceId)
+                    val imported = withContext(Dispatchers.IO) {
+                        uris.map { uri -> repository.import(uri, MediaAssetSource.PHOTO_PICKER) }
+                    }
+                    if (selectedWorkspaceId == targetWorkspaceId) {
+                        attachmentStatus = "${imported.size} file audio salvato/i in modo cifrato in questa chat."
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    attachmentStatus = error.message ?: "Importazione audio non riuscita."
                 } finally {
                     importingDocument = false
                 }
@@ -989,7 +1051,7 @@ fun AssistantChatPanel(
                     horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
                 ) {
                     Text("Ciao, sono SuperIA", style = MaterialTheme.typography.headlineSmall)
-                    Text("Scrivi un messaggio oppure usa + per allegare un documento.", style = MaterialTheme.typography.bodyMedium)
+                    Text("Scrivi un messaggio oppure usa + per allegare foto, video, audio o documenti.", style = MaterialTheme.typography.bodyMedium)
                 }
             }
 
@@ -999,15 +1061,40 @@ fun AssistantChatPanel(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
             ) {
-                IconButton(
-                    enabled = !importingDocument && !selectingDocument && !generating,
-                    onClick = {
-                        pendingDocumentWorkspaceId = selectedWorkspaceId
-                        selectingDocument = true
-                        documentPicker.launch(arrayOf("application/pdf", "text/plain", "text/csv", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"))
+                Box {
+                    IconButton(
+                        enabled = !importingDocument && !selectingDocument && !generating,
+                        onClick = { showAttachmentMenu = true }
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = "Allega contenuto")
                     }
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = "Allega documento")
+                    DropdownMenu(
+                        expanded = showAttachmentMenu,
+                        onDismissRequest = { showAttachmentMenu = false }
+                    ) {
+                        DropdownMenuItem(text = { Text("Foto e video") }, onClick = {
+                            showAttachmentMenu = false
+                            pendingMediaWorkspaceId = selectedWorkspaceId
+                            selectingDocument = true
+                            visualMediaPicker.launch(
+                                androidx.activity.result.PickVisualMediaRequest(
+                                    androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageAndVideo
+                                )
+                            )
+                        })
+                        DropdownMenuItem(text = { Text("File audio") }, onClick = {
+                            showAttachmentMenu = false
+                            pendingMediaWorkspaceId = selectedWorkspaceId
+                            selectingDocument = true
+                            audioPicker.launch(arrayOf("audio/*"))
+                        })
+                        DropdownMenuItem(text = { Text("Documento") }, onClick = {
+                            showAttachmentMenu = false
+                            pendingDocumentWorkspaceId = selectedWorkspaceId
+                            selectingDocument = true
+                            documentPicker.launch(arrayOf("application/pdf", "text/plain", "text/csv", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"))
+                        })
+                    }
                 }
                 OutlinedTextField(
                     value = draft,
