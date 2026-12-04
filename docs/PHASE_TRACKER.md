@@ -1,3 +1,14 @@
+## Avanzamento tecnico — Universal File Compatibility F1/F2 (4 dicembre 2026)
+
+- Creato `FileFormatRegistry.kt`: catalogo ampio di estensioni, riconoscimento di firme binarie comuni (PDF, immagini, ZIP, archivi, audio/video) e avviso quando l'estensione contrasta con la firma. Il catalogo non equivale a parser disponibili.
+- Integrato il fingerprint nell'importazione documenti: i file con firma incompatibile o contenuto non riconosciuto vengono rifiutati prima dell'estrazione; l'originale resta intatto.
+- Estesa l'estrazione testuale locale a Markdown, HTML/XML, JSON/JSONL, YAML, TOML, INI/config, log, sottotitoli, TSV e numerosi formati sorgente/configurazione, oltre a PDF/DOCX/TXT/CSV già presenti. L'archivio cifrato per workspace accetta la stessa allowlist.
+- Aggiunti test unitari per fingerprint PDF, mismatch estensione/contenuto, ZIP Office, binari sconosciuti, testo UTF-8 e registrazione dei formati testuali.
+- Commit principali: registry `f7393de973d0dcbfe0fa6d01cc98fd59b99937d6`; estrazione testuale `330fbfca53c0b1fc9ce6f56facc92ca698d856d5`; registry nel repository `87d4d6cf29754a87fb94115bb0b8feeb82eb4096`; test formati `9dd947fe082e7aa7ecd5e9a04caa873d1cd21325`; correzioni estensione senza suffisso `b6288290f236c843ebf7519ae5acb8ddd76d9ee4` e test finale `29fddb72de62aa225d0cfae4efb6bfc2c84a5892`.
+- CI sul commit `29fddb72`: Android tests run `47419702684` **pending**; Backend tests run `47419702541` **in_progress**; Android fast checks run `47419617393` sul commit `539d0a4` **in_progress**. Non dichiarare F1/F2 completate finché i controlli Android non risultano verdi e i problemi non sono risolti.
+- Limite attuale: i formati binari catalogati (immagini, audio/video, archivi, Office non-DOCX, CAD/3D ecc.) non sono ancora tutti leggibili dall'estrattore. Sono riconosciuti come famiglie da gestire, non supporto operativo. Prossime microfasi: migliorare rilevamento MIME/magic bytes, ampliare Office Open XML, poi OpenDocument/PDF avanzati e pipeline multimediali.
+- Nessun APK creato; nessun provider esterno o servizio a pagamento attivato.
+
 ## Nuova specifica — compatibilità universale dei file (4 dicembre 2026)
 
 - Aggiunta `docs/UNIVERSAL_FILE_COMPATIBILITY_SPEC_2026-12-04.md` (commit `092409516ad8fe9a1604a60a38cf4b6d2625e3d3`): matrice estesa per immagini/RAW, documenti/ebook, Office, testo/codice, audio/video/sottotitoli, archivi, email, database, dataset, GIS, CAD e 3D.
