@@ -5853,3 +5853,11 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - CI finale: Backend `47192952481`, Android fast checks `47192952487` e SuperIA Android tests `47192952332`: tutti **success**.
 - Nessun APK creato. Resta aperto il test live su telefono di due turni consecutivi con memoria del primo turno.
 - Report: `docs/MICROFASE_61_MULTI_TURN_RETRY_RECOVERY_2026-12-03.md`.
+
+## Microfase 65 — integrità del contesto fino al payload anonimo (4 dicembre 2026)
+- Aggiunto un test che collega ChatPromptBuilder.buildMessages alla serializzazione di buildAnonymousHordeChatPayload, verificando ruoli, contenuti, ordine, domanda più recente, memoria e documenti.
+- Commit test: c4bd2535188582d23403a1fdcb4f384a5776ec2b.
+- CI sul commit: Backend tests 47288111429, Android fast checks 47288111183 e SuperIA Android tests 47288111144: tutti success.
+- Report: docs/MICROFASE_65_PROMPT_TO_ANONYMOUS_PAYLOAD_2026-12-04.md.
+- Il test è locale/simulato e non interroga il provider. Resta aperto il test reale su Realme C75 di due messaggi consecutivi con ricordo del primo turno.
+- Nessun APK creato; nessun provider aggiunto; nessun account o pagamento richiesto; UI approvata invariata.
