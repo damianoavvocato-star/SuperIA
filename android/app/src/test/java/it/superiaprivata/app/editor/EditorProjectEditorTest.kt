@@ -100,8 +100,7 @@ class EditorProjectEditorTest {
         assertFalse(history.canUndo)
         history.apply { EditorProjectEditor.moveClip(it, "clip-1", 2_000L) }
         assertTrue(history.canUndo)
-        assertEquals(2_000L, onlyClip(history.undo()).startMs)
-            .also { /* state assertion follows */ }
+        assertEquals(1_000L, onlyClip(history.undo()).startMs)
         assertEquals(1_000L, onlyClip(history.current).startMs)
         assertTrue(history.canRedo)
         assertEquals(2_000L, onlyClip(history.redo()).startMs)
