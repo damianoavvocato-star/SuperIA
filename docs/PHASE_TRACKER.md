@@ -5953,3 +5953,12 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - La pulizia riconosce e rimuove anche i backup AtomicFile `.bak` dei media; aggiunto test dedicato.
 - Commit fixture: `12b68363467b20becfda845014659e066e63dc04`; fix commit streaming GCM/AtomicFile: `f35677cf831bafe84462b8887b090f7779658a52`; cleanup backup: `99605f31eaed643041dd8fb51a1c029029e02d85`; test backup: `71a5a12ffb4c0953cdd8283df236ee05afd7885c`.
 - I workflow Android fast checks e SuperIA Android tests sul commit più recente sono ancora da completare; non dichiarare superata la CI finché non termina.
+
+
+## Microfase 71 — chat unica senza dashboard Funzioni (4 dicembre 2026)
+- MainActivity apre direttamente AssistantChatPanel a schermo intero: rimossa la pagina separata “SuperIA · Funzioni” e la relativa intestazione esterna duplicata.
+- Non vengono più mostrati nella dashboard separata i pannelli Documenti/OCR, dispositivo, pairing QR, OpenRouter, Renderforest e riepilogo moduli.
+- L'importazione documenti e media resta disponibile dal pulsante + della chat; le classi e i repository sottostanti non sono stati eliminati.
+- Nessun APK creato. CI Android da verificare sul commit applicativo.
+- Commit UI: `ac5a80ed71d2d941a799f8adf2e582d3d9b57146`.
+- Report: `docs/MICROFASE_71_UNIFIED_CHAT_NO_FUNCTIONS_DASHBOARD.md`.
