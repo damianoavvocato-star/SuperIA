@@ -43,7 +43,7 @@ class DocumentTextExtractor(context: Context) {
 
     fun extract(uri: Uri): ExtractedDocument {
         val title = queryDisplayName(uri) ?: "documento"
-        val extension = title.substringAfterLast('.', "").lowercase()
+        val extension = FileFormatRegistry.extensionOf(title)
         require(extension in SUPPORTED_EXTENSIONS) {
             "Formato non ancora supportato per l'estrazione testuale: .$extension. Il file originale non è stato modificato."
         }
