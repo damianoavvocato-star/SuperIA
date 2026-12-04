@@ -191,3 +191,12 @@ Questi elementi restano la base. I media importati da MagicIAedit dovranno esser
 - [x] Corretto il test del piano segmentato: le posizioni sorgente contenute in un segmento sono calcolate al suo inizio (2.000 ms nell'esempio), non al timestamp arbitrario usato per cercare il segmento (2.500 ms).
 - [x] Corretto il resolver: un clip di testo non supportato non deve far risultare coperta la traccia visiva. Un punto con soli clip testo viene ora classificato come vuoto visivo.
 - [ ] Nuova esecuzione CI richiesta dalla PR; il risultato è in attesa.
+
+
+## Microfase CompositionPlayer (Media3 1.6.1)
+
+- Added `media3-transformer:1.6.1` and connected the timeline screen to a real `CompositionPlayer` preview.
+- The supported preview subset is deliberately bounded: one continuous visual track (video and still images), plus at most one audio track. Audio-only gaps are represented as Media3 sequence gaps; source trims are passed to Media3 clipping; imported assets are decrypted into app-private temporary cache files and fully read through AES-GCM verification before playback.
+- A pure capability planner and unit tests reject visual gaps, visual overlaps, multiple visual/audio tracks, speed changes, transitions, keyframes, color grading and text layers rather than silently presenting an incorrect preview.
+- Media3 CompositionPlayer is experimental. Its documented supported preview cases include one sequential visual sequence and one audio sequence; multiple visual sequences / picture-in-picture remain in active development. Crossfades are not supported by the Composition API. References: [CompositionPlayer preview guide](https://developer.android.com/media/media3/transformer/compositionplayer) and [Composition API guide](https://developer.android.com/media/media3/transformer/composition).
+- This is not yet a full timeline renderer: visual gaps, overlapping layers, multiple audio tracks, transitions, effects, subtitles, synchronized dubbing, and MP4 export remain unimplemented. Instrumented playback has not yet been verified on a physical Android device.
