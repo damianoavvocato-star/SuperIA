@@ -425,6 +425,7 @@ fun AssistantChatPanel(
     if (showTimelineEditor && editorProject != null) {
         EditorTimelineScreen(
             initialProject = editorProject!!,
+            mediaAssets = mediaAssets,
             modifier = modifier.fillMaxSize(),
             onProjectChanged = { updatedProject ->
                 editorProject = updatedProject
