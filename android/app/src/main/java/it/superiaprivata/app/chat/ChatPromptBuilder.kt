@@ -25,9 +25,20 @@ object ChatPromptBuilder {
             history, newPrompt, maxHistoryMessages, documentContext, memorySummary
         )
         if (messages.size == 1 && messages[0].role == "user") return messages[0].content
-        return messages.joinToString("\n\n") { message ->
+        val bounded = messages.toMutableList()
+        fun render(): String = bounded.joinToString("\n\n") { message ->
             val speaker = if (message.role == "assistant") "Assistente" else "Utente"
             "$speaker: ${message.content}"
+        }
+        // Formatting labels and separators also consume the legacy text-prompt budget.
+        // Drop the oldest auxiliary/history message first; never truncate the newest request.
+        while (bounded.size > 1 && render().length > MAX_TOTAL_PROMPT_CHARACTERS) {
+            bounded.removeAt(0)
+        }
+        return if (bounded.size == 1 && bounded[0].role == "user") {
+            bounded[0].content
+        } else {
+            render()
         }
     }
 
