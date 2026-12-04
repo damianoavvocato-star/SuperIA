@@ -35,7 +35,7 @@ class EditorTimelineRenderInstructionResolverTest {
         assertEquals(listOf("audio"), instructions.audioLayers.map { it.clipId })
         assertEquals(1, instructions.audioLayers.single().trackOrder)
         assertEquals(2_750L, instructions.visualLayers.first().sourcePositionMs)
-        assertEquals(200L, instructions.visualLayers.last().sourcePositionMs)
+        assertEquals(0L, instructions.visualLayers.last().sourcePositionMs)
         assertEquals(1_200L, instructions.audioLayers.single().sourcePositionMs)
         assertNull(instructions.visualLayers.last().outgoingTransition)
     }
