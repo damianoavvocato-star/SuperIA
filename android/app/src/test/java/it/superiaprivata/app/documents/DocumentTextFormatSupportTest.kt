@@ -14,6 +14,7 @@ class DocumentTextFormatSupportTest {
         )
 
         assertTrue(expected.all { it in DocumentTextExtractor.SUPPORTED_EXTENSIONS })
+        assertTrue("Dockerfile".let { FileFormatRegistry.extensionOf(it) in DocumentTextExtractor.SUPPORTED_EXTENSIONS })
     }
 
     @Test
