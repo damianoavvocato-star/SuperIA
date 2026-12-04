@@ -1,3 +1,13 @@
+## Avvio — Microfase 68, audit multimodale e roadmap (4 dicembre 2026)
+
+- Verificato il repository `main` al commit base `158932d1fd29e1e81f051fcd072b3323127451a9`.
+- Audit Android: manifest con sola permission INTERNET; nessuna dipendenza CameraX/Media3; cartella multimedia contiene solo `RenderforestPanel.kt`, che apre il servizio esterno e dichiara di non avere API diretta.
+- Confermati chat Compose e importazione/estrazione documenti già presenti; non confondere queste capacità con generazione multimediale.
+- Creato `docs/MULTIMODAL_CAPABILITY_AUDIT_AND_ROADMAP_2026-12-04.md` (commit `acad524344789fd660e06d6a7f1dc3434166761f`) con catalogo funzioni, architettura Media Workspace, vincoli free-only e sequenza M68–M85.
+- Prima scelta tecnica: Photo Picker per importazione senza permessi ampi; CameraX per foto/video; Media3 per editing locale; provider cloud separati per ogni capability e verificati su termini/quote.
+- Ricerca ufficiale: CameraX documenta Preview, ImageCapture e VideoCapture; la pagina prezzi Gemini mostra capacità multimodali ma i modelli e le quote gratuite variano, e il free tier può usare i contenuti per migliorare i prodotti; Workers AI pubblica limiti specifici per task/modello. Nessun provider generazione video è ancora approvato.
+- Stato: specifica M68 avviata; nessun codice app modificato, nessun provider multimediale attivato, nessun APK generato. Prossimo passo M69: Media Workspace e proprietà/cancellazione degli asset.
+
 # Registro operativo delle fasi — SuperIA
 
 Aggiornato: 4 dicembre 2026
