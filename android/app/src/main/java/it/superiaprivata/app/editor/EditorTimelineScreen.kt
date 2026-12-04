@@ -105,6 +105,11 @@ fun EditorTimelineScreen(
                 ) { Text("Ripeti") }
             }
 
+            Text(
+                "Le durate mostrate sono provvisorie (5 secondi per elemento): il catalogo media non contiene ancora la durata reale dei file.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Text("TRACCE", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
             if (project.tracks.isEmpty()) {
                 Text(
