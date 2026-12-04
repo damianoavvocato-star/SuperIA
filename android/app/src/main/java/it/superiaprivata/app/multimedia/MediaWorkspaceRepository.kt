@@ -153,7 +153,9 @@ class MediaWorkspaceRepository(context: Context, workspaceId: String) {
         require(files.all { it.isFile && it.name.matches(Regex("[0-9a-fA-F-]{36}\\.(media|meta)\\.enc(\\.bak)?")) }) {
             "Sono presenti file non riconosciuti: nessun elemento è stato eliminato."
         }
-        files.filter { it.name.endsWith(".media.enc") || it.name.endsWith(".meta.enc") }
+        files.map {
+            if (it.name.endsWith(".bak")) File(it.absolutePath.removeSuffix(".bak")) else it
+        }.distinctBy { it.absolutePath }
             .forEach { AtomicFile(it).delete() }
         check(root.listFiles().orEmpty().isEmpty()) { "Impossibile completare la cancellazione degli asset." }
         check(root.delete() || !root.exists()) { "Impossibile rimuovere l'archivio del progetto." }
