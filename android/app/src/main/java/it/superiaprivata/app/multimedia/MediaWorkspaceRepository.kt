@@ -3,26 +3,26 @@ package it.superiaprivata.app.multimedia
 import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
 import android.util.AtomicFile
 import org.json.JSONObject
-import java.io.ByteArrayOutputStream
+import java.io.ByteArrayInputStream
 import java.io.File
-import java.nio.ByteBuffer
+import java.io.FileInputStream
+import java.io.InputStream
 import java.security.KeyStore
 import java.util.UUID
 import javax.crypto.Cipher
+import javax.crypto.CipherInputStream
+import javax.crypto.CipherOutputStream
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
-import android.security.keystore.KeyGenParameterSpec
-import android.security.keystore.KeyProperties
 
 /**
- * Private, encrypted media archive scoped to one chat workspace.
- *
- * Imports are copied from the read-only source URI. Deletion touches only the
- * UUID-named encrypted copies inside this repository; it never deletes or edits
- * the original item selected by the user.
+ * Encrypted private archive scoped to one chat workspace.
+ * Import copies the selected item; cleanup never deletes the original URI.
  */
 class MediaWorkspaceRepository(context: Context, workspaceId: String) {
     private val appContext = context.applicationContext
@@ -32,88 +32,75 @@ class MediaWorkspaceRepository(context: Context, workspaceId: String) {
 
     init {
         check(root.exists() || root.mkdirs()) { "Impossibile creare l'archivio multimediale privato." }
-        check(root.canonicalFile.parentFile?.canonicalFile ==
-            File(appContext.filesDir, "media").canonicalFile) {
+        check(root.canonicalFile.parentFile?.canonicalFile == File(appContext.filesDir, "media").canonicalFile) {
             "Percorso archivio multimediale non valido."
         }
     }
 
-    data class StoredMediaAsset(val asset: MediaAsset, internal val archive: File)
-
-    fun import(sourceUri: Uri, source: MediaAssetSource = MediaAssetSource.IMPORTED): StoredMediaAsset {
+    fun import(sourceUri: Uri, source: MediaAssetSource = MediaAssetSource.IMPORTED): MediaAsset {
         require(sourceUri.scheme == ContentResolver.SCHEME_CONTENT) {
             "È possibile importare solo URI content:// selezionati dall'utente."
         }
         val mime = resolver.getType(sourceUri)?.takeIf { it.contains('/') }
             ?: throw IllegalArgumentException("Tipo di file multimediale non riconosciuto.")
         val id = UUID.randomUUID().toString()
-        val clear = resolver.openInputStream(sourceUri)?.use { input ->
-            val output = ByteArrayOutputStream()
-            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-            var total = 0L
-            while (true) {
-                val count = input.read(buffer)
-                if (count < 0) break
-                total += count
-                require(total <= MAX_ASSET_BYTES) { "Il file supera il limite di 500 MB." }
-                output.write(buffer, 0, count)
-            }
-            output.toByteArray()
-        } ?: throw IllegalStateException("Impossibile leggere il file selezionato.")
-        require(clear.isNotEmpty()) { "Il file selezionato è vuoto." }
         val createdAt = System.currentTimeMillis()
-        val metadata = JSONObject()
-            .put("id", id)
-            .put("workspaceId", workspaceId)
-            .put("sourceUri", sourceUri.toString())
-            .put("mimeType", mime)
-            .put("sizeBytes", clear.size)
-            .put("createdAtEpochMs", createdAt)
-            .put("source", source.name)
-            .put("state", MediaAssetState.READY.name)
-            .toString().toByteArray(Charsets.UTF_8)
-        val payload = ByteBuffer.allocate(4 + metadata.size + clear.size)
-            .putInt(metadata.size).put(metadata).put(clear).array()
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
-        val packed = cipher.iv + cipher.doFinal(payload)
-        val archive = File(root, "$id.media.enc")
-        val atomic = AtomicFile(archive)
-        var stream: java.io.FileOutputStream? = null
+        val mediaFile = File(root, "$id.media.enc")
+        val metadataFile = File(root, "$id.meta.enc")
+        var size = 0L
+        val input = resolver.openInputStream(sourceUri)
+            ?: throw IllegalStateException("Impossibile leggere il file selezionato.")
+        val mediaAtomic = AtomicFile(mediaFile)
+        var mediaOutput: java.io.FileOutputStream? = null
         try {
-            stream = atomic.startWrite()
-            stream.write(packed)
-            atomic.finishWrite(stream)
+            val cipher = Cipher.getInstance(TRANSFORMATION).apply {
+                init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+            }
+            mediaOutput = mediaAtomic.startWrite()
+            mediaOutput.write(cipher.iv)
+            CipherOutputStream(mediaOutput, cipher).use { encrypted ->
+                input.use { sourceStream ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    while (true) {
+                        val count = sourceStream.read(buffer)
+                        if (count < 0) break
+                        size += count
+                        require(size <= MAX_ASSET_BYTES) { "Il file supera il limite di 500 MB." }
+                        encrypted.write(buffer, 0, count)
+                    }
+                }
+            }
+            mediaAtomic.finishWrite(mediaOutput)
+            mediaOutput = null
+            require(size > 0L) { "Il file selezionato è vuoto." }
+
+            val metadata = JSONObject()
+                .put("id", id)
+                .put("workspaceId", workspaceId)
+                .put("sourceUri", sourceUri.toString())
+                .put("mimeType", mime)
+                .put("sizeBytes", size)
+                .put("createdAtEpochMs", createdAt)
+                .put("source", source.name)
+                .put("state", MediaAssetState.READY.name)
+                .toString().toByteArray(Charsets.UTF_8)
+            writeEncryptedMetadata(metadataFile, metadata)
         } catch (error: Exception) {
-            if (stream != null) atomic.failWrite(stream)
+            if (mediaOutput != null) mediaAtomic.failWrite(mediaOutput)
+            AtomicFile(mediaFile).delete()
+            AtomicFile(metadataFile).delete()
             throw error
         }
-        return StoredMediaAsset(
-            MediaAsset(id, workspaceId, sourceUri.toString(), mime, clear.size.toLong(),
-                createdAt, source, MediaAssetState.READY),
-            archive
-        )
+        return MediaAsset(id, workspaceId, sourceUri.toString(), mime, size, createdAt, source)
     }
 
-    fun list(): List<MediaAsset> = archives().map { file ->
-        val packed = AtomicFile(file).openRead().use { it.readBytes() }
-        require(packed.size > IV_BYTES + TAG_BYTES) { "Archivio multimediale non valido: ${file.name}" }
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.DECRYPT_MODE, getExistingKey(),
-            GCMParameterSpec(TAG_BITS, packed.copyOfRange(0, IV_BYTES)))
-        val payload = cipher.doFinal(packed.copyOfRange(IV_BYTES, packed.size))
-        require(payload.size >= 4) { "Metadati multimediali non validi." }
-        val buffer = ByteBuffer.wrap(payload)
-        val metadataLength = buffer.int
-        require(metadataLength > 0 && metadataLength <= buffer.remaining()) {
-            "Lunghezza metadati multimediali non valida."
-        }
-        val metadataBytes = ByteArray(metadataLength).also(buffer::get)
-        val item = JSONObject(String(metadataBytes, Charsets.UTF_8))
+    fun list(): List<MediaAsset> = metadataFiles().map { file ->
+        val item = JSONObject(String(readEncryptedMetadata(file), Charsets.UTF_8))
         val id = item.getString("id")
-        require(file.name == "$id.media.enc" && UUID.fromString(id).toString() == id) {
+        require(file.name == "$id.meta.enc" && UUID.fromString(id).toString() == id) {
             "Identificativo archivio multimediale non valido."
         }
+        require(File(root, "$id.media.enc").isFile) { "File multimediale mancante per $id." }
         MediaAsset(
             id = id,
             workspaceId = item.getString("workspaceId"),
@@ -126,6 +113,31 @@ class MediaWorkspaceRepository(context: Context, workspaceId: String) {
         ).also { require(it.workspaceId == workspaceId) { "Asset appartenente a un altro progetto." } }
     }.sortedByDescending { it.createdAtEpochMs }
 
+    /** Opens the app-owned encrypted copy for processing without touching the original URI. */
+    fun openDecrypted(id: String): InputStream {
+        require(UUID.fromString(id).toString() == id) { "Identificativo multimediale non valido." }
+        val file = File(root, "$id.media.enc").canonicalFile
+        require(file.parentFile == root.canonicalFile && file.isFile) {
+            "Asset multimediale non appartenente a questo progetto."
+        }
+        val raw = FileInputStream(file)
+        try {
+            val iv = ByteArray(IV_BYTES)
+            var offset = 0
+            while (offset < iv.size) {
+                val count = raw.read(iv, offset, iv.size - offset)
+                require(count > 0) { "Archivio multimediale incompleto." }
+                offset += count
+            }
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.DECRYPT_MODE, getExistingKey(), GCMParameterSpec(TAG_BITS, iv))
+            return CipherInputStream(raw, cipher)
+        } catch (error: Exception) {
+            raw.close()
+            throw error
+        }
+    }
+
     /** Removes only this workspace's encrypted copies; original source URIs are never deleted. */
     fun deleteAll() {
         val canonicalRoot = root.canonicalFile
@@ -133,26 +145,47 @@ class MediaWorkspaceRepository(context: Context, workspaceId: String) {
             "Percorso archivio multimediale non valido."
         }
         val files = root.listFiles().orEmpty()
-        require(files.all { it.isFile && it.name.matches(Regex("[0-9a-fA-F-]{36}\\.media\\.enc(\\.bak)?")) }) {
+        require(files.all { it.isFile && it.name.matches(Regex("[0-9a-fA-F-]{36}\\.(media|meta)\\.enc(\\.bak)?")) }) {
             "Sono presenti file non riconosciuti: nessun elemento è stato eliminato."
         }
-        files.filter { it.name.endsWith(".media.enc") }.forEach { AtomicFile(it).delete() }
+        files.filter { it.name.endsWith(".media.enc") || it.name.endsWith(".meta.enc") }
+            .forEach { AtomicFile(it).delete() }
         check(root.listFiles().orEmpty().isEmpty()) { "Impossibile completare la cancellazione degli asset." }
         check(root.delete() || !root.exists()) { "Impossibile rimuovere l'archivio del progetto." }
     }
 
-    private fun archives(): List<File> {
+    private fun metadataFiles(): List<File> {
         val files = root.listFiles().orEmpty()
-        require(files.all { it.isFile && (it.name.endsWith(".media.enc") || it.name.endsWith(".media.enc.bak")) }) {
+        require(files.all { it.isFile && (it.name.endsWith(".media.enc") || it.name.endsWith(".meta.enc") ||
+            it.name.endsWith(".media.enc.bak") || it.name.endsWith(".meta.enc.bak")) }) {
             "L'archivio contiene file non riconosciuti."
         }
-        return files.mapNotNull {
-            when {
-                it.name.endsWith(".media.enc.bak") -> File(it.absolutePath.removeSuffix(".bak"))
-                it.name.endsWith(".media.enc") -> it
-                else -> null
-            }
-        }.distinctBy { it.absolutePath }.filter { it.exists() || File(it.absolutePath + ".bak").exists() }
+        return files.filter { it.name.endsWith(".meta.enc") }
+            .sortedBy { it.name }
+    }
+
+    private fun writeEncryptedMetadata(file: File, clear: ByteArray) {
+        val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, getOrCreateKey()) }
+        val atomic = AtomicFile(file)
+        var output: java.io.FileOutputStream? = null
+        try {
+            output = atomic.startWrite()
+            output.write(cipher.iv)
+            output.write(cipher.doFinal(clear))
+            atomic.finishWrite(output)
+        } catch (error: Exception) {
+            if (output != null) atomic.failWrite(output)
+            throw error
+        }
+    }
+
+    private fun readEncryptedMetadata(file: File): ByteArray {
+        val packed = AtomicFile(file).openRead().use { it.readBytes() }
+        require(packed.size > IV_BYTES + 16) { "Metadati multimediali non validi." }
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.DECRYPT_MODE, getExistingKey(),
+            GCMParameterSpec(TAG_BITS, packed.copyOfRange(0, IV_BYTES)))
+        return cipher.doFinal(packed.copyOfRange(IV_BYTES, packed.size))
     }
 
     private fun getExistingKey(): SecretKey {
@@ -181,7 +214,6 @@ class MediaWorkspaceRepository(context: Context, workspaceId: String) {
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val IV_BYTES = 12
         const val TAG_BITS = 128
-        const val TAG_BYTES = 16
         const val MAX_ASSET_BYTES = 500L * 1024L * 1024L
     }
 }
