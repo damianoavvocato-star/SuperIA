@@ -5861,3 +5861,14 @@ Le autorizzazioni storiche del 24 novembre per APK debug temporanei in CI sono r
 - Report: docs/MICROFASE_65_PROMPT_TO_ANONYMOUS_PAYLOAD_2026-12-04.md.
 - Il test è locale/simulato e non interroga il provider. Resta aperto il test reale su Realme C75 di due messaggi consecutivi con ricordo del primo turno.
 - Nessun APK creato; nessun provider aggiunto; nessun account o pagamento richiesto; UI approvata invariata.
+
+
+## Microfase 66 — selezione robusta dei modelli anonimi AI Horde (4 dicembre 2026)
+- Audit e test di `selectAvailableHordeChatModels`: scarta schede malformate, modelli offline e modelli senza `max_tokens` e `temperature`.
+- Preferisce i modelli con rapporto coda/worker misurabile; code mancanti o non valide non vengono considerate come carico zero. Elimina ID duplicati e limita la selezione a cinque modelli distinti.
+- Aggiunti test per ordinamento, code sconosciute, deduplicazione e limiti del fallback (1–5).
+- Commit applicativo: `c8fdbd42791baa153e9cd9d2c9e01df497c6e3a7`.
+- CI: Android fast checks `47296097008`, SuperIA Android tests `47296096845`, Backend tests `47296097478`: tutti **success**.
+- Test automatizzati senza chiamate reali al provider. Resta aperto il gate live sul Realme C75: due messaggi consecutivi nella stessa chat e verifica che la seconda risposta ricordi il primo turno.
+- Nessun APK creato; nessun provider a pagamento, account obbligatorio o metodo di pagamento aggiunto; UI approvata invariata.
+- Report: `docs/MICROFASE_66_HORDE_MODEL_SELECTION_GUARDS_2026-12-04.md`.
