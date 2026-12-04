@@ -32,6 +32,8 @@ data class EditorTimelinePlaybackPlan(
         require(projectId.isNotBlank())
         require(durationMs >= 0L)
         require(segments.zipWithNext().all { (left, right) -> left.endMs == right.startMs })
+        require(segments.isEmpty() || segments.first().startMs == 0L)
+        require(segments.isEmpty() || segments.last().endMs == durationMs)
         require(segments.all { it.endMs <= durationMs })
     }
 
@@ -45,14 +47,13 @@ data class EditorTimelinePlaybackPlan(
     companion object {
         fun build(project: EditorProject): EditorTimelinePlaybackPlan {
             val activeClips = project.tracks.filterNot { it.muted }.flatMap { it.clips }
-            val boundaries = activeClips
-                .flatMap { listOf(it.startMs, it.endMs) }
-                .distinct()
-                .sorted()
-            if (boundaries.size < 2) {
+            val clipBoundaries = activeClips.flatMap { listOf(it.startMs, it.endMs) }
+            if (clipBoundaries.isEmpty()) {
                 return EditorTimelinePlaybackPlan(project.id, 0L, emptyList())
             }
 
+            // Include zero so a delayed first clip produces an explicit leading gap.
+            val boundaries = (clipBoundaries + 0L).distinct().sorted()
             val segments = boundaries.zipWithNext().mapNotNull { (start, end) ->
                 if (end <= start) return@mapNotNull null
                 val resolved = EditorTimelineResolver.resolveAt(project, start)
