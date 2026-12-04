@@ -17,6 +17,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -56,11 +57,12 @@ fun EditorTimelineCompositionPreview(
     val assetSignature = remember(mediaAssets) {
         mediaAssets.joinToString("|") { "${it.id}:${it.mimeType}:${it.durationMs}" }
     }
-    val player = remember(project.id, assetSignature) {
+    val player = remember(project, assetSignature) {
         CompositionPlayer.Builder(context).build()
     }
-    var temporaryFiles by remember(project.id, assetSignature) { mutableStateOf<List<File>>(emptyList()) }
-    var status by remember(project.id, assetSignature) {
+    var temporaryFiles by remember(project, assetSignature) { mutableStateOf<List<File>>(emptyList()) }
+    val latestTemporaryFiles by rememberUpdatedState(temporaryFiles)
+    var status by remember(project, assetSignature) {
         mutableStateOf(
             if (!plan.isSupported) plan.unsupportedReasons.joinToString(" ")
             else "Preparazione composizione multimediale…"
@@ -97,7 +99,6 @@ fun EditorTimelineCompositionPreview(
             temporaryFiles = created.toList()
             val composition = buildMedia3Composition(project, plan, mediaAssets, filesByAsset)
             player.setComposition(composition)
-            player.prepare()
             player.playWhenReady = false
             status = "Composizione pronta · video/foto in sequenza e traccia audio sincronizzata"
         } catch (cancelled: CancellationException) {
@@ -113,7 +114,7 @@ fun EditorTimelineCompositionPreview(
     DisposableEffect(player, assetSignature) {
         onDispose {
             player.release()
-            temporaryFiles.forEach { runCatching { it.delete() } }
+            latestTemporaryFiles.forEach { runCatching { it.delete() } }
         }
     }
 
@@ -204,16 +205,9 @@ private fun buildMedia3Composition(
     val sequences = mutableListOf(visualSequence)
 
     if (plan.audioClips.isNotEmpty()) {
-        val audioBuilder = EditedMediaItemSequence.Builder()
-        var cursorMs = 0L
-        plan.audioClips.forEach { clip ->
-            val gapMs = clip.startMs - cursorMs
-            require(gapMs >= 0L) { "La traccia audio contiene sovrapposizioni." }
-            if (gapMs > 0L) audioBuilder.addGap(Math.multiplyExact(gapMs, 1_000L))
-            audioBuilder.addItem(editedItem(clip, audioOnly = true))
-            cursorMs = clip.endMs
-        }
-        sequences += audioBuilder.build()
+        sequences += EditedMediaItemSequence.Builder(
+            plan.audioClips.map { editedItem(it, audioOnly = true) }
+        ).build()
     }
     return Composition.Builder(sequences).build()
 }
