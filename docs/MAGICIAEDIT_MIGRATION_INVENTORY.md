@@ -184,3 +184,10 @@ Questi elementi restano la base. I media importati da MagicIAedit dovranno esser
 - [ ] CI sul commit che include questa microfase e prova su dispositivo sono ancora da verificare.
 
 **Correzione piano temporale:** il piano segmentato ora include anche un eventuale vuoto iniziale da 0 al primo clip. Sono stati aggiunti test dedicati; il piano copre così l'intero intervallo temporale attivo, senza far partire implicitamente la riproduzione dal primo elemento.
+
+
+## Correzione CI — due test timeline
+
+- [x] Corretto il test del piano segmentato: le posizioni sorgente contenute in un segmento sono calcolate al suo inizio (2.000 ms nell'esempio), non al timestamp arbitrario usato per cercare il segmento (2.500 ms).
+- [x] Corretto il resolver: un clip di testo non supportato non deve far risultare coperta la traccia visiva. Un punto con soli clip testo viene ora classificato come vuoto visivo.
+- [ ] Nuova esecuzione CI richiesta dalla PR; il risultato è in attesa.
