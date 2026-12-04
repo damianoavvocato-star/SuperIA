@@ -891,7 +891,7 @@ internal fun selectAvailableHordeChatModels(raw: String, limit: Int = 5): List<S
     for (index in 0 until models.length()) {
         val card = models.optJSONObject(index) ?: continue
         val id = (card.opt("id") as? String)?.trim().orEmpty()
-        if (id.isBlank() || id.length > 256 || !seen.add(id)) continue
+        if (id.isBlank() || id.length > 256 || id in seen) continue
         val supported = card.optJSONArray("supported_parameters") ?: continue
         val supportedNames = (0 until supported.length()).mapNotNull { supported.optString(it).takeIf(String::isNotBlank) }.toSet()
         if ("max_tokens" !in supportedNames || "temperature" !in supportedNames) continue
@@ -900,6 +900,9 @@ internal fun selectAvailableHordeChatModels(raw: String, limit: Int = 5): List<S
         if (workers < 1) continue
         val queued = horde.optDouble("queued", Double.POSITIVE_INFINITY)
         val load = if (queued.isFinite() && queued >= 0.0) queued / workers else Double.POSITIVE_INFINITY
+        // Only an eligible card should reserve its ID: an earlier malformed/offline
+        // duplicate must not hide a later usable catalog entry with the same ID.
+        if (!seen.add(id)) continue
         candidates += Candidate(id, load)
     }
     val selected = candidates.sortedBy { it.load }.take(limit).map { it.id }
