@@ -81,4 +81,10 @@ Questi elementi restano la base. I media importati da MagicIAedit dovranno esser
 - [ ] Backup indipendente del repository sorgente verificato.
 - [ ] Repository sorgente eliminabile solo dopo completamento e autorizzazione finale.
 
-**Nessuna modifica è stata effettuata nel repository sorgente. Nessun APK è stato creato. La timeline è ora apribile dal menu + della chat e usa gli asset cifrati del workspace. Le durate iniziali sono segnaposto di 5 secondi perché i metadati attuali non registrano la durata reale; il progetto di editing non è ancora persistito. Non sono disponibili anteprima, rendering o esportazione.**
+- [x] Metadato opzionale `durationMs` aggiunto a `MediaAsset`; l'import tenta la lettura della durata audio/video con `MediaMetadataRetriever` prima della cifratura.
+- [x] Compatibilità dei metadati cifrati precedenti: l'assenza del campo durata viene interpretata come valore sconosciuto.
+- [x] Timeline aggiornata per usare la durata rilevata e calcolare gli offset in sequenza; durata non rilevata indicata esplicitamente come provvisoria, mentre le foto partono da 5 secondi modificabili.
+- [x] Test unitari aggiunti per durata assente, positiva, zero e negativa nel modello `MediaAsset`.
+- [ ] Esecuzione build/test Android e verifica su dispositivo ancora da effettuare.
+
+**Nessuna modifica è stata effettuata nel repository sorgente. Nessun APK è stato creato. La timeline è apribile dal menu + della chat e usa gli asset cifrati del workspace. La durata audio/video viene ora rilevata quando il formato e il provider Android lo consentono; se non è disponibile resta un segnaposto di 5 secondi chiaramente indicato. Le foto partono da 5 secondi modificabili. Il progetto di editing non è ancora persistito e non sono disponibili anteprima, rendering o esportazione.**
