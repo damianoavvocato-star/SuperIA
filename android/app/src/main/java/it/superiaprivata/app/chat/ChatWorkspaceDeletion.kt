@@ -36,6 +36,7 @@ internal object ChatWorkspaceDeletion {
         val history = ChatHistoryStore(appContext, workspaceId)
         history.load()
         history.loadProjectMemory()
+        history.loadEditorProject()
         val documents = LocalDocumentRepository(appContext, workspaceId)
         documents.list()
         val media = MediaWorkspaceRepository(appContext, workspaceId)
