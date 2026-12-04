@@ -34,6 +34,23 @@ class EditorTimelinePlaybackPlanTest {
     }
 
     @Test
+    fun delayedFirstClipCreatesLeadingGapFromTimelineZero() {
+        val project = project(
+            EditorTrack("v", "Video", EditorMediaKind.VIDEO, listOf(
+                clip("late", start = 2_500L, duration = 1_000L)
+            ))
+        )
+
+        val plan = EditorTimelinePlaybackPlan.build(project)
+
+        assertEquals(2_500L to 3_500L, plan.durationMs.let { plan.segments.last().startMs to it })
+        assertEquals(0L, plan.segments.first().startMs)
+        assertTrue(plan.segments.first().isVisualGap)
+        assertTrue(plan.segmentAt(1_000L)!!.activeClips.isEmpty())
+        assertEquals("late", plan.segmentAt(2_500L)!!.activeClips.single().clipId)
+    }
+
+    @Test
     fun overlappingClipsShareOneSegmentWithCorrectSourceOffsets() {
         val project = project(
             EditorTrack("v", "Video", EditorMediaKind.VIDEO, listOf(
