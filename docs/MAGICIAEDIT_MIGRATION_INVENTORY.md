@@ -108,3 +108,11 @@ Questi elementi restano la base. I media importati da MagicIAedit dovranno esser
 - [ ] La nuova anteprima deve ancora superare il workflow CI e una prova su dispositivo Android; i successi CI sopra citati riguardano il commit precedente.
 
 **Nota di sicurezza e capacità:** l'anteprima video è un singolo fotogramma, non un player. Per estrarre il fotogramma il file video viene temporaneamente decifrato nella cache privata; il file temporaneo viene eliminato al termine. Non vengono modificati o cancellati gli originali nella galleria.
+
+
+### Esito CI dell'anteprima — 4 dicembre 2026
+
+- Android fast checks [run 47431724107](https://github.com/damianoavvocato-star/SuperIA/actions/runs/47431724107): **SUCCESS** sul commit `3027fae43a5affb5fd6f5f39f5870c071d4b3c0b`. Il log riporta `BUILD SUCCESSFUL`; eseguiti `testDebugUnitTest` e `compileDebugAndroidTestKotlin`.
+- Backend tests [run 47431723775](https://github.com/damianoavvocato-star/SuperIA/actions/runs/47431723775): **SUCCESS**.
+- La compilazione dei test strumentali è riuscita, ma il workflow non li esegue su emulatore: non equivale ancora a una prova su telefono.
+- La nuova anteprima è quindi compilata e i test unitari del progetto sono passati in CI; resta necessaria la verifica visiva su un dispositivo Android.
