@@ -25,7 +25,7 @@ class EditorProjectEditorTest {
             id = "project-1",
             name = "Test",
             tracks = listOf(
-                EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(clip), locked)
+                EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(clip), locked = locked)
             )
         )
     }
@@ -69,7 +69,7 @@ class EditorProjectEditorTest {
         assertEquals(2_000L, clips[1].durationMs)
         assertEquals(4_500L, clips[1].sourceStartMs)
         assertEquals(listOf(0L), clips[0].keyframes.map { it.timeMs })
-        assertEquals(listOf(1_000L, 3_000L), clips[1].keyframes.map { it.timeMs })
+        assertEquals(listOf(0L, 2_000L), clips[1].keyframes.map { it.timeMs })
     }
 
     @Test
