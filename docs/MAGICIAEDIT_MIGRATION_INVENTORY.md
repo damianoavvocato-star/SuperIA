@@ -74,10 +74,11 @@ Questi elementi restano la base. I media importati da MagicIAedit dovranno esser
 - [ ] Licenza e diritti di riuso verificati.
 - [x] Operazioni timeline Kotlin aggiunte: spostamento, taglio inizio/fine, divisione, rimozione e cronologia annulla/ripristina.
 - [x] Test unitari per operazioni e cronologia aggiunti.
-- [x] Prima superficie Compose della timeline aggiunta (`EditorTimelineScreen`): tracce, clip selezionabili, durata, spostamento, taglio finale, divisione, eliminazione e undo/redo in memoria. È ancora un componente non collegato al flusso chat.
+- [x] Prima superficie Compose della timeline aggiunta (`EditorTimelineScreen`): tracce, clip selezionabili, durata, spostamento, taglio finale, divisione, eliminazione e undo/redo in memoria.
+- [x] Collegamento iniziale alla chat: l'azione «Apri editor media» legge gli asset cifrati del workspace e crea tracce video/foto e audio; gli import aggiornano l'elenco disponibile.
 - [x] Primo modulo Kotlin implementato (modello nativo progetto/tracce/clip, keyframe e grading).
 - [ ] Test SuperIA eseguiti (test unitari aggiunti per modello e operazioni; esecuzione CI non ancora rilevata).
 - [ ] Backup indipendente del repository sorgente verificato.
 - [ ] Repository sorgente eliminabile solo dopo completamento e autorizzazione finale.
 
-**Nessuna modifica è stata effettuata nel repository sorgente. Nessun APK è stato creato. La timeline Compose è stata aggiunta ma non è ancora collegata alla chat né al repository dei media. Non sono disponibili anteprima, rendering o esportazione.**
+**Nessuna modifica è stata effettuata nel repository sorgente. Nessun APK è stato creato. La timeline è ora apribile dal menu + della chat e usa gli asset cifrati del workspace. Le durate iniziali sono segnaposto di 5 secondi perché i metadati attuali non registrano la durata reale; il progetto di editing non è ancora persistito. Non sono disponibili anteprima, rendering o esportazione.**
