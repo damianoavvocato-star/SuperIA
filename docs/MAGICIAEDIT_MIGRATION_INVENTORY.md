@@ -1,0 +1,80 @@
+# MagicIAedit → SuperIA: inventario tecnico di migrazione
+
+Data verifica: 4 dicembre 2026  
+Repository sorgente: `damianoavvocato-star/editore-foto-video-ia`  
+Branch sorgente esaminato: `feature/magiciaedit-cloud-foundation`  
+PR sorgente: #1, aperta e Draft — “Add cloud MagicIAedit planning foundation”  
+Repository destinazione: `damianoavvocato-star/SuperIA`  
+Branch destinazione: `integration/magiciaedit-audit`
+
+## Esito sintetico
+
+L'inventario della PR sorgente comprende circa 140 percorsi tra backend Python, app Flutter, test, documentazione, workflow e branding. Il progetto sorgente è un prototipo Flutter multipiattaforma; SuperIA è un'app Android nativa Kotlin/Jetpack Compose. Non è quindi una migrazione binaria o una copia diretta: i modelli e i contratti indipendenti dalla UI possono essere adattati, mentre l'interfaccia e l'integrazione dei media devono essere riscritte per Android.
+
+Il README sorgente descrive esplicitamente rendering/export end-to-end, provider AI cloud, account e varie integrazioni come non completati o subordinati a configurazione. Il backend contiene più codice concreto del solo README, ma le sue funzioni non risultano collegate e collaudate end-to-end dall'interfaccia Flutter. Nessuna funzione va presentata all'utente come già disponibile in SuperIA solo perché esiste un contratto o un endpoint nel progetto sorgente.
+
+## Componenti e decisione
+
+| Area sorgente | Evidenza verificata | Decisione per SuperIA |
+|---|---|---|
+| Modello progetto e timeline (`editor_project.dart`) | Progetti JSON versionati; tracce e clip; trim, sorgente, transizioni, velocità, keyframe, colore; validazione campi e ID | **Adattare in Kotlin** come modello dati Android, con migrazioni schema e test. Non importare codice Dart. |
+| Operazioni editing e sessione | Move/trim/split, velocità, mute/lock, undo/redo e timeline UI Flutter | **Riscrivere/adattare** la logica pura in Kotlin; UI Compose solo dopo il modello e i test. |
+| Keyframe e grading | Interpolazione lineare clip-local; proprietà posizione, scala, rotazione, opacità; controlli colore persistiti | **Adattare** i modelli e gli algoritmi; il rendering effettivo va verificato separatamente. |
+| ProjectStore e ProjectMediaStore | Salvataggio progetti e copie media in cartelle private Flutter | **Sostituire con repository SuperIA**: usare MediaWorkspaceRepository già presente, cifratura e isolamento per chat; non creare una seconda libreria non cifrata. |
+| Renderer FFmpeg backend | Backend Python implementa sequenza immagini/video, tagli, transizioni, tracce audio, overlay, testo, correzioni colore, rotazione e preset container/codec | **Riutilizzabile solo come servizio server opzionale**, dopo revisione licenze FFmpeg/build, hardening, deploy e test end-to-end. Non è un renderer locale Android già integrato. |
+| Upload asset e job rendering | API FastAPI con upload, stato/progresso, cancellazione e download output; autenticazione bearer e ownership | **Adattare** solo se viene scelto e mantenuto un backend SuperIA; mai incorporare segreti nel client. |
+| MagicIAedit vision planner | Provider OpenAI-compatible HTTPS; analizza immagini e fotogrammi video e restituisce un piano JSON validato; fino a 20 media secondo limiti server | **Adattare come modulo opzionale di pianificazione**, non come generatore video. Richiede provider verificato, privacy, costi e disponibilità. Il provider non è configurato nel sorgente. |
+| AI processing contracts | Interfacce provider-neutral per background removal, enhancement, captions, scene detection e smart crop | **Adattare come interfacce**, collegando una funzione solo quando esiste un backend reale, testato e conforme al vincolo gratuito. |
+| Speech pipeline | Contratti per trascrizione/traduzione, validazione segmenti e generazione SRT/VTT; provider iniettato, nessun provider reale incluso | **Priorità alta da adattare** per sottotitoli/traduzione video. Mancano ancora provider, UI, sincronizzazione voce e rendering del doppiaggio. |
+| Audio extraction | Estrazione traccia audio via FFmpeg in WAV mono 16 kHz, con limiti e verifica file | **Adattare lato server** oppure valutare implementazione Android; richiede test su file reali. |
+| Studio video da testo/documenti/slide/avatar/foto parlante | Modelli e API per creare bozze e accodare job; capability endpoint dichiara diverse attività come planned | **Non dichiarare funzioni attive**. Riutilizzare i modelli come specifica futura, implementare una funzione alla volta. |
+| Studio queue/worker e provider | Coda persistente e worker; adapter Synthesia ufficiale per script/avatar/template. Il codice dichiara esplicitamente che l'adapter non è collegato alle route pubbliche; generazione a pagamento richiede opt-in | **Escludere Synthesia dalla rotazione gratuita** e non attivare paid mode. La coda e l'adapter sono solo riferimento architetturale finché non esiste un provider gratuito verificato. |
+| MagicLink | Riconoscimento/classificazione URL; estrazione contenuto, trascrizione, traduzione e doppiaggio dichiarati non disponibili | **Adattare solo il riconoscimento sicuro**. Non fare fetch arbitrario degli URL né promettere analisi del contenuto. |
+| Account, Premium, crediti, referral, billing | Backend e UI account, entitlement Premium, quote free/Premium, acquisti e referral | **Escludere da SuperIA**: incompatibili con il requisito di app interamente gratuita e senza abbonamenti/pagamenti interni. |
+| Team workspace e condivisione | API account-scoped e workspace | **Rimandare**; non necessario per l'esperienza chat semplice attuale. |
+| Branding Flutter | Asset e script branding specifici MagicIAedit | **Escludere**; mantenere nome, icona e identità SuperIA. |
+| Test e CI Flutter/Python | Numerosi test unitari/API e workflow; README indica che alcuni test non erano eseguiti nell'ambiente sorgente | **Trasferire/adattare i test pertinenti**; eseguire in CI SuperIA dopo porting. Non assumere che siano passati. |
+
+## Compatibilità con l'architettura SuperIA
+
+SuperIA dispone già di:
+- chat unica Compose e selettore allegati;
+- `MediaWorkspaceRepository` con archivio privato cifrato per workspace/chat;
+- importazione immagini/video, audio e “Tutti i file”;
+- cancellazione dei soli file creati dall'app per la chat eliminata.
+
+Questi elementi restano la base. I media importati da MagicIAedit dovranno essere collegati al workspace della chat, conservando gli originali sul dispositivo e senza duplicare o indebolire l'archivio cifrato esistente.
+
+## Vincoli e rischi verificati
+
+1. **Licenza:** il fetch del file root `LICENSE` sulla branch esaminata ha restituito 404. La licenza del codice sorgente non è quindi verificata da questo audit. Prima di copiare codice non banale, accertare titolarità e autorizzazione; fino ad allora preferire una reimplementazione indipendente basata sui comportamenti documentati.
+2. **Provider e costi:** il provider MagicIAedit richiede `MAGICIA_API_BASE_URL`, `MAGICIA_MODEL` e `MAGICIA_API_KEY` lato server. Il README dice che il provider è inattivo senza configurazione e richiede verifica di costi, conservazione dati e limiti. Non è dimostrato che sia gratuito.
+3. **Account e quote:** il backend sorgente richiede account per Studio e usa limiti diversi per piano gratuito/Premium. Questo sistema non va importato in SuperIA.
+4. **Rendering:** il renderer FFmpeg è codice concreto, ma l'app Flutter non lo collega end-to-end e la coda non è una coda worker distribuita. Per SuperIA servono deploy sicuro, storage, quote gratuite trasparenti, retention, test carico e controlli privacy.
+5. **Speech:** la pipeline prepara e valida trascrizioni/traduzioni e sottotitoli, ma non include un provider STT/traduzione/TTS. Il doppiaggio sincronizzato non è implementato.
+6. **Test:** il README sorgente dichiara che alcuni test non sono stati eseguiti nell'ambiente originale; questo inventario non equivale a una build o a test superati.
+
+## Ordine di migrazione raccomandato
+
+- **M1 — Modello editing Kotlin:** progetto/tracce/clip, validazione e JSON versionato, test unitari.
+- **M2 — Sessione editing:** move/trim/split, selezione, playhead e undo/redo.
+- **M3 — Timeline Compose essenziale:** innestata nel flusso chat, senza dashboard separata.
+- **M4 — Preview e rendering:** prima preview locale; poi valutare FFmpeg e export MP4 con test su device.
+- **M5 — Audio e sottotitoli:** estrazione audio, trascrizione, traduzione, SRT/VTT; provider gratuito verificato prima di attivare l'IA.
+- **M6 — MagicIAedit planner:** proposta automatica di montaggio, sempre rivedibile e modificabile dall'utente.
+- **M7 — Altri strumenti:** foto, effetti, keyframe, voce/doppiaggio e studio generativo, solo dopo provider e pipeline reali.
+
+## Stato della migrazione
+
+- [x] Branch di integrazione creato in SuperIA.
+- [x] Piano generale di migrazione registrato.
+- [x] Inventario PR sorgente e file modificati acquisito.
+- [x] README, dipendenze, backend, modelli, speech pipeline e adapter provider esaminati.
+- [x] Prima classificazione direct/adapt/rewrite/exclude completata.
+- [ ] Licenza e diritti di riuso verificati.
+- [ ] Primo modulo Kotlin implementato.
+- [ ] Test SuperIA eseguiti.
+- [ ] Backup indipendente del repository sorgente verificato.
+- [ ] Repository sorgente eliminabile solo dopo completamento e autorizzazione finale.
+
+**Nessuna modifica è stata effettuata nel repository sorgente. Nessun APK è stato creato. Nessuna funzione MagicIAedit è ancora stata trasferita nel codice eseguibile di SuperIA.**
