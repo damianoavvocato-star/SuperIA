@@ -268,6 +268,7 @@ fun AssistantChatPanel(
                         uris.map { uri -> repository.import(uri, MediaAssetSource.IMPORTED) }
                     }
                     if (selectedWorkspaceId == targetWorkspaceId) {
+                        mediaAssets = withContext(Dispatchers.IO) { repository.list() }
                         attachmentStatus = "${imported.size} contenuto/i multimediale/i salvato/i in modo cifrato in questa chat."
                     }
                 } catch (error: CancellationException) {
@@ -297,6 +298,7 @@ fun AssistantChatPanel(
                         uris.map { uri -> repository.import(uri, MediaAssetSource.PHOTO_PICKER) }
                     }
                     if (selectedWorkspaceId == targetWorkspaceId) {
+                        mediaAssets = withContext(Dispatchers.IO) { repository.list() }
                         attachmentStatus = "${imported.size} file audio salvato/i in modo cifrato in questa chat."
                     }
                 } catch (error: CancellationException) {
@@ -356,6 +358,7 @@ fun AssistantChatPanel(
                         }
                     }
                     if (selectedWorkspaceId == targetWorkspaceId) {
+                        mediaAssets = withContext(Dispatchers.IO) { mediaRepository.list() }
                         if (importedDocuments.isNotEmpty()) {
                             val newContext = "File allegati alla conversazione:\n" +
                                 importedDocuments.joinToString("\n\n")
