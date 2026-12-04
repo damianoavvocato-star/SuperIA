@@ -1,3 +1,11 @@
+## Avanzamento — Microfasi 68–69 (4 dicembre 2026)
+
+- M68: audit e roadmap multimodale documentati in `docs/MULTIMODAL_CAPABILITY_AUDIT_AND_ROADMAP_2026-12-04.md`; commit documento `acad524344789fd660e06d6a7f1dc3434166761f`. Audit conferma che Renderforest è solo un hub di link e che CameraX/Media3 non sono ancora integrati.
+- M69 avviata: aggiunto `MediaAsset.kt`, modello tipizzato per asset immagini/video/audio con ID, workspace proprietario, content URI, MIME, dimensione, origine, stato e timestamp; commit `bee44d1ad454b2ebaf26ab7acb7c0bdbcad1f315`.
+- Aggiunti test unitari per classificazione MIME, proprietà workspace/origine e rifiuto di URI filesystem, MIME non valido e dimensioni negative; commit `d3242dbfdc3e8ca4be9815351e665810fb96d333`.
+- CI sul commit test `d3242db`: Android fast checks `47348348201`, SuperIA Android tests `47348348129`, Backend tests `47348348102` risultano **queued** al momento di questo aggiornamento. Non dichiarare la microfase superata prima dei risultati.
+- Nessun APK creato; nessun provider AI multimediale attivato. Prossimo: verificare CI e implementare persistenza/cancellazione asset legata al workspace.
+
 ## Avvio — Microfase 68, audit multimodale e roadmap (4 dicembre 2026)
 
 - Verificato il repository `main` al commit base `158932d1fd29e1e81f051fcd072b3323127451a9`.
