@@ -66,7 +66,7 @@ object EditorTimelineResolver {
         }
         val hasActiveVisual = project.tracks
             .filter { it.kind == EditorMediaKind.VIDEO && !it.muted }
-            .any { track -> activeByTrack[track.id].orEmpty().isNotEmpty() }
+            .any { track -> activeByTrack[track.id].orEmpty().any { it.kind == EditorMediaKind.VIDEO || it.kind == EditorMediaKind.IMAGE } }
 
         return EditorTimelinePosition(
             positionMs = positionMs,
