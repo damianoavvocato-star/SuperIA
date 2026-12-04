@@ -181,6 +181,8 @@ fun AssistantChatPanel(
     var showTimelineEditor by rememberSaveable { mutableStateOf(false) }
     var mediaAssets by remember(selectedWorkspaceId) { mutableStateOf<List<MediaAsset>>(emptyList()) }
     var editorProject by remember(selectedWorkspaceId) { mutableStateOf<EditorProject?>(null) }
+    var editorSaveStatus by remember(selectedWorkspaceId) { mutableStateOf<String?>(null) }
+    val editorSaveMutex = remember(historyStore) { Mutex() }
     val onlineConfigured = pairedEndpoint.isNotBlank() && backendToken.isNotBlank()
     val workspaceDocumentContext = documentContext.takeIf {
         documentContextWorkspaceId == selectedWorkspaceId
@@ -193,7 +195,10 @@ fun AssistantChatPanel(
                 MediaWorkspaceRepository(context, selectedWorkspaceId).list()
             }
         }.getOrDefault(emptyList())
-        editorProject = null
+        editorProject = runCatching {
+            withContext(Dispatchers.IO) { historyStore.loadEditorProject() }
+        }.getOrNull()
+        editorSaveStatus = null
         showTimelineEditor = false
     }
 
@@ -413,6 +418,35 @@ fun AssistantChatPanel(
     }
 
 
+
+    if (showTimelineEditor && editorProject != null) {
+        EditorTimelineScreen(
+            initialProject = editorProject!!,
+            modifier = modifier.fillMaxSize(),
+            onProjectChanged = { updatedProject ->
+                editorProject = updatedProject
+                editorSaveStatus = "Salvataggio progetto editor…"
+                scope.launch {
+                    runCatching {
+                        editorSaveMutex.withLock {
+                            withContext(Dispatchers.IO) {
+                                historyStore.saveEditorProject(updatedProject)
+                            }
+                        }
+                    }.onSuccess {
+                        editorSaveStatus = "Progetto editor salvato in modo cifrato."
+                    }.onFailure { error ->
+                        editorSaveStatus = error.message ?: "Salvataggio progetto editor non riuscito."
+                    }
+                }
+            },
+            onClose = { showTimelineEditor = false }
+        )
+        editorSaveStatus?.let { status ->
+            Text(status, modifier = Modifier.padding(8.dp), style = MaterialTheme.typography.bodySmall)
+        }
+        return
+    }
 
     Card(
         modifier = modifier.fillMaxSize(),
@@ -1224,11 +1258,19 @@ fun AssistantChatPanel(
                                             )
                                         )
                                     }
-                                    editorProject = EditorProject(
+                                    val savedProject = withContext(Dispatchers.IO) {
+                                        historyStore.loadEditorProject()
+                                    }
+                                    editorProject = savedProject ?: EditorProject(
                                         id = "workspace-${selectedWorkspaceId}",
                                         name = activeWorkspace?.title ?: "Progetto SuperIA",
                                         tracks = tracks
-                                    )
+                                    ).also { initialProject ->
+                                        withContext(Dispatchers.IO) {
+                                            historyStore.saveEditorProject(initialProject)
+                                        }
+                                    }
+                                    editorSaveStatus = "Progetto editor salvato in modo cifrato."
                                     showTimelineEditor = true
                                 }
                             }
