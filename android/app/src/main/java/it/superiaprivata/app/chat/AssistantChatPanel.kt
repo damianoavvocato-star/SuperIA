@@ -182,6 +182,7 @@ fun AssistantChatPanel(
     var mediaAssets by remember(selectedWorkspaceId) { mutableStateOf<List<MediaAsset>>(emptyList()) }
     var editorProject by remember(selectedWorkspaceId) { mutableStateOf<EditorProject?>(null) }
     var editorSaveStatus by remember(selectedWorkspaceId) { mutableStateOf<String?>(null) }
+    var editorLoadError by remember(selectedWorkspaceId) { mutableStateOf<String?>(null) }
     val editorSaveMutex = remember(historyStore) { Mutex() }
     val onlineConfigured = pairedEndpoint.isNotBlank() && backendToken.isNotBlank()
     val workspaceDocumentContext = documentContext.takeIf {
@@ -195,10 +196,12 @@ fun AssistantChatPanel(
                 MediaWorkspaceRepository(context, selectedWorkspaceId).list()
             }
         }.getOrDefault(emptyList())
-        editorProject = runCatching {
+        val savedEditorResult = runCatching {
             withContext(Dispatchers.IO) { historyStore.loadEditorProject() }
-        }.getOrNull()
-        editorSaveStatus = null
+        }
+        editorProject = savedEditorResult.getOrNull()
+        editorLoadError = savedEditorResult.exceptionOrNull()?.message
+        editorSaveStatus = editorLoadError?.let { "Impossibile leggere il progetto editor: $it" }
         showTimelineEditor = false
     }
 
@@ -1258,9 +1261,15 @@ fun AssistantChatPanel(
                                             )
                                         )
                                     }
-                                    val savedProject = withContext(Dispatchers.IO) {
-                                        historyStore.loadEditorProject()
+                                    val savedProjectResult = runCatching {
+                                        withContext(Dispatchers.IO) { historyStore.loadEditorProject() }
                                     }
+                                    val savedProject = savedProjectResult.getOrElse { error ->
+                                        editorLoadError = error.message ?: "Archivio progetto non leggibile."
+                                        editorSaveStatus = "Progetto non caricato: archivio conservato senza sovrascriverlo."
+                                        return@launch
+                                    }
+                                    editorLoadError = null
                                     editorProject = savedProject ?: EditorProject(
                                         id = "workspace-${selectedWorkspaceId}",
                                         name = activeWorkspace?.title ?: "Progetto SuperIA",
