@@ -12,6 +12,7 @@ class FileFormatRegistryTest {
         assertTrue(FileFormatRegistry.isKnownExtension("progetto.kt"))
         assertTrue(FileFormatRegistry.isKnownExtension("archivio.7z"))
         assertTrue(FileFormatRegistry.isKnownExtension("video.mkv"))
+        assertTrue(FileFormatRegistry.isKnownExtension("Dockerfile"))
         assertFalse(FileFormatRegistry.isKnownExtension("sconosciuto.xyz"))
     }
 
