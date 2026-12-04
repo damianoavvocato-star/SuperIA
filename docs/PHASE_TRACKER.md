@@ -1,3 +1,11 @@
+## Aggiornamento — Microfase 69, verifica CI e piano di persistenza multimediale (4 dicembre 2026)
+
+- Verifica del commit test `d3242dbfdc3e8ca4be9815351e665810fb96d333`: Android fast checks `47348348201` **success**; Backend tests `47348348102` **success**; SuperIA Android tests `47348348129` ancora **in_progress** al momento del controllo.
+- Ispezionati `ChatWorkspaceStore`, `ChatHistoryStore`, `ChatWorkspaceDeletion` e `LocalDocumentRepository`: l'app usa già archivi cifrati per workspace e cancellazione fail-closed con preflight; l'indice viene rimosso solo dopo la pulizia dei dati.
+- La persistenza multimediale dovrà seguire lo stesso isolamento UUID e lo stesso principio fail-closed. Gli URI originali selezionati dall'utente non saranno cancellati; la rimozione riguarderà soltanto copie app-private verificate e associate al workspace.
+- Ricerca ufficiale Android: Photo Picker supporta selezione singola/multipla di immagini e video senza permessi ampi; Media3 Transformer supporta trimming, crop, rotazione, effetti ed export. Riferimenti: https://developer.android.com/training/data-storage/shared/photo-picker e https://developer.android.com/media/implement/editing-app.
+- Nessun APK creato e nessun provider cloud multimediale attivato. M69 resta in lavorazione fino al completamento della persistenza, integrazione nella cancellazione e test Android verdi.
+
 ## Avanzamento — Microfasi 68–69 (4 dicembre 2026)
 
 - M68: audit e roadmap multimodale documentati in `docs/MULTIMODAL_CAPABILITY_AUDIT_AND_ROADMAP_2026-12-04.md`; commit documento `acad524344789fd660e06d6a7f1dc3434166761f`. Audit conferma che Renderforest è solo un hub di link e che CameraX/Media3 non sono ancora integrati.
