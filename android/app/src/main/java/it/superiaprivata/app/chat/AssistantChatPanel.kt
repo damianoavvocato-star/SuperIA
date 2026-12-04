@@ -53,7 +53,14 @@ import it.superiaprivata.app.documents.DocumentTextExtractor
 import it.superiaprivata.app.documents.LocalDocumentContextBuilder
 import it.superiaprivata.app.documents.LocalDocumentRepository
 import it.superiaprivata.app.multimedia.MediaAssetSource
+import it.superiaprivata.app.multimedia.MediaAsset
+import it.superiaprivata.app.multimedia.MediaKind
 import it.superiaprivata.app.multimedia.MediaWorkspaceRepository
+import it.superiaprivata.app.editor.EditorClip
+import it.superiaprivata.app.editor.EditorMediaKind
+import it.superiaprivata.app.editor.EditorProject
+import it.superiaprivata.app.editor.EditorTrack
+import it.superiaprivata.app.editor.EditorTimelineScreen
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Dispatchers
@@ -171,11 +178,24 @@ fun AssistantChatPanel(
     var pendingDocumentWorkspaceId by remember { mutableStateOf<String?>(null) }
     var pendingMediaWorkspaceId by remember { mutableStateOf<String?>(null) }
     var showAttachmentMenu by remember { mutableStateOf(false) }
+    var showTimelineEditor by rememberSaveable { mutableStateOf(false) }
+    var mediaAssets by remember(selectedWorkspaceId) { mutableStateOf<List<MediaAsset>>(emptyList()) }
+    var editorProject by remember(selectedWorkspaceId) { mutableStateOf<EditorProject?>(null) }
     val onlineConfigured = pairedEndpoint.isNotBlank() && backendToken.isNotBlank()
     val workspaceDocumentContext = documentContext.takeIf {
         documentContextWorkspaceId == selectedWorkspaceId
     }
     val messageListState = rememberLazyListState()
+
+    LaunchedEffect(selectedWorkspaceId) {
+        mediaAssets = runCatching {
+            withContext(Dispatchers.IO) {
+                MediaWorkspaceRepository(context, selectedWorkspaceId).list()
+            }
+        }.getOrDefault(emptyList())
+        editorProject = null
+        showTimelineEditor = false
+    }
 
     LaunchedEffect(messages.size, messages.lastOrNull()?.text) {
         if (messages.isNotEmpty()) messageListState.animateScrollToItem(messages.lastIndex)
@@ -1126,6 +1146,13 @@ fun AssistantChatPanel(
             }
 
             attachmentStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+            if (mediaAssets.isNotEmpty()) {
+                Text(
+                    "${mediaAssets.count { it.mediaKind != MediaKind.OTHER }} media disponibili per l'editor",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -1142,6 +1169,63 @@ fun AssistantChatPanel(
                         expanded = showAttachmentMenu,
                         onDismissRequest = { showAttachmentMenu = false }
                     ) {
+                        DropdownMenuItem(
+                            text = { Text("Apri editor media") },
+                            enabled = !importingDocument && mediaAssets.any { it.mediaKind != MediaKind.OTHER },
+                            onClick = {
+                                showAttachmentMenu = false
+                                scope.launch {
+                                    val loaded = withContext(Dispatchers.IO) {
+                                        MediaWorkspaceRepository(context, selectedWorkspaceId).list()
+                                    }
+                                    mediaAssets = loaded
+                                    val visual = loaded.filter { it.mediaKind == MediaKind.VIDEO || it.mediaKind == MediaKind.IMAGE }
+                                    val audio = loaded.filter { it.mediaKind == MediaKind.AUDIO }
+                                    val tracks = buildList {
+                                        if (visual.isNotEmpty()) add(
+                                            EditorTrack(
+                                                id = "visual-track",
+                                                name = "Video e foto",
+                                                kind = EditorMediaKind.VIDEO,
+                                                clips = visual.mapIndexed { index, asset ->
+                                                    EditorClip(
+                                                        id = "asset-${asset.id}",
+                                                        assetId = asset.id,
+                                                        kind = if (asset.mediaKind == MediaKind.VIDEO) EditorMediaKind.VIDEO else EditorMediaKind.IMAGE,
+                                                        startMs = index * 5_000L,
+                                                        durationMs = 5_000L,
+                                                        title = if (asset.mediaKind == MediaKind.VIDEO) "Video ${index + 1}" else "Foto ${index + 1}"
+                                                    )
+                                                }
+                                            )
+                                        )
+                                        if (audio.isNotEmpty()) add(
+                                            EditorTrack(
+                                                id = "audio-track",
+                                                name = "Audio",
+                                                kind = EditorMediaKind.AUDIO,
+                                                clips = audio.mapIndexed { index, asset ->
+                                                    EditorClip(
+                                                        id = "asset-${asset.id}",
+                                                        assetId = asset.id,
+                                                        kind = EditorMediaKind.AUDIO,
+                                                        startMs = index * 5_000L,
+                                                        durationMs = 5_000L,
+                                                        title = "Audio ${index + 1}"
+                                                    )
+                                                }
+                                            )
+                                        )
+                                    }
+                                    editorProject = EditorProject(
+                                        id = "workspace-${selectedWorkspaceId}",
+                                        name = activeWorkspace?.title ?: "Progetto SuperIA",
+                                        tracks = tracks
+                                    )
+                                    showTimelineEditor = true
+                                }
+                            }
+                        )
                         DropdownMenuItem(text = { Text("Foto e video") }, onClick = {
                             showAttachmentMenu = false
                             pendingMediaWorkspaceId = selectedWorkspaceId
