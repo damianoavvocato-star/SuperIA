@@ -85,6 +85,12 @@ Questi elementi restano la base. I media importati da MagicIAedit dovranno esser
 - [x] Compatibilità dei metadati cifrati precedenti: l'assenza del campo durata viene interpretata come valore sconosciuto.
 - [x] Timeline aggiornata per usare la durata rilevata e calcolare gli offset in sequenza; durata non rilevata indicata esplicitamente come provvisoria, mentre le foto partono da 5 secondi modificabili.
 - [x] Test unitari aggiunti per durata assente, positiva, zero e negativa nel modello `MediaAsset`.
+- [x] Progetto editor serializzato con schema versionato e salvato in archivio AES-GCM separato per ogni workspace chat, con `AtomicFile`.
+- [x] Apertura editor: carica il progetto salvato; se assente crea e salva la prima timeline dagli asset cifrati disponibili.
+- [x] Autosalvataggio dopo ogni modifica, inclusi annulla/ripeti; il salvataggio è serializzato per evitare sovrascritture concorrenti.
+- [x] Cancellazione chat: `ChatHistoryStore.deleteWorkspaceData()` elimina anche il file progetto editor e il relativo backup AtomicFile.
+- [x] Test strumentali aggiunti per cifratura a riposo, isolamento tra workspace, recupero progetto e cancellazione.
+- [x] Test strumentali Android per round-trip del codec JSON e rifiuto di schema non supportati.
 - [ ] Esecuzione build/test Android e verifica su dispositivo ancora da effettuare.
 
-**Nessuna modifica è stata effettuata nel repository sorgente. Nessun APK è stato creato. La timeline è apribile dal menu + della chat e usa gli asset cifrati del workspace. La durata audio/video viene ora rilevata quando il formato e il provider Android lo consentono; se non è disponibile resta un segnaposto di 5 secondi chiaramente indicato. Le foto partono da 5 secondi modificabili. Il progetto di editing non è ancora persistito e non sono disponibili anteprima, rendering o esportazione.**
+**Nessuna modifica è stata effettuata nel repository sorgente. Nessun APK è stato creato. La timeline è apribile dal menu + della chat e usa gli asset cifrati del workspace. La durata audio/video viene rilevata quando Android riesce a decodificarla; altrimenti resta un segnaposto dichiarato. Il progetto editor è ora salvato e ripristinato in forma cifrata per singola chat, con autosalvataggio delle modifiche e cancellazione insieme alla chat. Anteprima, rendering ed esportazione non sono ancora disponibili.**
