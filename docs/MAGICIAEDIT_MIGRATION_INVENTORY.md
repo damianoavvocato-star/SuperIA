@@ -95,3 +95,16 @@ Questi elementi restano la base. I media importati da MagicIAedit dovranno esser
 - [ ] Esecuzione build/test Android e verifica su dispositivo ancora da effettuare.
 
 **Nessuna modifica è stata effettuata nel repository sorgente. Nessun APK è stato creato. La timeline è apribile dal menu + della chat e usa gli asset cifrati del workspace. La durata audio/video viene rilevata quando Android riesce a decodificarla; altrimenti resta un segnaposto dichiarato. Il progetto editor è ora salvato e ripristinato in forma cifrata per singola chat, con autosalvataggio delle modifiche e cancellazione insieme alla chat. Anteprima, rendering ed esportazione non sono ancora disponibili.**
+
+
+## Aggiornamento 4 dicembre 2026 — anteprima media nell'editor
+
+- [x] Verificati i workflow CI sul commit precedente: test unitari Android **success** e test backend **success** (run Android `47430700302`, backend `47430700311`).
+- [x] Aggiunto `EditorMediaPreview`: quando si seleziona una clip, mostra l'immagine o il primo fotogramma del video associato all'asset della chat.
+- [x] L'anteprima legge esclusivamente la copia AES-GCM cifrata del workspace; la decodifica avviene dopo aver letto il flusso fino alla fine, così da verificare il tag di autenticazione.
+- [x] I file temporanei in chiaro usati per la decodifica vengono creati nella cache privata dell'app e rimossi in un blocco `finally`.
+- [x] Collegato l'elenco degli asset della chat alla timeline dell'editor.
+- [ ] Riproduzione video/audio, scrubbing, preview composita della timeline, rendering ed export MP4 restano da implementare.
+- [ ] La nuova anteprima deve ancora superare il workflow CI e una prova su dispositivo Android; i successi CI sopra citati riguardano il commit precedente.
+
+**Nota di sicurezza e capacità:** l'anteprima video è un singolo fotogramma, non un player. Per estrarre il fotogramma il file video viene temporaneamente decifrato nella cache privata; il file temporaneo viene eliminato al termine. Non vengono modificati o cancellati gli originali nella galleria.
