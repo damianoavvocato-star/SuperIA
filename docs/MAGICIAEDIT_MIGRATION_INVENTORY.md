@@ -131,3 +131,16 @@ Questi elementi restano la base. I media importati da MagicIAedit dovranno esser
 - [ ] Il lettore riproduce un singolo asset selezionato: non è ancora una preview sincronizzata dell'intera timeline e non esporta MP4.
 
 **Nota:** la riproduzione richiede spazio temporaneo nella cache privata sufficiente per una copia decifrata del media. Se il dispositivo non ha spazio o il formato/codec non è supportato da Android/Media3, il player mostra un errore e non modifica il file cifrato originale.
+
+
+## Microfase — anteprima concatenata multi-video
+
+- [x] Aggiunto `EditorTimelineVideoSequence`: raccoglie i clip video delle tracce visive non silenziate, li ordina per posizione temporale e prepara una playlist Media3.
+- [x] La preview usa i file appartenenti al workspace della chat e decifra ciascun video in cache privata, leggendo fino a EOF per verificare AES-GCM prima della riproduzione.
+- [x] Aggiunti controlli Media3 per riprodurre in sequenza i video selezionati.
+- [x] Gestita la cancellazione delle copie temporanee in caso di errore, annullamento della preparazione o uscita dalla schermata.
+- [x] Collegata la preview concatenata alla schermata timeline.
+- [ ] Questa prima sequenza concatena solo video: non rispetta ancora i vuoti temporali, sovrapposizioni, transizioni, velocità, keyframe, foto o tracce audio separate. Non è il rendering finale e non genera MP4.
+- [ ] CI e prova su dispositivo per questa microfase ancora da completare.
+
+**Limiti e risorse:** i video vengono temporaneamente decifrati nella cache privata, quindi lo spazio libero richiesto può avvicinarsi alla dimensione complessiva dei video inclusi. Se un formato/codec non è supportato da Media3/Android o la cache è insufficiente, la preview segnala l'errore e conserva gli originali cifrati.
