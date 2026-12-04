@@ -51,19 +51,22 @@ fun EditorMediaPreview(
         if (asset == null) {
             status = "Seleziona una clip per vedere l'anteprima."
         } else {
-            val result = runCatching {
-                withContext(Dispatchers.IO) { decodePreview(context, asset) }
-            }
-            bitmap = result.getOrNull()
-            status = when {
-                result.isFailure -> "Anteprima non disponibile: ${result.exceptionOrNull()?.message ?: "file non leggibile"}"
-                bitmap != null -> if (asset.mimeType.startsWith("video/")) {
-                    "Fotogramma di anteprima · riproduzione video non ancora disponibile"
-                } else {
-                    "Anteprima immagine"
+            if (asset.mimeType.startsWith("image/")) {
+                val result = runCatching {
+                    withContext(Dispatchers.IO) { decodePreview(context, asset) }
                 }
-                asset.mimeType.startsWith("audio/") -> "File audio selezionato · riproduzione audio in preparazione"
-                else -> "Formato archiviato; anteprima non ancora supportata"
+                bitmap = result.getOrNull()
+                status = when {
+                    result.isFailure -> "Anteprima non disponibile: ${result.exceptionOrNull()?.message ?: "file non leggibile"}"
+                    bitmap != null -> "Anteprima immagine"
+                    else -> "Formato immagine non supportato"
+                }
+            } else {
+                status = if (asset.mimeType.startsWith("video/") || asset.mimeType.startsWith("audio/")) {
+                    "Il lettore multimediale è disponibile qui sotto."
+                } else {
+                    "Formato archiviato; anteprima non ancora supportata"
+                }
             }
         }
     }
@@ -77,6 +80,9 @@ fun EditorMediaPreview(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text("ANTEPRIMA", style = MaterialTheme.typography.labelLarge)
+            if (asset?.mimeType?.startsWith("video/") == true || asset?.mimeType?.startsWith("audio/") == true) {
+                EditorMediaPlayer(asset = asset)
+            }
             bitmap?.let {
                 Image(
                     bitmap = it.asImageBitmap(),
@@ -101,7 +107,6 @@ private fun decodePreview(context: Context, asset: MediaAsset): Bitmap? {
     val repository = MediaWorkspaceRepository(context, asset.workspaceId)
     return when {
         asset.mimeType.startsWith("image/") -> decodeImage(context, repository, asset)
-        asset.mimeType.startsWith("video/") -> decodeVideo(context, repository, asset)
         else -> null
     }
 }
@@ -121,23 +126,6 @@ private fun decodeImage(context: Context, repository: MediaWorkspaceRepository, 
         val options = BitmapFactory.Options().apply { inSampleSize = sample }
         BitmapFactory.decodeFile(temporary.absolutePath, options)
     } finally {
-        runCatching { temporary.delete() }
-    }
-}
-
-private fun decodeVideo(context: Context, repository: MediaWorkspaceRepository, asset: MediaAsset): Bitmap? {
-    val temporary = File.createTempFile("superia-preview-", ".media", context.cacheDir)
-    val retriever = MediaMetadataRetriever()
-    return try {
-        repository.openDecrypted(asset.id).use { input ->
-            temporary.outputStream().use { output ->
-                input.copyTo(output, DEFAULT_BUFFER_SIZE)
-            }
-        }
-        retriever.setDataSource(temporary.absolutePath)
-        retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-    } finally {
-        runCatching { retriever.release() }
         runCatching { temporary.delete() }
     }
 }
