@@ -155,3 +155,17 @@ Questi elementi restano la base. I media importati da MagicIAedit dovranno esser
 - [x] Rilevati i vuoti della traccia visiva; le tracce silenziate non partecipano alla risoluzione.
 - [x] Aggiunti test unitari per velocità, intervalli vuoti, sovrapposizioni, tracce silenziate, immagini e timestamp non validi.
 - [ ] Il resolver è logica di base testabile, non ancora collegata a un renderer sincronizzato. La preview Media3 rimane una semplice playlist video.
+
+
+## Microfase — piano di riproduzione segmentato
+
+- [x] Aggiunto `EditorTimelinePlaybackPlan`, che suddivide la timeline in intervalli contigui usando tutti i confini di inizio/fine dei clip non silenziati.
+- [x] Ogni segmento conserva i clip attivi raggruppati per traccia, le posizioni iniziali nel sorgente già calcolate con velocità e trim, e l'indicazione di eventuali vuoti visivi.
+- [x] Gestiti intervalli semiaperti: al confine tra due clip adiacenti il segmento successivo contiene solo il nuovo clip.
+- [x] Le sovrapposizioni restano esplicite nello stesso segmento, così un futuro renderer potrà comporle senza perdere informazioni.
+- [x] Le tracce silenziate non creano segmenti né estendono la durata del piano.
+- [x] Aggiunti test unitari per segmentazione, vuoti, sovrapposizioni, offset sorgente/velocità, confini adiacenti, tracce silenziate e progetto vuoto.
+- [ ] Piano non ancora collegato a Media3: non esegue seeking, compositing, mixing audio o rendering. La preview esistente resta una playlist provvisoria di video.
+- [ ] I nuovi test richiedono ancora esecuzione CI e prova su dispositivo; non sono dichiarati superati.
+
+**Nota CI:** il workflow Android è configurato per `pull_request` e per `push` su `main` soltanto. I commit diretti alla branch di integrazione non attivano il trigger push; l'esecuzione deve arrivare dal workflow della PR o essere avviata con un meccanismo supportato. Nessun esito CI viene presunto.
