@@ -144,3 +144,14 @@ Questi elementi restano la base. I media importati da MagicIAedit dovranno esser
 - [ ] CI e prova su dispositivo per questa microfase ancora da completare.
 
 **Limiti e risorse:** i video vengono temporaneamente decifrati nella cache privata, quindi lo spazio libero richiesto può avvicinarsi alla dimensione complessiva dei video inclusi. Se un formato/codec non è supportato da Media3/Android o la cache è insufficiente, la preview segnala l'errore e conserva gli originali cifrati.
+
+
+## Microfase — risoluzione temporale della timeline
+
+- [x] Aggiunto `EditorTimelineResolver`, che dato un timestamp individua tutti i clip attivi su ogni traccia non silenziata.
+- [x] Gli intervalli sono semiaperti `[inizio, fine)`, evitando che due clip adiacenti risultino attive entrambe sul fotogramma di confine.
+- [x] Calcolata la posizione nel sorgente tenendo conto di `sourceStartMs` e della velocità del clip.
+- [x] Le sovrapposizioni sono conservate come clip simultaneamente attivi; il resolver non decide ancora come comporli.
+- [x] Rilevati i vuoti della traccia visiva; le tracce silenziate non partecipano alla risoluzione.
+- [x] Aggiunti test unitari per velocità, intervalli vuoti, sovrapposizioni, tracce silenziate, immagini e timestamp non validi.
+- [ ] Il resolver è logica di base testabile, non ancora collegata a un renderer sincronizzato. La preview Media3 rimane una semplice playlist video.
