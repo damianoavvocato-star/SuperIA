@@ -80,7 +80,7 @@ object ChatPromptBuilder {
         val boundedHistoryReversed = mutableListOf<ChatPromptMessage>()
         for ((index, line) in selectedHistory.withIndex().reversed()) {
             val remainingMessages = selectedHistory.size - index
-            val minimumOverhead = 12 * remainingMessages
+            val minimumOverhead = 16 * remainingMessages
             if (historyBudget <= minimumOverhead) break
             val role = if (line.role == "assistant") "assistant" else "user"
             // Share the remaining budget across the messages still to be included,
@@ -95,11 +95,11 @@ object ChatPromptBuilder {
             }
             if (content.isNotBlank()) {
                 boundedHistoryReversed += ChatPromptMessage(role, content)
-                historyBudget -= content.length + 12
+                historyBudget -= content.length + 16
             }
         }
         val boundedHistory = boundedHistoryReversed.asReversed()
-        val historyCost = boundedHistory.sumOf { it.content.length + 12 }
+        val historyCost = boundedHistory.sumOf { it.content.length + 16 }
         var contextBudget = (remainingAfterPrompt - historyCost).coerceAtLeast(0)
 
         // Only use what remains after the latest conversation turns have been retained.
