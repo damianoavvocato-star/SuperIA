@@ -65,7 +65,8 @@ class EditorTimelinePlaybackPlanTest {
         assertEquals(2_000L, overlap.startMs)
         assertEquals(3_000L, overlap.endMs)
         assertEquals(listOf("a", "b"), overlap.activeClips.map { it.clipId })
-        assertEquals(listOf(5_100L, 1_000L), overlap.activeClips.map { it.sourcePositionMs })
+        // Positions are resolved at the segment start (2,000 ms), not at the lookup point (2,500 ms).
+        assertEquals(listOf(4_100L, 500L), overlap.activeClips.map { it.sourcePositionMs })
     }
 
     @Test
