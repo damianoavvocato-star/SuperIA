@@ -38,11 +38,35 @@ class EditorCompositionExporter(context: Context) {
 
         val requiredClips = plan.visualClips + plan.audioClips
         val requiredAssets = requiredClips.map { clip ->
-            clip to (assets.firstOrNull { it.id == clip.assetId }
-                ?: error("File originale non trovato nell'archivio della chat."))
+            val matches = assets.filter { it.id == clip.assetId }
+            require(matches.size == 1) {
+                if (matches.isEmpty()) "File originale non trovato nell'archivio della chat."
+                else "Archivio non valido: ID del file duplicato."
+            }
+            clip to matches.single()
         }
         require(requiredAssets.all { (_, asset) -> asset.state == MediaAssetState.READY }) {
             "Uno o più file non sono ancora pronti per l'esportazione."
+        }
+        requiredAssets.forEach { (clip, asset) ->
+            when (clip.kind) {
+                EditorMediaKind.VIDEO -> require(asset.mimeType.startsWith("video/")) {
+                    "Il clip video non corrisponde a un file video."
+                }
+                EditorMediaKind.IMAGE -> require(asset.mimeType.startsWith("image/")) {
+                    "Il clip immagine non corrisponde a un'immagine."
+                }
+                EditorMediaKind.AUDIO -> require(
+                    asset.mimeType.startsWith("audio/") || asset.mimeType.startsWith("video/")
+                ) { "La traccia audio non contiene un formato audio riconosciuto." }
+                else -> error("Tipo di clip non supportato nell'esportazione.")
+            }
+            val sourceEnd = Math.addExact(clip.sourceStartMs, clip.durationMs)
+            asset.durationMs?.let { actual ->
+                require(sourceEnd <= actual) {
+                    "Il taglio supera la durata del file originale."
+                }
+            }
         }
         val workspaceIds = requiredAssets.map { it.second.workspaceId }.distinct()
         require(workspaceIds.size == 1) { "La composizione deve usare file della stessa chat." }
