@@ -49,15 +49,16 @@ class EditorCompositionExporter(context: Context) {
             "Uno o più file non sono ancora pronti per l'esportazione."
         }
         requiredAssets.forEach { (clip, asset) ->
+            val mime = normalizeEditorMimeType(asset.mimeType)
             when (clip.kind) {
-                EditorMediaKind.VIDEO -> require(asset.mimeType.startsWith("video/")) {
+                EditorMediaKind.VIDEO -> require(mime.startsWith("video/")) {
                     "Il clip video non corrisponde a un file video."
                 }
-                EditorMediaKind.IMAGE -> require(asset.mimeType.startsWith("image/")) {
+                EditorMediaKind.IMAGE -> require(mime.startsWith("image/")) {
                     "Il clip immagine non corrisponde a un'immagine."
                 }
                 EditorMediaKind.AUDIO -> require(
-                    asset.mimeType.startsWith("audio/") || asset.mimeType.startsWith("video/")
+                    mime.startsWith("audio/") || mime.startsWith("video/")
                 ) { "La traccia audio non contiene un formato audio riconosciuto." }
                 else -> error("Tipo di clip non supportato nell'esportazione.")
             }
