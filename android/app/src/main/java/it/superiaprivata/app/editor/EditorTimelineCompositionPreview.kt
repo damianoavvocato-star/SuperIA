@@ -32,7 +32,6 @@ import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import it.superiaprivata.app.multimedia.MediaAsset
-import it.superiaprivata.app.multimedia.MediaAssetState
 import it.superiaprivata.app.multimedia.MediaWorkspaceRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -82,28 +81,13 @@ fun EditorTimelineCompositionPreview(
         try {
             val filesByAsset = withContext(Dispatchers.IO) {
                 val clips = plan.visualClips + plan.audioClips
-                val assets = clips.map { clip ->
-                    val matches = mediaAssets.filter { it.id == clip.assetId }
-                    require(matches.size == 1) {
-                        if (matches.isEmpty()) "File originale non trovato nell'archivio della chat."
-                        else "Identificativo asset duplicato: anteprima bloccata per sicurezza."
-                    }
-                    clip to matches.single()
-                }
-                require(assets.all { (_, asset) -> asset.state == MediaAssetState.READY }) {
-                    "Uno o più file non sono ancora pronti per l'anteprima."
-                }
-                require(assets.map { it.second.workspaceId }.distinct().size == 1) {
-                    "La composizione può usare soltanto file della stessa chat."
-                }
+                val assetsByClip = EditorMediaAssetPreflight.resolve(clips, mediaAssets)
                 val result = linkedMapOf<String, File>()
-                assets.forEach { (_, asset) ->
+                assetsByClip.values.distinctBy { it.id }.forEach { asset ->
                     currentCoroutineContext().ensureActive()
-                    if (asset.id !in result) {
-                        val file = decryptAssetToCache(context, asset)
-                        created += file
-                        result[asset.id] = file
-                    }
+                    val file = decryptAssetToCache(context, asset)
+                    created += file
+                    result[asset.id] = file
                 }
                 result
             }
@@ -168,45 +152,16 @@ internal fun buildMedia3Composition(
     assets: List<MediaAsset>,
     files: Map<String, File>
 ): Composition {
-    val requiredClips = plan.visualClips + plan.audioClips
-    val referencedAssets = requiredClips.map { clip ->
-        val matches = assets.filter { it.id == clip.assetId }
-        require(matches.size == 1) {
-            if (matches.isEmpty()) "Asset non trovato nell'archivio della chat."
-            else "Identificativo asset duplicato: anteprima bloccata per sicurezza."
-        }
-        clip to matches.single()
-    }
-    require(referencedAssets.all { (_, asset) -> asset.state == MediaAssetState.READY }) {
-        "Uno o più file non sono ancora pronti per l'anteprima o l'esportazione."
-    }
-    require(referencedAssets.map { it.second.workspaceId }.distinct().size == 1) {
-        "La composizione può usare soltanto file della stessa chat."
-    }
+    val assetsByClip = EditorMediaAssetPreflight.resolve(
+        plan.visualClips + plan.audioClips,
+        assets
+    )
 
     fun editedItem(clip: EditorClip, audioOnly: Boolean): EditedMediaItem {
-        val asset = referencedAssets.firstOrNull { it.first.id == clip.id }?.second
-            ?: error("Asset non trovato.")
+        val asset = assetsByClip[clip.id] ?: error("Asset non trovato.")
         val file = files[asset.id] ?: error("Copia temporanea non disponibile.")
         require(file.isFile && file.length() > 0L) {
             "La copia temporanea del file è assente o vuota."
-        }
-        val mime = normalizeEditorMimeType(asset.mimeType)
-        if (audioOnly && !mime.startsWith("audio/") && !mime.startsWith("video/")) {
-            error("Il file della traccia audio non contiene un formato audio riconosciuto.")
-        }
-        if (!audioOnly && clip.kind == EditorMediaKind.VIDEO && !mime.startsWith("video/")) {
-            error("Un clip video non punta a un file video.")
-        }
-        if (!audioOnly && clip.kind == EditorMediaKind.IMAGE && !mime.startsWith("image/")) {
-            error("Un clip immagine non punta a un'immagine.")
-        }
-        if (!audioOnly && clip.kind == EditorMediaKind.AUDIO) {
-            error("Una traccia audio non può essere usata come clip visiva.")
-        }
-        val sourceEnd = Math.addExact(clip.sourceStartMs, clip.durationMs)
-        asset.durationMs?.let { actual ->
-            require(sourceEnd <= actual) { "Il taglio supera la durata del file originale." }
         }
         val mediaBuilder = MediaItem.Builder()
             .setMediaId(clip.id)
