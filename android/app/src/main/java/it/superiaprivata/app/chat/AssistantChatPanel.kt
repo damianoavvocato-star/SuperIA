@@ -1327,63 +1327,86 @@ fun AssistantChatPanel(
                     onClick = {
                         val request = draft.trim()
                         if (request.isNotEmpty()) {
-                            val contextHistory = messages.toList()
-                            val userLine = ChatLine(
-                                nextChatLineId(messages.map { it.id }, System.nanoTime()), request, "user",
-                                pending = true,
-                                requestId = java.util.UUID.randomUUID().toString()
-                            )
-                            messages.add(userLine)
-                            draft = ""
-                            scope.launch {
-                                generating = true
-                                generationError = null
-                                val streamPersister = StreamHistoryPersister(historyStore, scope)
-                                try {
-                                    persistChatHistory(historyStore, messages)
-                                    storageError = null
-                                    val messagesWithHistory = buildRequestMessages(contextHistory, request, workspaceDocumentContext)
-                                    val payloadPendingIndex = messages.indexOfFirst { it.id == userLine.id }
-                                    if (payloadPendingIndex >= 0) {
-                                        messages[payloadPendingIndex] = userLine.copy(requestMessages = messagesWithHistory)
-                                        // Store the exact encrypted request before any provider/network activity.
-                                        persistChatHistory(historyStore, messages)
-                                    }
-                                    val assistantLine = ChatLine(nextChatLineId(messages.map { it.id }, System.nanoTime()), "", "assistant")
-                                    messages.add(assistantLine)
-                                    // Save the user pending state and assistant placeholder before network I/O.
-                                    persistChatHistory(historyStore, messages)
-                                    val onChatDelta: suspend (String) -> Unit = { piece ->
-                                        val index = messages.indexOfFirst { it.id == assistantLine.id }
-                                        if (index >= 0) {
-                                            messages[index] = messages[index].copy(text = messages[index].text + piece)
-                                            streamPersister.onDelta(messages.toList())
+                            val capability = ChatCapabilityRouter.route(request)
+                            if (capability != ChatCapability.NONE) {
+                                val userLine = ChatLine(nextChatLineId(messages.map { it.id }, System.nanoTime()), request, "user")
+                                val response = when (capability) {
+                                    ChatCapability.VIDEO_MONTAGE -> if (mediaAssets.none { it.mediaKind == MediaKind.IMAGE || it.mediaKind == MediaKind.VIDEO }) {
+                                        "Ho riconosciuto una richiesta di montaggio video. Allega prima foto o video con il pulsante +: li inserirò automaticamente nella timeline della chat."
+                                    } else "Ho riconosciuto la richiesta di montaggio. Sto preparando la timeline con i file allegati a questa chat."
+                                    ChatCapability.VIDEO_GENERATION -> "Ho riconosciuto che vuoi generare un video da un testo. La generazione video tramite IA non è ancora collegata a un provider verificato e gratuito in SuperIA; non ti mostrerò un video finto. Posso invece montare foto e video che alleghi qui."
+                                    ChatCapability.IMAGE_GENERATION -> "Ho riconosciuto che vuoi generare un'immagine. La generazione immagini tramite IA non è ancora collegata a un provider verificato e gratuito in SuperIA; non ti mostrerò un'immagine finta."
+                                    ChatCapability.NONE -> ""
+                                }
+                                val assistantLine = ChatLine(nextChatLineId(listOf(userLine.id), System.nanoTime()), response, "assistant")
+                                messages.add(userLine)
+                                messages.add(assistantLine)
+                                draft = ""
+                                scope.launch {
+                                    generating = true
+                                    try {
+                                        if (capability == ChatCapability.VIDEO_MONTAGE && mediaAssets.any { it.mediaKind == MediaKind.IMAGE || it.mediaKind == MediaKind.VIDEO }) {
+                                            val project = ChatMediaProjectBuilder.addAssets(editorProject, selectedWorkspaceId, activeWorkspace?.title ?: "Progetto SuperIA", mediaAssets)
+                                            withContext(Dispatchers.IO) { historyStore.saveEditorProject(project) }
+                                            editorProject = project
+                                            editorSaveStatus = "Progetto editor salvato in modo cifrato."
+                                            showTimelineEditor = true
+                                            val index = messages.indexOfFirst { it.id == assistantLine.id }
+                                            if (index >= 0) messages[index] = assistantLine.copy(text = "Ho preparato la timeline con ${project.tracks.sumOf { it.clips.size }} clip. Puoi regolare ordine e durata e usare Esporta per creare il file MP4.")
                                         }
+                                        persistChatHistory(historyStore, messages)
+                                        storageError = null
+                                    } catch (error: Exception) {
+                                        generationError = error.message ?: "Impossibile preparare il progetto multimediale."
+                                    } finally {
+                                        generating = false
                                     }
-                                    if (onlineConfigured) {
-                                        OnlineAssistantClient.stream(
-                                            OnlineConnectionConfig(pairedEndpoint, backendToken),
-                                            messagesWithHistory,
-                                            requestId = userLine.requestId ?: java.util.UUID.randomUUID().toString(),
-                                            onDelta = onChatDelta
-                                        )
-                                    } else {
-                                        OnlineAssistantClient.streamAnonymousHorde(messagesWithHistory, onChatDelta)
+                                }
+                            } else {
+                                val contextHistory = messages.toList()
+                                val userLine = ChatLine(nextChatLineId(messages.map { it.id }, System.nanoTime()), request, "user", pending = true, requestId = java.util.UUID.randomUUID().toString())
+                                messages.add(userLine)
+                                draft = ""
+                                scope.launch {
+                                    generating = true
+                                    generationError = null
+                                    val streamPersister = StreamHistoryPersister(historyStore, scope)
+                                    try {
+                                        persistChatHistory(historyStore, messages)
+                                        storageError = null
+                                        val messagesWithHistory = buildRequestMessages(contextHistory, request, workspaceDocumentContext)
+                                        val payloadPendingIndex = messages.indexOfFirst { it.id == userLine.id }
+                                        if (payloadPendingIndex >= 0) {
+                                            messages[payloadPendingIndex] = userLine.copy(requestMessages = messagesWithHistory)
+                                            persistChatHistory(historyStore, messages)
+                                        }
+                                        val assistantLine = ChatLine(nextChatLineId(messages.map { it.id }, System.nanoTime()), "", "assistant")
+                                        messages.add(assistantLine)
+                                        persistChatHistory(historyStore, messages)
+                                        val onChatDelta: suspend (String) -> Unit = { piece ->
+                                            val index = messages.indexOfFirst { it.id == assistantLine.id }
+                                            if (index >= 0) {
+                                                messages[index] = messages[index].copy(text = messages[index].text + piece)
+                                                streamPersister.onDelta(messages.toList())
+                                            }
+                                        }
+                                        if (onlineConfigured) OnlineAssistantClient.stream(OnlineConnectionConfig(pairedEndpoint, backendToken), messagesWithHistory, requestId = userLine.requestId ?: java.util.UUID.randomUUID().toString(), onDelta = onChatDelta)
+                                        else OnlineAssistantClient.streamAnonymousHorde(messagesWithHistory, onChatDelta)
+                                        val pendingIndex = messages.indexOfFirst { it.id == userLine.id }
+                                        if (pendingIndex >= 0) messages[pendingIndex] = userLine.copy(pending = false, requestMessages = null)
+                                        streamPersister.flush(messages.toList())
+                                    } catch (error: CancellationException) {
+                                        runCatching { withContext(NonCancellable) { streamPersister.flush(messages) } }
+                                        throw error
+                                    } catch (error: OutOfMemoryError) {
+                                        generationError = "Memoria insufficiente durante l'inferenza. Chiudi le altre app e riprova."
+                                        runCatching { withContext(NonCancellable) { streamPersister.flush(messages) } }
+                                    } catch (error: Exception) {
+                                        generationError = friendlyChatFailure(error)
+                                        runCatching { withContext(NonCancellable) { streamPersister.flush(messages) } }
+                                    } finally {
+                                        generating = false
                                     }
-                                    val pendingIndex = messages.indexOfFirst { it.id == userLine.id }
-                                    if (pendingIndex >= 0) messages[pendingIndex] = userLine.copy(pending = false, requestMessages = null)
-                                    streamPersister.flush(messages.toList())
-                                } catch (error: CancellationException) {
-                                    runCatching { withContext(NonCancellable) { streamPersister.flush(messages) } }
-                                    throw error
-                                } catch (error: OutOfMemoryError) {
-                                    generationError = "Memoria insufficiente durante l'inferenza. Chiudi le altre app e riprova."
-                                    runCatching { withContext(NonCancellable) { streamPersister.flush(messages) } }
-                                } catch (error: Exception) {
-                                    generationError = friendlyChatFailure(error)
-                                    runCatching { withContext(NonCancellable) { streamPersister.flush(messages) } }
-                                } finally {
-                                    generating = false
                                 }
                             }
                         }
