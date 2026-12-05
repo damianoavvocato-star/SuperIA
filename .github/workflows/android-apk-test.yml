@@ -1,9 +1,10 @@
-name: SuperIA APK test build
+name: SuperIA Android validation (no APK)
 
 on:
   push:
     branches: [main]
     paths:
+      - "android/**"
       - ".github/workflows/android-apk-test.yml"
   pull_request:
     branches: [main]
@@ -16,11 +17,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: superia-apk-test
-  cancel-in-progress: false
+  group: superia-android-validation
+  cancel-in-progress: true
 
 jobs:
-  build-debug-apk:
+  android-validation:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -38,58 +39,9 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
-      - name: Run Android tests before packaging
+      - name: Run Android unit tests and compile instrumentation tests
         working-directory: android
         run: gradle --no-daemon testDebugUnitTest compileDebugAndroidTestKotlin
 
-      - name: Set update-safe Android version code
-        run: |
-          set -euo pipefail
-          version_code=$((1000 + GITHUB_RUN_NUMBER))
-          echo "SUPERIA_VERSION_CODE=$version_code" >> "$GITHUB_ENV"
-          echo "Update-test versionCode: $version_code"
-
-      - name: Restore stable signing key
-        env:
-          SUPERIA_KEYSTORE_BASE64: ${{ secrets.SUPERIA_KEYSTORE_BASE64 }}
-          SUPERIA_KEYSTORE_PASSWORD: ${{ secrets.SUPERIA_KEYSTORE_PASSWORD }}
-          SUPERIA_KEY_ALIAS: ${{ secrets.SUPERIA_KEY_ALIAS }}
-          SUPERIA_KEY_PASSWORD: ${{ secrets.SUPERIA_KEY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          for name in SUPERIA_KEYSTORE_BASE64 SUPERIA_KEYSTORE_PASSWORD SUPERIA_KEY_ALIAS SUPERIA_KEY_PASSWORD; do
-            if [[ -z "${!name:-}" ]]; then
-              echo "::error::Missing required signing secret: $name"
-              exit 1
-            fi
-          done
-          mkdir -p "$RUNNER_TEMP/superia-signing"
-          printf '%s' "$SUPERIA_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/superia-signing/superia-upload.jks"
-          echo "SUPERIA_KEYSTORE_FILE=$RUNNER_TEMP/superia-signing/superia-upload.jks" >> "$GITHUB_ENV"
-          echo "SUPERIA_KEYSTORE_PASSWORD=$SUPERIA_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
-          echo "SUPERIA_KEY_ALIAS=$SUPERIA_KEY_ALIAS" >> "$GITHUB_ENV"
-          echo "SUPERIA_KEY_PASSWORD=$SUPERIA_KEY_PASSWORD" >> "$GITHUB_ENV"
-
-      - name: Build signed debug APK
-        working-directory: android
-        run: gradle --no-daemon assembleDebug
-
-      - name: Verify APK package, version and signing certificate
-        working-directory: android
-        run: |
-          set -euo pipefail
-          apk="app/build/outputs/apk/debug/app-debug.apk"
-          apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort | tail -n 1)"
-          aapt="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort | tail -n 1)"
-          test -n "$apksigner"
-          test -n "$aapt"
-          "$aapt" dump badging "$apk" | grep -E "^(package:|application-label:)"
-          "$apksigner" verify --verbose --print-certs "$apk"
-
-      - name: Upload test APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: SuperIA-debug-test-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 7
+      - name: Report validation-only policy
+        run: echo "Validation completed without assembling, signing, or publishing an APK. APK release is reserved for the explicitly approved final phase."
