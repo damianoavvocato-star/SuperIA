@@ -1,5 +1,7 @@
 package it.superiaprivata.app.editor
 
+import android.content.Intent
+import androidx.core.content.FileProvider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
@@ -21,6 +23,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,6 +32,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
 import java.util.UUID
 import it.superiaprivata.app.multimedia.MediaAsset
 import kotlin.math.roundToInt
@@ -36,8 +41,8 @@ import kotlin.math.roundToInt
 /**
  * Minimal native timeline surface for an editing session.
  *
- * It edits timeline metadata, previews the selected encrypted asset, and exposes the
- * supported Media3 composition preview. It does not render/export an MP4 file.
+ * It edits timeline metadata, previews encrypted media, and exports the supported
+ * continuous-track subset to an app-private MP4 that can be shared by the user.
  * The caller owns persistence and connects the project to the active chat workspace.
  */
 @Composable
@@ -51,6 +56,12 @@ fun EditorTimelineScreen(
     var project by remember(initialProject.id) { mutableStateOf(initialProject) }
     var selectedClipId by remember(initialProject.id) { mutableStateOf<String?>(null) }
     var message by remember(initialProject.id) { mutableStateOf<String?>(null) }
+    var exportStatus by remember(initialProject.id) { mutableStateOf<String?>(null) }
+    var exporting by remember(initialProject.id) { mutableStateOf(false) }
+    var exportedFile by remember(initialProject.id) { mutableStateOf<java.io.File?>(null) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val previewPlan = remember(project) { EditorCompositionPreviewPlan.build(project) }
     val history = remember(initialProject.id) { EditorHistory(initialProject) }
     val selected = project.tracks.asSequence()
         .flatMap { it.clips.asSequence() }
@@ -208,6 +219,41 @@ fun EditorTimelineScreen(
 
             EditorMediaPreview(asset = selectedAsset)
             EditorTimelineCompositionPreview(project = project, mediaAssets = mediaAssets)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    enabled = previewPlan.isSupported && !exporting,
+                    onClick = {
+                        scope.launch {
+                            exporting = true
+                            exportStatus = "Esportazione MP4 in corso…"
+                            exportedFile = null
+                            runCatching {
+                                EditorCompositionExporter(context).export(project, mediaAssets)
+                            }.onSuccess { file ->
+                                exportedFile = file
+                                exportStatus = "MP4 creato nell'archivio privato della chat."
+                            }.onFailure { error ->
+                                exportStatus = "Esportazione non riuscita: ${error.message ?: "errore multimediale"}"
+                            }
+                            exporting = false
+                        }
+                    }
+                ) { Text(if (exporting) "Esportazione…" else "Esporta MP4") }
+                exportedFile?.takeIf { it.isFile }?.let { file ->
+                    OutlinedButton(onClick = {
+                        val uri = FileProvider.getUriForFile(
+                            context, "${context.packageName}.fileprovider", file
+                        )
+                        val share = Intent(Intent.ACTION_SEND).apply {
+                            type = "video/mp4"
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        context.startActivity(Intent.createChooser(share, "Condividi video"))
+                    }) { Text("Condividi") }
+                }
+            }
+            exportStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
 
             selected?.let { clip ->
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
@@ -261,7 +307,7 @@ fun EditorTimelineScreen(
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
             Text(
-                "La preview Media3 supporta una sequenza visiva continua (video e foto) e al massimo una traccia audio continua. Non è ancora un renderer completo: niente intervalli vuoti, sovrapposizioni, transizioni, effetti avanzati o esportazione MP4.",
+                "Anteprima ed esportazione MP4 supportano una sola sequenza visiva continua (video e foto) e al massimo una traccia audio continua. Intervalli vuoti, sovrapposizioni, più livelli, transizioni ed effetti avanzati sono ancora esclusi.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
