@@ -21,11 +21,14 @@ data class EditorCompositionPreviewPlan(
     companion object {
         fun build(project: EditorProject): EditorCompositionPreviewPlan {
             val reasons = linkedSetOf<String>()
-            val visualTracks = project.tracks.filter {
-                !it.muted && it.kind == EditorMediaKind.VIDEO && it.clips.isNotEmpty()
+            // Clip media is authoritative; track.kind is UI metadata and can be stale.
+            val visualTracks = project.tracks.filter { track ->
+                !track.muted && track.clips.any {
+                    it.kind == EditorMediaKind.VIDEO || it.kind == EditorMediaKind.IMAGE
+                }
             }
-            val audioTracks = project.tracks.filter {
-                !it.muted && it.kind == EditorMediaKind.AUDIO && it.clips.isNotEmpty()
+            val audioTracks = project.tracks.filter { track ->
+                !track.muted && track.clips.any { it.kind == EditorMediaKind.AUDIO }
             }
             if (visualTracks.size > 1) reasons += "La preview attuale supporta una sola traccia visiva."
             if (audioTracks.size > 1) reasons += "La preview attuale supporta una sola traccia audio."
