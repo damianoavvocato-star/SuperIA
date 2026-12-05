@@ -1,6 +1,7 @@
 package it.superiaprivata.app.editor
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -84,7 +85,7 @@ class EditorTimelineRenderInstructionResolverTest {
         assertTrue(instructions.visualLayers.isEmpty())
         assertTrue(instructions.audioLayers.isEmpty())
         assertEquals(listOf("text"), instructions.unsupportedClipIds)
-        assertTrue(instructions.isVisualGap)
+        assertFalse(instructions.isVisualGap)
     }
 
     @Test
