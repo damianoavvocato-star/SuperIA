@@ -10,8 +10,14 @@ class EditorCompositionPreviewPlanTest {
         start: Long,
         duration: Long,
         speed: Double = 1.0,
-        transition: Long = 0L
-    ) = EditorClip(id, "asset-$id", kind, start, duration, speed = speed, transitionAfterMs = transition)
+        transition: Long = 0L,
+        sourceStart: Long = 0L
+    ) = EditorClip(
+        id, "asset-$id", kind, start, duration,
+        sourceStartMs = sourceStart,
+        speed = speed,
+        transitionAfterMs = transition
+    )
 
     private fun project(vararg tracks: EditorTrack) =
         EditorProject("project", "Preview", tracks = tracks.toList())
@@ -53,7 +59,6 @@ class EditorCompositionPreviewPlanTest {
         assertTrue(overlap.unsupportedReasons.any { it.contains("sovrapposizioni") })
     }
 
-
     @Test fun rejectsAudioGapsBecauseCompositionPlayerCannotRenderThem() {
         val plan = EditorCompositionPreviewPlan.build(project(
             EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(
@@ -66,6 +71,19 @@ class EditorCompositionPreviewPlanTest {
         ))
         assertFalse(plan.isSupported)
         assertTrue(plan.unsupportedReasons.any { it.contains("non supporta intervalli vuoti") })
+    }
+
+    @Test fun rejectsAudioThatExtendsBeyondVisualSequence() {
+        val plan = EditorCompositionPreviewPlan.build(project(
+            EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(
+                clip("v1", EditorMediaKind.VIDEO, 0, 2_000)
+            )),
+            EditorTrack("audio", "Audio", EditorMediaKind.AUDIO, listOf(
+                clip("a1", EditorMediaKind.AUDIO, 0, 3_000)
+            ))
+        ))
+        assertFalse(plan.isSupported)
+        assertTrue(plan.unsupportedReasons.any { it.contains("supera la durata del video") })
     }
 
     @Test fun rejectsMultipleVisualTracksAndTransitions() {
@@ -95,17 +113,36 @@ class EditorCompositionPreviewPlanTest {
         assertTrue(plan.unsupportedReasons.any { it.contains("Effetti, transizioni e keyframe audio") })
     }
 
-    @Test fun ignoresMutedTracksAndRejectsSpeedChanges() {
+    @Test fun ignoresMutedTracksForRenderedDurationAndRejectsSpeedChanges() {
         val plan = EditorCompositionPreviewPlan.build(project(
             EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(
                 clip("v1", EditorMediaKind.VIDEO, 0, 1_000, speed = 2.0)
             )),
             EditorTrack("muted", "Muted", EditorMediaKind.VIDEO, listOf(
-                clip("v2", EditorMediaKind.VIDEO, 0, 1_000)
+                clip("v2", EditorMediaKind.VIDEO, 0, 9_000)
             ), muted = true)
         ))
         assertFalse(plan.isSupported)
         assertEquals("video", plan.visualTrackId)
+        assertEquals(1_000L, plan.durationMs)
         assertTrue(plan.unsupportedReasons.any { it.contains("velocità") })
+    }
+
+    @Test fun rejectsImageSourceOffsetsAndOverflowingSourceRanges() {
+        val imageOffset = EditorCompositionPreviewPlan.build(project(
+            EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(
+                clip("photo", EditorMediaKind.IMAGE, 0, 1_000, sourceStart = 100)
+            ))
+        ))
+        assertFalse(imageOffset.isSupported)
+        assertTrue(imageOffset.unsupportedReasons.any { it.contains("foto") })
+
+        val overflow = EditorCompositionPreviewPlan.build(project(
+            EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(
+                clip("v1", EditorMediaKind.VIDEO, 0, 1_000, sourceStart = Long.MAX_VALUE)
+            ))
+        ))
+        assertFalse(overflow.isSupported)
+        assertTrue(overflow.unsupportedReasons.any { it.contains("Intervallo sorgente non valido") })
     }
 }
