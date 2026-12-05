@@ -63,9 +63,9 @@ object MultimediaIntentRouter {
 
         if (video && edit) return intent(MultimediaTaskType.VIDEO_EDITING, requiresMedia = true)
         if (image && edit) return intent(MultimediaTaskType.IMAGE_EDITING, requiresMedia = true)
-        if (image && create) return intent(MultimediaTaskType.IMAGE_GENERATION)
-        if (video && create) return intent(MultimediaTaskType.VIDEO_GENERATION)
 
+        // Specific production formats must win over generic "create video/image"
+        // matching (e.g. "Prepara un Reel per Instagram").
         if (hasAny(text, "slideshow", "presentazione", "presentazioni", "diapositiva")) {
             return intent(MultimediaTaskType.PRESENTATION_OR_SLIDESHOW, requiresMedia = image || video)
         }
@@ -81,6 +81,9 @@ object MultimediaIntentRouter {
         if (hasAny(text, "social", "tiktok", "instagram", "youtube", "reels", "shorts", "spot pubblicitario", "pubblicita")) {
             return intent(MultimediaTaskType.SOCIAL_CONTENT, requiresMedia = image || video)
         }
+
+        if (image && create) return intent(MultimediaTaskType.IMAGE_GENERATION)
+        if (video && create) return intent(MultimediaTaskType.VIDEO_GENERATION)
         return intent(MultimediaTaskType.NONE)
     }
 
