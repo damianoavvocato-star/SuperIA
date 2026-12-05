@@ -158,9 +158,14 @@ internal fun buildMedia3Composition(
     assets: List<MediaAsset>,
     files: Map<String, File>
 ): Composition {
-    val referencedAssets = (plan.visualClips + plan.audioClips).map { clip ->
-        clip to (assets.firstOrNull { it.id == clip.assetId }
-            ?: error("Asset non trovato nell'archivio della chat."))
+    val requiredClips = plan.visualClips + plan.audioClips
+    val referencedAssets = requiredClips.map { clip ->
+        val matches = assets.filter { it.id == clip.assetId }
+        require(matches.size == 1) {
+            if (matches.isEmpty()) "Asset non trovato nell'archivio della chat."
+            else "Identificativo asset duplicato: anteprima bloccata per sicurezza."
+        }
+        clip to matches.single()
     }
     require(referencedAssets.all { (_, asset) -> asset.state == MediaAssetState.READY }) {
         "Uno o più file non sono ancora pronti per l'anteprima o l'esportazione."
@@ -170,9 +175,12 @@ internal fun buildMedia3Composition(
     }
 
     fun editedItem(clip: EditorClip, audioOnly: Boolean): EditedMediaItem {
-        val asset = assets.firstOrNull { it.id == clip.assetId }
+        val asset = referencedAssets.firstOrNull { it.first.id == clip.id }?.second
             ?: error("Asset non trovato.")
         val file = files[asset.id] ?: error("Copia temporanea non disponibile.")
+        require(file.isFile && file.length() > 0L) {
+            "La copia temporanea del file è assente o vuota."
+        }
         val mime = asset.mimeType.lowercase()
         if (audioOnly && !mime.startsWith("audio/") && !mime.startsWith("video/")) {
             error("Il file della traccia audio non contiene un formato audio riconosciuto.")
@@ -182,6 +190,9 @@ internal fun buildMedia3Composition(
         }
         if (!audioOnly && clip.kind == EditorMediaKind.IMAGE && !mime.startsWith("image/")) {
             error("Un clip immagine non punta a un'immagine.")
+        }
+        if (!audioOnly && clip.kind == EditorMediaKind.AUDIO) {
+            error("Una traccia audio non può essere usata come clip visiva.")
         }
         val sourceEnd = Math.addExact(clip.sourceStartMs, clip.durationMs)
         asset.durationMs?.let { actual ->
