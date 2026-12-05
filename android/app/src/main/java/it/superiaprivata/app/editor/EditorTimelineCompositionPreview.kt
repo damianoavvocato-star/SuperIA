@@ -191,7 +191,7 @@ internal fun buildMedia3Composition(
         require(file.isFile && file.length() > 0L) {
             "La copia temporanea del file è assente o vuota."
         }
-        val mime = asset.mimeType.lowercase()
+        val mime = normalizeEditorMimeType(asset.mimeType)
         if (audioOnly && !mime.startsWith("audio/") && !mime.startsWith("video/")) {
             error("Il file della traccia audio non contiene un formato audio riconosciuto.")
         }
