@@ -151,7 +151,7 @@ fun EditorTimelineCompositionPreview(
 }
 
 @OptIn(UnstableApi::class)
-private fun buildMedia3Composition(
+internal fun buildMedia3Composition(
     project: EditorProject,
     plan: EditorCompositionPreviewPlan,
     assets: List<MediaAsset>,
@@ -211,7 +211,7 @@ private fun buildMedia3Composition(
     return Composition.Builder(sequences).build()
 }
 
-private suspend fun decryptAssetToCache(context: Context, asset: MediaAsset): File =
+internal suspend fun decryptAssetToCache(context: Context, asset: MediaAsset): File =
     withContext(Dispatchers.IO) {
         val temporary = File.createTempFile("superia-composition-", ".media", context.cacheDir)
         try {
