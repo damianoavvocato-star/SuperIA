@@ -40,3 +40,5 @@ I test sono stati aggiunti al progetto, ma la loro riuscita deve essere conferma
 ## Prossimo passo
 
 Scegliere e implementare un renderer a segmenti per timeline arbitrarie: compositing visivo per intervalli temporali, poi audio mixer sincronizzato. Prima di dichiararlo pronto, servono test con media campione e verifica Android reale.
+
+- Prima di decrittare i media per la preview, il preflight ora verifica che ogni ID asset sia univoco, che tutti i file siano READY e che appartengano allo stesso workspace chat. Gli asset non validi vengono rifiutati prima della creazione di copie temporanee in chiaro.
