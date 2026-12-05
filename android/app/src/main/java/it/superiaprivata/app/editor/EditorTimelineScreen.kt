@@ -218,6 +218,46 @@ fun EditorTimelineScreen(
             }
 
             EditorMediaPreview(asset = selectedAsset)
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        "SOTTOTITOLI · ${project.subtitles.size}",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    if (project.subtitles.isEmpty()) {
+                        Text(
+                            "Nessun sottotitolo importato. I file SRT e VTT potranno essere caricati e modificati qui.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        project.subtitles.take(8).forEach { cue ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    "${formatDuration(cue.startMs)}–${formatDuration(cue.endMs)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(cue.text, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                        if (project.subtitles.size > 8) {
+                            Text(
+                                "Altri ${project.subtitles.size - 8} sottotitoli",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
             EditorTimelineCompositionPreview(project = project, mediaAssets = mediaAssets)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
