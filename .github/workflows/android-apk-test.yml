@@ -5,6 +5,11 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/android-apk-test.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "android/**"
+      - ".github/workflows/android-apk-test.yml"
   workflow_dispatch:
 
 permissions:
@@ -32,6 +37,10 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.11.1"
+
+      - name: Run Android tests before packaging
+        working-directory: android
+        run: gradle --no-daemon testDebugUnitTest compileDebugAndroidTestKotlin
 
       - name: Set update-safe Android version code
         run: |
