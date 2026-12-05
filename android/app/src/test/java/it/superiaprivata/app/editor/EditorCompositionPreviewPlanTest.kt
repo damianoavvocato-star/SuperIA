@@ -39,6 +39,23 @@ class EditorCompositionPreviewPlanTest {
         assertEquals(5_000L, plan.durationMs)
     }
 
+    @Test fun classifiesTracksByClipMediaKindRatherThanTrackLabel() {
+        val plan = EditorCompositionPreviewPlan.build(project(
+            EditorTrack("photo-track", "Photos", EditorMediaKind.IMAGE, listOf(
+                clip("photo", EditorMediaKind.IMAGE, 0, 2_000)
+            )),
+            EditorTrack("sound-track", "Imported sound", EditorMediaKind.VIDEO, listOf(
+                clip("sound", EditorMediaKind.AUDIO, 0, 1_000)
+            ))
+        ))
+
+        assertTrue(plan.isSupported)
+        assertEquals("photo-track", plan.visualTrackId)
+        assertEquals("sound-track", plan.audioTrackId)
+        assertEquals(listOf("photo"), plan.visualClips.map { it.id })
+        assertEquals(listOf("sound"), plan.audioClips.map { it.id })
+    }
+
     @Test fun rejectsVisualGapsAndOverlaps() {
         val gap = EditorCompositionPreviewPlan.build(project(
             EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(
