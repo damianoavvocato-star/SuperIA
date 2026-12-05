@@ -32,6 +32,7 @@ import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import it.superiaprivata.app.multimedia.MediaAsset
+import it.superiaprivata.app.multimedia.MediaAssetState
 import it.superiaprivata.app.multimedia.MediaWorkspaceRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -157,6 +158,17 @@ internal fun buildMedia3Composition(
     assets: List<MediaAsset>,
     files: Map<String, File>
 ): Composition {
+    val referencedAssets = (plan.visualClips + plan.audioClips).map { clip ->
+        clip to (assets.firstOrNull { it.id == clip.assetId }
+            ?: error("Asset non trovato nell'archivio della chat."))
+    }
+    require(referencedAssets.all { (_, asset) -> asset.state == MediaAssetState.READY }) {
+        "Uno o più file non sono ancora pronti per l'anteprima o l'esportazione."
+    }
+    require(referencedAssets.map { it.second.workspaceId }.distinct().size == 1) {
+        "La composizione può usare soltanto file della stessa chat."
+    }
+
     fun editedItem(clip: EditorClip, audioOnly: Boolean): EditedMediaItem {
         val asset = assets.firstOrNull { it.id == clip.assetId }
             ?: error("Asset non trovato.")
