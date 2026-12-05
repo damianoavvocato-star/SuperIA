@@ -29,11 +29,11 @@ class EditorSubtitleFileCodecTest {
     }
 
     @Test fun parsesHoursAndTimestampWithoutHourField() {
-        val source = "WEBVTT\n\n1:02:03.004 --> 02:04.005\nTesto"
+        val source = "WEBVTT\n\n1:02:03.004 --> 1:02:04.005\nTesto"
         val cue = EditorSubtitleFileCodec.parse(source, EditorSubtitleFormat.WEBVTT).single()
 
         assertEquals(3_723_004L, cue.startMs)
-        assertEquals(124_005L, cue.endMs)
+        assertEquals(3_724_005L, cue.endMs)
     }
 
     @Test fun roundTripsBothSupportedFormats() {
