@@ -92,3 +92,16 @@ Ogni percorso sotto è stato incluso nel tree GitHub della branch sorgente alla 
 - **M6 — test completi e rilascio**: solo quando tutte le funzioni concordate sono operative e la verifica Android è superata.
 
 **Stato finale di questa microfase:** censimento dei 176 percorsi completato e decisioni di migrazione documentate. Non significa che 176 file siano stati copiati: significa che ciascun percorso è stato classificato per adattamento, esclusione o riuso come specifica/test. Il repository sorgente va conservato finché la migrazione funzionale non è completata e il backup indipendente verificato.
+
+
+## Aggiornamento tecnico successivo — 5 dicembre 2026
+
+Il piano di composizione Media3 è stato ulteriormente irrobustito nel branch di integrazione:
+- durata effettiva basata sulla sequenza visiva attiva;
+- esclusione della durata delle tracce mute;
+- rifiuto della traccia audio più lunga della sequenza visiva;
+- controllo di offset non validi per immagini e overflow degli intervalli sorgente;
+- aggiornamento dell'anteprima quando cambia lo stato READY/IMPORTING o il workspace dell'asset;
+- test unitari dedicati aggiunti.
+
+Dettagli e limiti: `docs/MEDIA_ENGINE_MICROPHASE_01.md`. Il renderer resta limitato a una sequenza visiva continua e al massimo una sequenza audio continua. Questa modifica non implementa ancora il montaggio multitraccia completo.
