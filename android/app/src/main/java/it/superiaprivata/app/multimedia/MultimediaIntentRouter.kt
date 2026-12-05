@@ -61,8 +61,8 @@ object MultimediaIntentRouter {
         val create = hasAny(text, "crea", "creare", "genera", "generare", "realizza", "realizzare",
             "produci", "produrre", "fammi", "fai", "prepara", "costruisci")
 
-        if (image && edit) return intent(MultimediaTaskType.IMAGE_EDITING, requiresMedia = true)
         if (video && edit) return intent(MultimediaTaskType.VIDEO_EDITING, requiresMedia = true)
+        if (image && edit) return intent(MultimediaTaskType.IMAGE_EDITING, requiresMedia = true)
         if (image && create) return intent(MultimediaTaskType.IMAGE_GENERATION)
         if (video && create) return intent(MultimediaTaskType.VIDEO_GENERATION)
 
