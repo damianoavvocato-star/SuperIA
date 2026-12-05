@@ -30,10 +30,10 @@ object EditorSubtitleFileCodec {
     private const val MAX_CUES = 100_000
 
     private val timestamp = Regex(
-        """(?:(\\d+):)?([0-5]?\\d):([0-5]\\d)[,.](\\d{3})"""
+        """(?:(\d+):)?([0-5]?\d):([0-5]\d)[,.](\d{3})"""
     )
     private val timingLine = Regex(
-        """^\\s*(\\S+)\\s+-->\\s+(\\S+)(?:\\s+.*)?$"""
+        """^\s*(\S+)\s+-->\s+(\S+)(?:\s+.*)?$"""
     )
 
     fun parse(content: String, format: EditorSubtitleFormat): List<EditorSubtitleCue> {
@@ -86,7 +86,7 @@ object EditorSubtitleFileCodec {
             val cueText = textLines.joinToString("\n").trim()
             require(cueText.isNotEmpty()) { "Il sottotitolo ${cues.size + 1} non contiene testo." }
             cues += EditorSubtitleCue(
-                id = cueId?.takeIf { it.isNotBlank() } ?: "cue-${cues.size + 1}",
+                id = if (format == EditorSubtitleFormat.WEBVTT) cueId?.takeIf { it.isNotBlank() } ?: "cue-${cues.size + 1}" else "cue-${cues.size + 1}",
                 startMs = start,
                 endMs = end,
                 text = cueText
