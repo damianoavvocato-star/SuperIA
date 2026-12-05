@@ -263,3 +263,14 @@ La precedente CI ha evidenziato un test del router fallito; un job separato ha i
 - Aggiunto test di regressione per una traccia immagine etichettata IMAGE e una traccia audio etichettata VIDEO.
 - Dettagli: `docs/MEDIA_ENGINE_MICROPHASE_06.md`.
 - La CI per questo commit deve essere verificata; non equivale a prova su dispositivo.
+
+
+## Microfase media 07 — preflight condiviso degli asset (5 dicembre 2026)
+
+- Aggiunto `EditorMediaAssetPreflight`, usato sia dall'anteprima Media3 sia dall'esportatore MP4.
+- Prima di creare file temporanei in chiaro, verifica asset mancante o duplicato, stato READY, corrispondenza MIME/clip, workspace unico, offset immagine e limiti di durata del sorgente.
+- La composizione usa la mappa clip→asset prodotta dal preflight, evitando lookup duplicati e regole divergenti tra preview ed export.
+- Aggiunti test unitari per tutte le condizioni di rifiuto.
+- Dettagli: `docs/MEDIA_ENGINE_MICROPHASE_07.md`.
+- **Limite:** il renderer resta limitato a una sequenza visiva continua e al massimo una sequenza audio continua. Questa microfase non implementa compositing multitraccia né nuove funzioni creative.
+- CI e prova su dispositivo vanno verificati sul commit finale; nessun APK creato.
