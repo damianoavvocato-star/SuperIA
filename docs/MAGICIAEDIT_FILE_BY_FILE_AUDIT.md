@@ -127,3 +127,12 @@ La precedente CI ha evidenziato un test del router fallito; un job separato ha i
 - Anteprima Media3 ed esportatore MP4 ora applicano la stessa normalizzazione prima di verificare video, immagini e audio.
 - Aggiunti test unitari per valori con parametri, maiuscole, spazi e valori vuoti.
 - Questa correzione evita rifiuti incoerenti di file validi in base al modo in cui Android o un provider documenti scrive il MIME type; non amplia ancora i formati effettivamente decodificabili dal dispositivo.
+
+
+
+## Microfase media 05 — clock dei frame CFR
+
+- Aggiunto `EditorFrameClock`: timestamp deterministici calcolati dal numero di frame, senza deriva dovuta all'accumulo di durate arrotondate.
+- Generazione lazy, senza allocare un elenco completo di frame; incluso il frame finale parziale e verificati frame rate, indici e overflow.
+- Test unitari dedicati a 30 fps, durata non multipla del frame rate, durata zero e limiti.
+- Il clock è un componente temporale per il renderer futuro: non esegue ancora decoding, compositing, mixing audio o export.
