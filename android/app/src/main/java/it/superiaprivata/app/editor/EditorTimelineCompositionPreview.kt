@@ -83,8 +83,18 @@ fun EditorTimelineCompositionPreview(
             val filesByAsset = withContext(Dispatchers.IO) {
                 val clips = plan.visualClips + plan.audioClips
                 val assets = clips.map { clip ->
-                    clip to (mediaAssets.firstOrNull { it.id == clip.assetId }
-                        ?: error("File originale non trovato nell'archivio della chat."))
+                    val matches = mediaAssets.filter { it.id == clip.assetId }
+                    require(matches.size == 1) {
+                        if (matches.isEmpty()) "File originale non trovato nell'archivio della chat."
+                        else "Identificativo asset duplicato: anteprima bloccata per sicurezza."
+                    }
+                    clip to matches.single()
+                }
+                require(assets.all { (_, asset) -> asset.state == MediaAssetState.READY }) {
+                    "Uno o più file non sono ancora pronti per l'anteprima."
+                }
+                require(assets.map { it.second.workspaceId }.distinct().size == 1) {
+                    "La composizione può usare soltanto file della stessa chat."
                 }
                 val result = linkedMapOf<String, File>()
                 assets.forEach { (_, asset) ->
