@@ -1,6 +1,8 @@
 package it.superiaprivata.app.chat
 
 import android.content.Context
+import it.superiaprivata.app.editor.EditorProject
+import it.superiaprivata.app.editor.EditorProjectCodec
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
@@ -24,6 +26,7 @@ import javax.crypto.spec.GCMParameterSpec
 internal const val MAX_CHAT_ARCHIVE_BYTES = 8 * 1024 * 1024
 internal const val MAX_CHAT_TRANSCRIPT_BYTES = 32 * 1024 * 1024
 internal const val MAX_PROJECT_MEMORY_BYTES = 256 * 1024
+internal const val MAX_EDITOR_PROJECT_BYTES = 2 * 1024 * 1024
 
 /** Read corrupted or replaced archives without unbounded allocation. */
 internal fun readBytesAtMost(input: InputStream, maxBytes: Int): ByteArray {
@@ -142,6 +145,9 @@ class ChatHistoryStore(context: Context, workspaceId: String? = null) {
     )
     private val memoryArchive = AtomicFile(
         File(appContext.filesDir, if (isLegacyStore) "project_memory.enc" else "project_memory$workspaceSuffix.enc")
+    )
+    private val editorArchive = AtomicFile(
+        File(appContext.filesDir, if (isLegacyStore) "editor_project.enc" else "editor_project$workspaceSuffix.enc")
     )
 
     /**
@@ -323,6 +329,31 @@ class ChatHistoryStore(context: Context, workspaceId: String? = null) {
         memoryArchive.delete()
     }
 
+    /** Persist only editor metadata; media content remains in MediaWorkspaceRepository. */
+    fun saveEditorProject(project: EditorProject) = synchronized(ARCHIVE_WRITE_LOCK) {
+        val cleartext = EditorProjectCodec.encode(project)
+        require(cleartext.size <= MAX_EDITOR_PROJECT_BYTES) {
+            "Il progetto editor supera il limite di sicurezza di 2 MiB."
+        }
+        writeAtomically(editorArchive, encrypt(cleartext))
+    }
+
+    /** Returns null when this chat has not created an editor project yet. */
+    fun loadEditorProject(): EditorProject? = synchronized(ARCHIVE_WRITE_LOCK) {
+        val packed = try {
+            editorArchive.openRead().use {
+                readBytesAtMost(it, MAX_EDITOR_PROJECT_BYTES + GCM_IV_BYTES + 16)
+            }
+        } catch (_: java.io.FileNotFoundException) {
+            null
+        }
+        packed?.let { EditorProjectCodec.decode(decrypt(it)) }
+    }
+
+    fun clearEditorProject() = synchronized(ARCHIVE_WRITE_LOCK) {
+        editorArchive.delete()
+    }
+
     /**
      * Remove pre-migration duplicate archives after the migration marker proves
      * that the initial copy was verified. The source may be older than the live
@@ -359,6 +390,7 @@ class ChatHistoryStore(context: Context, workspaceId: String? = null) {
         check(!isLegacyStore) { "L'archivio storico non può essere eliminato da questa operazione." }
         archive.delete()
         memoryArchive.delete()
+        editorArchive.delete()
         check(preferences.edit().clear().commit()) {
             "Impossibile rimuovere le preferenze private del progetto."
         }
@@ -367,6 +399,9 @@ class ChatHistoryStore(context: Context, workspaceId: String? = null) {
         }
         check(!memoryArchive.baseFile.exists() && !File(memoryArchive.baseFile.path + ".bak").exists()) {
             "La memoria del progetto non è stata rimossa completamente."
+        }
+        check(!editorArchive.baseFile.exists() && !File(editorArchive.baseFile.path + ".bak").exists()) {
+            "Il progetto editor non è stato rimosso completamente."
         }
         check(preferences.all.isEmpty()) {
             "Sono rimasti dati nelle preferenze private del progetto."

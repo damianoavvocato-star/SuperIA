@@ -1,6 +1,7 @@
 package it.superiaprivata.app.multimedia
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class MediaAssetTest {
@@ -40,13 +41,30 @@ class MediaAssetTest {
         asset(mimeType = "not-a-mime-type")
     }
 
+    @Test
+    fun supportsUnknownAndPositiveDurationMetadata() {
+        assertNull(asset().durationMs)
+        assertEquals(12_345L, asset(durationMs = 12_345L).durationMs)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsZeroDuration() {
+        asset(durationMs = 0L)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsNegativeDuration() {
+        asset(durationMs = -1L)
+    }
+
     private fun asset(
         workspaceId: String = "chat-1",
         contentUri: String = "content://it.superiaprivata.app.media/item-1",
         mimeType: String = "image/jpeg",
         sizeBytes: Long = 1024L,
         source: MediaAssetSource = MediaAssetSource.PHOTO_PICKER,
-        state: MediaAssetState = MediaAssetState.READY
+        state: MediaAssetState = MediaAssetState.READY,
+        durationMs: Long? = null
     ) = MediaAsset(
         id = "item-1",
         workspaceId = workspaceId,
@@ -55,6 +73,7 @@ class MediaAssetTest {
         sizeBytes = sizeBytes,
         createdAtEpochMs = 1L,
         source = source,
-        state = state
+        state = state,
+        durationMs = durationMs
     )
 }

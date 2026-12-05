@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.net.Uri
 import android.os.SystemClock
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -30,6 +31,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -53,7 +55,14 @@ import it.superiaprivata.app.documents.DocumentTextExtractor
 import it.superiaprivata.app.documents.LocalDocumentContextBuilder
 import it.superiaprivata.app.documents.LocalDocumentRepository
 import it.superiaprivata.app.multimedia.MediaAssetSource
+import it.superiaprivata.app.multimedia.MediaAsset
+import it.superiaprivata.app.multimedia.MediaKind
 import it.superiaprivata.app.multimedia.MediaWorkspaceRepository
+import it.superiaprivata.app.editor.EditorClip
+import it.superiaprivata.app.editor.EditorMediaKind
+import it.superiaprivata.app.editor.EditorProject
+import it.superiaprivata.app.editor.EditorTrack
+import it.superiaprivata.app.editor.EditorTimelineScreen
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Dispatchers
@@ -171,11 +180,50 @@ fun AssistantChatPanel(
     var pendingDocumentWorkspaceId by remember { mutableStateOf<String?>(null) }
     var pendingMediaWorkspaceId by remember { mutableStateOf<String?>(null) }
     var showAttachmentMenu by remember { mutableStateOf(false) }
+    var showTimelineEditor by rememberSaveable { mutableStateOf(false) }
+    var mediaAssets by remember(selectedWorkspaceId) { mutableStateOf<List<MediaAsset>>(emptyList()) }
+    var editorProject by remember(selectedWorkspaceId) { mutableStateOf<EditorProject?>(null) }
+    var editorSaveStatus by remember(selectedWorkspaceId) { mutableStateOf<String?>(null) }
+    var editorLoadError by remember(selectedWorkspaceId) { mutableStateOf<String?>(null) }
+    val editorSaveMutex = remember(historyStore) { Mutex() }
     val onlineConfigured = pairedEndpoint.isNotBlank() && backendToken.isNotBlank()
     val workspaceDocumentContext = documentContext.takeIf {
         documentContextWorkspaceId == selectedWorkspaceId
     }
     val messageListState = rememberLazyListState()
+
+    // Handle Android Back inside SuperIA before allowing the activity to close.
+    BackHandler(
+        enabled = showTimelineEditor || showSettings || showResearchTools ||
+            showArchivedWorkspaces || showWorkspaceActions || renameWorkspace ||
+            showMainMenu || showAttachmentMenu
+    ) {
+        when {
+            showAttachmentMenu -> showAttachmentMenu = false
+            showMainMenu -> showMainMenu = false
+            showTimelineEditor -> showTimelineEditor = false
+            renameWorkspace -> renameWorkspace = false
+            showWorkspaceActions -> showWorkspaceActions = false
+            showArchivedWorkspaces -> showArchivedWorkspaces = false
+            showResearchTools -> showResearchTools = false
+            showSettings -> showSettings = false
+        }
+    }
+
+    LaunchedEffect(selectedWorkspaceId) {
+        mediaAssets = runCatching {
+            withContext(Dispatchers.IO) {
+                MediaWorkspaceRepository(context, selectedWorkspaceId).list()
+            }
+        }.getOrDefault(emptyList())
+        val savedEditorResult = runCatching {
+            withContext(Dispatchers.IO) { historyStore.loadEditorProject() }
+        }
+        editorProject = savedEditorResult.getOrNull()
+        editorLoadError = savedEditorResult.exceptionOrNull()?.message
+        editorSaveStatus = editorLoadError?.let { "Impossibile leggere il progetto editor: $it" }
+        showTimelineEditor = false
+    }
 
     LaunchedEffect(messages.size, messages.lastOrNull()?.text) {
         if (messages.isNotEmpty()) messageListState.animateScrollToItem(messages.lastIndex)
@@ -248,6 +296,7 @@ fun AssistantChatPanel(
                         uris.map { uri -> repository.import(uri, MediaAssetSource.IMPORTED) }
                     }
                     if (selectedWorkspaceId == targetWorkspaceId) {
+                        mediaAssets = withContext(Dispatchers.IO) { repository.list() }
                         attachmentStatus = "${imported.size} contenuto/i multimediale/i salvato/i in modo cifrato in questa chat."
                     }
                 } catch (error: CancellationException) {
@@ -277,6 +326,7 @@ fun AssistantChatPanel(
                         uris.map { uri -> repository.import(uri, MediaAssetSource.PHOTO_PICKER) }
                     }
                     if (selectedWorkspaceId == targetWorkspaceId) {
+                        mediaAssets = withContext(Dispatchers.IO) { repository.list() }
                         attachmentStatus = "${imported.size} file audio salvato/i in modo cifrato in questa chat."
                     }
                 } catch (error: CancellationException) {
@@ -336,6 +386,7 @@ fun AssistantChatPanel(
                         }
                     }
                     if (selectedWorkspaceId == targetWorkspaceId) {
+                        mediaAssets = withContext(Dispatchers.IO) { mediaRepository.list() }
                         if (importedDocuments.isNotEmpty()) {
                             val newContext = "File allegati alla conversazione:\n" +
                                 importedDocuments.joinToString("\n\n")
@@ -390,6 +441,36 @@ fun AssistantChatPanel(
     }
 
 
+
+    if (showTimelineEditor && editorProject != null) {
+        EditorTimelineScreen(
+            initialProject = editorProject!!,
+            mediaAssets = mediaAssets,
+            modifier = modifier.fillMaxSize(),
+            onProjectChanged = { updatedProject ->
+                editorProject = updatedProject
+                editorSaveStatus = "Salvataggio progetto editor…"
+                scope.launch {
+                    runCatching {
+                        editorSaveMutex.withLock {
+                            withContext(Dispatchers.IO) {
+                                historyStore.saveEditorProject(updatedProject)
+                            }
+                        }
+                    }.onSuccess {
+                        editorSaveStatus = "Progetto editor salvato in modo cifrato."
+                    }.onFailure { error ->
+                        editorSaveStatus = error.message ?: "Salvataggio progetto editor non riuscito."
+                    }
+                }
+            },
+            onClose = { showTimelineEditor = false }
+        )
+        editorSaveStatus?.let { status ->
+            Text(status, modifier = Modifier.padding(8.dp), style = MaterialTheme.typography.bodySmall)
+        }
+        return
+    }
 
     Card(
         modifier = modifier.fillMaxSize(),
@@ -487,7 +568,12 @@ fun AssistantChatPanel(
             if (showResearchTools) {
                 Card {
                     Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Ricerca online gratuita", style = MaterialTheme.typography.titleSmall)
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            IconButton(onClick = { showResearchTools = false }) {
+                                Icon(Icons.Default.ArrowBack, contentDescription = "Torna alla chat")
+                            }
+                            Text("Ricerca online gratuita", style = MaterialTheme.typography.titleSmall)
+                        }
                         Text("Ricerca web, lettura di pagine HTTPS e ricerca di pubblicazioni scientifiche. Le funzioni dipendono dall'attivazione gratuita del backend.", style = MaterialTheme.typography.bodySmall)
                         OutlinedTextField(value = researchQuery, onValueChange = { researchQuery = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Cosa vuoi cercare?") }, singleLine = true)
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -592,6 +678,14 @@ fun AssistantChatPanel(
                     }
                 }
             }
+            if (showArchivedWorkspaces) {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    IconButton(onClick = { showArchivedWorkspaces = false }) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Torna alle chat")
+                    }
+                    Text("Chat archiviate", style = MaterialTheme.typography.titleSmall)
+                }
+            }
             val visibleWorkspaces = workspaces.filter { it.archived == showArchivedWorkspaces }
             androidx.compose.foundation.lazy.LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -619,6 +713,14 @@ fun AssistantChatPanel(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+                }
+            }
+            if (showWorkspaceActions) {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    IconButton(onClick = { showWorkspaceActions = false; renameWorkspace = false }) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Torna alla chat")
+                    }
+                    Text("Gestione chat e progetti", style = MaterialTheme.typography.titleSmall)
                 }
             }
             if (showWorkspaceActions) Row(
@@ -703,7 +805,7 @@ fun AssistantChatPanel(
                     title = { Text("Eliminare definitivamente?") },
                     text = {
                         Text(
-                            "Verranno eliminati cronologia, memoria e documenti cifrati di «${activeWorkspace?.title ?: "questa chat"}». " +
+                            "Verranno eliminati cronologia, memoria, documenti, media importati e progetto editor cifrati di «${activeWorkspace?.title ?: "questa chat"}». " +
                                 "L'operazione non si può annullare. File esportati in altre app e contenuti esterni non verranno toccati."
                         )
                         if (generating) {
@@ -760,6 +862,12 @@ fun AssistantChatPanel(
                 )
             }
             if (showSettings) {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                IconButton(onClick = { showSettings = false }) {
+                    Icon(Icons.Default.ArrowBack, contentDescription = "Torna alla chat")
+                }
+                Text("Impostazioni", style = MaterialTheme.typography.titleLarge)
+            }
             Card {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Diagnostica ultima chiusura", style = MaterialTheme.typography.titleSmall)
@@ -1126,6 +1234,13 @@ fun AssistantChatPanel(
             }
 
             attachmentStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+            if (mediaAssets.isNotEmpty()) {
+                Text(
+                    "${mediaAssets.count { it.mediaKind != MediaKind.OTHER }} media disponibili per l'editor",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -1142,6 +1257,81 @@ fun AssistantChatPanel(
                         expanded = showAttachmentMenu,
                         onDismissRequest = { showAttachmentMenu = false }
                     ) {
+                        DropdownMenuItem(
+                            text = { Text("Apri editor media") },
+                            enabled = !importingDocument && mediaAssets.any { it.mediaKind != MediaKind.OTHER },
+                            onClick = {
+                                showAttachmentMenu = false
+                                scope.launch {
+                                    val loaded = withContext(Dispatchers.IO) {
+                                        MediaWorkspaceRepository(context, selectedWorkspaceId).list()
+                                    }
+                                    mediaAssets = loaded
+                                    val visual = loaded.filter { it.mediaKind == MediaKind.VIDEO || it.mediaKind == MediaKind.IMAGE }
+                                    val audio = loaded.filter { it.mediaKind == MediaKind.AUDIO }
+                                    val tracks = buildList {
+                                        if (visual.isNotEmpty()) add(
+                                            EditorTrack(
+                                                id = "visual-track",
+                                                name = "Video e foto",
+                                                kind = EditorMediaKind.VIDEO,
+                                                clips = visual.mapIndexed { index, asset ->
+                                                    EditorClip(
+                                                        id = "asset-${asset.id}",
+                                                        assetId = asset.id,
+                                                        kind = if (asset.mediaKind == MediaKind.VIDEO) EditorMediaKind.VIDEO else EditorMediaKind.IMAGE,
+                                                        startMs = visual.take(index).sumOf { it.durationMs ?: 5_000L },
+                                                        durationMs = asset.durationMs ?: 5_000L,
+                                                        title = when {
+                                                            asset.mediaKind == MediaKind.VIDEO && asset.durationMs == null -> "Video ${index + 1} · durata stimata"
+                                                            asset.mediaKind == MediaKind.IMAGE -> "Foto ${index + 1} · 5 s iniziali"
+                                                            else -> "Video ${index + 1}"
+                                                        }
+                                                    )
+                                                }
+                                            )
+                                        )
+                                        if (audio.isNotEmpty()) add(
+                                            EditorTrack(
+                                                id = "audio-track",
+                                                name = "Audio",
+                                                kind = EditorMediaKind.AUDIO,
+                                                clips = audio.mapIndexed { index, asset ->
+                                                    EditorClip(
+                                                        id = "asset-${asset.id}",
+                                                        assetId = asset.id,
+                                                        kind = EditorMediaKind.AUDIO,
+                                                        startMs = audio.take(index).sumOf { it.durationMs ?: 5_000L },
+                                                        durationMs = asset.durationMs ?: 5_000L,
+                                                        title = if (asset.durationMs == null) "Audio ${index + 1} · durata stimata" else "Audio ${index + 1}"
+                                                    )
+                                                }
+                                            )
+                                        )
+                                    }
+                                    val savedProjectResult = runCatching {
+                                        withContext(Dispatchers.IO) { historyStore.loadEditorProject() }
+                                    }
+                                    val savedProject = savedProjectResult.getOrElse { error ->
+                                        editorLoadError = error.message ?: "Archivio progetto non leggibile."
+                                        editorSaveStatus = "Progetto non caricato: archivio conservato senza sovrascriverlo."
+                                        return@launch
+                                    }
+                                    editorLoadError = null
+                                    editorProject = savedProject ?: EditorProject(
+                                        id = "workspace-${selectedWorkspaceId}",
+                                        name = activeWorkspace?.title ?: "Progetto SuperIA",
+                                        tracks = tracks
+                                    ).also { initialProject ->
+                                        withContext(Dispatchers.IO) {
+                                            historyStore.saveEditorProject(initialProject)
+                                        }
+                                    }
+                                    editorSaveStatus = "Progetto editor salvato in modo cifrato."
+                                    showTimelineEditor = true
+                                }
+                            }
+                        )
                         DropdownMenuItem(text = { Text("Foto e video") }, onClick = {
                             showAttachmentMenu = false
                             pendingMediaWorkspaceId = selectedWorkspaceId
@@ -1184,63 +1374,86 @@ fun AssistantChatPanel(
                     onClick = {
                         val request = draft.trim()
                         if (request.isNotEmpty()) {
-                            val contextHistory = messages.toList()
-                            val userLine = ChatLine(
-                                nextChatLineId(messages.map { it.id }, System.nanoTime()), request, "user",
-                                pending = true,
-                                requestId = java.util.UUID.randomUUID().toString()
-                            )
-                            messages.add(userLine)
-                            draft = ""
-                            scope.launch {
-                                generating = true
-                                generationError = null
-                                val streamPersister = StreamHistoryPersister(historyStore, scope)
-                                try {
-                                    persistChatHistory(historyStore, messages)
-                                    storageError = null
-                                    val messagesWithHistory = buildRequestMessages(contextHistory, request, workspaceDocumentContext)
-                                    val payloadPendingIndex = messages.indexOfFirst { it.id == userLine.id }
-                                    if (payloadPendingIndex >= 0) {
-                                        messages[payloadPendingIndex] = userLine.copy(requestMessages = messagesWithHistory)
-                                        // Store the exact encrypted request before any provider/network activity.
-                                        persistChatHistory(historyStore, messages)
-                                    }
-                                    val assistantLine = ChatLine(nextChatLineId(messages.map { it.id }, System.nanoTime()), "", "assistant")
-                                    messages.add(assistantLine)
-                                    // Save the user pending state and assistant placeholder before network I/O.
-                                    persistChatHistory(historyStore, messages)
-                                    val onChatDelta: suspend (String) -> Unit = { piece ->
-                                        val index = messages.indexOfFirst { it.id == assistantLine.id }
-                                        if (index >= 0) {
-                                            messages[index] = messages[index].copy(text = messages[index].text + piece)
-                                            streamPersister.onDelta(messages.toList())
+                            val capability = ChatCapabilityRouter.route(request)
+                            if (capability != ChatCapability.NONE) {
+                                val userLine = ChatLine(nextChatLineId(messages.map { it.id }, System.nanoTime()), request, "user")
+                                val response = when (capability) {
+                                    ChatCapability.VIDEO_MONTAGE -> if (mediaAssets.none { it.mediaKind == MediaKind.IMAGE || it.mediaKind == MediaKind.VIDEO }) {
+                                        "Ho riconosciuto una richiesta di montaggio video. Allega prima foto o video con il pulsante +: li inserirò automaticamente nella timeline della chat."
+                                    } else "Ho riconosciuto la richiesta di montaggio. Sto preparando la timeline con i file allegati a questa chat."
+                                    ChatCapability.VIDEO_GENERATION -> "Ho riconosciuto che vuoi generare un video da un testo. La generazione video tramite IA non è ancora collegata a un provider verificato e gratuito in SuperIA; non ti mostrerò un video finto. Posso invece montare foto e video che alleghi qui."
+                                    ChatCapability.IMAGE_GENERATION -> "Ho riconosciuto che vuoi generare un'immagine. La generazione immagini tramite IA non è ancora collegata a un provider verificato e gratuito in SuperIA; non ti mostrerò un'immagine finta."
+                                    ChatCapability.NONE -> ""
+                                }
+                                val assistantLine = ChatLine(nextChatLineId(listOf(userLine.id), System.nanoTime()), response, "assistant")
+                                messages.add(userLine)
+                                messages.add(assistantLine)
+                                draft = ""
+                                scope.launch {
+                                    generating = true
+                                    try {
+                                        if (capability == ChatCapability.VIDEO_MONTAGE && mediaAssets.any { it.mediaKind == MediaKind.IMAGE || it.mediaKind == MediaKind.VIDEO }) {
+                                            val project = ChatMediaProjectBuilder.addAssets(editorProject, selectedWorkspaceId, activeWorkspace?.title ?: "Progetto SuperIA", mediaAssets)
+                                            withContext(Dispatchers.IO) { historyStore.saveEditorProject(project) }
+                                            editorProject = project
+                                            editorSaveStatus = "Progetto editor salvato in modo cifrato."
+                                            showTimelineEditor = true
+                                            val index = messages.indexOfFirst { it.id == assistantLine.id }
+                                            if (index >= 0) messages[index] = assistantLine.copy(text = "Ho preparato la timeline con ${project.tracks.sumOf { it.clips.size }} clip. Puoi regolare ordine e durata e usare Esporta per creare il file MP4.")
                                         }
+                                        persistChatHistory(historyStore, messages)
+                                        storageError = null
+                                    } catch (error: Exception) {
+                                        generationError = error.message ?: "Impossibile preparare il progetto multimediale."
+                                    } finally {
+                                        generating = false
                                     }
-                                    if (onlineConfigured) {
-                                        OnlineAssistantClient.stream(
-                                            OnlineConnectionConfig(pairedEndpoint, backendToken),
-                                            messagesWithHistory,
-                                            requestId = userLine.requestId ?: java.util.UUID.randomUUID().toString(),
-                                            onDelta = onChatDelta
-                                        )
-                                    } else {
-                                        OnlineAssistantClient.streamAnonymousHorde(messagesWithHistory, onChatDelta)
+                                }
+                            } else {
+                                val contextHistory = messages.toList()
+                                val userLine = ChatLine(nextChatLineId(messages.map { it.id }, System.nanoTime()), request, "user", pending = true, requestId = java.util.UUID.randomUUID().toString())
+                                messages.add(userLine)
+                                draft = ""
+                                scope.launch {
+                                    generating = true
+                                    generationError = null
+                                    val streamPersister = StreamHistoryPersister(historyStore, scope)
+                                    try {
+                                        persistChatHistory(historyStore, messages)
+                                        storageError = null
+                                        val messagesWithHistory = buildRequestMessages(contextHistory, request, workspaceDocumentContext)
+                                        val payloadPendingIndex = messages.indexOfFirst { it.id == userLine.id }
+                                        if (payloadPendingIndex >= 0) {
+                                            messages[payloadPendingIndex] = userLine.copy(requestMessages = messagesWithHistory)
+                                            persistChatHistory(historyStore, messages)
+                                        }
+                                        val assistantLine = ChatLine(nextChatLineId(messages.map { it.id }, System.nanoTime()), "", "assistant")
+                                        messages.add(assistantLine)
+                                        persistChatHistory(historyStore, messages)
+                                        val onChatDelta: suspend (String) -> Unit = { piece ->
+                                            val index = messages.indexOfFirst { it.id == assistantLine.id }
+                                            if (index >= 0) {
+                                                messages[index] = messages[index].copy(text = messages[index].text + piece)
+                                                streamPersister.onDelta(messages.toList())
+                                            }
+                                        }
+                                        if (onlineConfigured) OnlineAssistantClient.stream(OnlineConnectionConfig(pairedEndpoint, backendToken), messagesWithHistory, requestId = userLine.requestId ?: java.util.UUID.randomUUID().toString(), onDelta = onChatDelta)
+                                        else OnlineAssistantClient.streamAnonymousHorde(messagesWithHistory, onChatDelta)
+                                        val pendingIndex = messages.indexOfFirst { it.id == userLine.id }
+                                        if (pendingIndex >= 0) messages[pendingIndex] = userLine.copy(pending = false, requestMessages = null)
+                                        streamPersister.flush(messages.toList())
+                                    } catch (error: CancellationException) {
+                                        runCatching { withContext(NonCancellable) { streamPersister.flush(messages) } }
+                                        throw error
+                                    } catch (error: OutOfMemoryError) {
+                                        generationError = "Memoria insufficiente durante l'inferenza. Chiudi le altre app e riprova."
+                                        runCatching { withContext(NonCancellable) { streamPersister.flush(messages) } }
+                                    } catch (error: Exception) {
+                                        generationError = friendlyChatFailure(error)
+                                        runCatching { withContext(NonCancellable) { streamPersister.flush(messages) } }
+                                    } finally {
+                                        generating = false
                                     }
-                                    val pendingIndex = messages.indexOfFirst { it.id == userLine.id }
-                                    if (pendingIndex >= 0) messages[pendingIndex] = userLine.copy(pending = false, requestMessages = null)
-                                    streamPersister.flush(messages.toList())
-                                } catch (error: CancellationException) {
-                                    runCatching { withContext(NonCancellable) { streamPersister.flush(messages) } }
-                                    throw error
-                                } catch (error: OutOfMemoryError) {
-                                    generationError = "Memoria insufficiente durante l'inferenza. Chiudi le altre app e riprova."
-                                    runCatching { withContext(NonCancellable) { streamPersister.flush(messages) } }
-                                } catch (error: Exception) {
-                                    generationError = friendlyChatFailure(error)
-                                    runCatching { withContext(NonCancellable) { streamPersister.flush(messages) } }
-                                } finally {
-                                    generating = false
                                 }
                             }
                         }
