@@ -9,6 +9,7 @@ import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
 import androidx.media3.transformer.ExportException
 import it.superiaprivata.app.multimedia.MediaAsset
+import it.superiaprivata.app.multimedia.MediaAssetState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -39,6 +40,9 @@ class EditorCompositionExporter(context: Context) {
         val requiredAssets = requiredClips.map { clip ->
             clip to (assets.firstOrNull { it.id == clip.assetId }
                 ?: error("File originale non trovato nell'archivio della chat."))
+        }
+        require(requiredAssets.all { (_, asset) -> asset.state == MediaAssetState.READY }) {
+            "Uno o più file non sono ancora pronti per l'esportazione."
         }
         val workspaceIds = requiredAssets.map { it.second.workspaceId }.distinct()
         require(workspaceIds.size == 1) { "La composizione deve usare file della stessa chat." }
