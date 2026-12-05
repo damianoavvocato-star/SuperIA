@@ -128,12 +128,21 @@ object EditorSubtitleFileCodec {
     }
 
     private fun parseTimestamp(value: String): Long {
-        val match = timestamp.matchEntire(value)
+        val parts = value.split(':')
+        require(parts.size == 2 || parts.size == 3) {
+            "Formato temporale non riconosciuto: $value"
+        }
+        val secondsMatch = Regex("""^(\\d{1,2})[,.](\\d{3})$""").matchEntire(parts.last())
             ?: throw IllegalArgumentException("Formato temporale non riconosciuto: $value")
-        val hours = match.groupValues[1].takeIf { it.isNotEmpty() }?.toLong() ?: 0L
-        val minutes = match.groupValues[2].toLong()
-        val seconds = match.groupValues[3].toLong()
-        val millis = match.groupValues[4].toLong()
+        val hours = if (parts.size == 3) parts[0].toLongOrNull()
+            ?: throw IllegalArgumentException("Ore non valide: $value") else 0L
+        val minutes = (if (parts.size == 3) parts[1] else parts[0]).toLongOrNull()
+            ?: throw IllegalArgumentException("Minuti non validi: $value")
+        val seconds = secondsMatch.groupValues[1].toLong()
+        val millis = secondsMatch.groupValues[2].toLong()
+        require(hours >= 0L && minutes in 0L..59L && seconds in 0L..59L) {
+            "Valore temporale fuori intervallo: $value"
+        }
         return Math.addExact(
             Math.multiplyExact(Math.addExact(Math.multiplyExact(hours, 60L), minutes), 60_000L),
             seconds * 1_000L + millis
