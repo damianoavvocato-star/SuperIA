@@ -76,6 +76,15 @@ fun EditorTimelineScreen(
     val scope = rememberCoroutineScope()
     val previewPlan = remember(project) { EditorCompositionPreviewPlan.build(project) }
     val history = remember(initialProject.id) { EditorHistory(initialProject) }
+    fun applyEdit(operation: (EditorProject) -> EditorProject) {
+        runCatching { history.apply(operation) }
+            .onSuccess {
+                project = it
+                onProjectChanged(it)
+                message = null
+            }
+            .onFailure { message = it.message ?: "Operazione non riuscita." }
+    }
     val importSubtitleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runCatching {
             val content = readSubtitleContent(context, uri)
@@ -104,15 +113,7 @@ fun EditorTimelineScreen(
         .firstOrNull { it.id == selectedClipId }
     val selectedAsset = selected?.let { clip -> mediaAssets.firstOrNull { it.id == clip.assetId } }
 
-    fun applyEdit(operation: (EditorProject) -> EditorProject) {
-        runCatching { history.apply(operation) }
-            .onSuccess {
-                project = it
-                onProjectChanged(it)
-                message = null
-            }
-            .onFailure { message = it.message ?: "Operazione non riuscita." }
-    }
+
 
     Surface(modifier = modifier, color = MaterialTheme.colorScheme.background) {
         Column(
