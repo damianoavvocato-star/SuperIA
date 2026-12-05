@@ -128,10 +128,13 @@ class EditorCompositionExporter(context: Context) {
             val root = File(context.applicationContext.filesDir, "editor-exports")
             val directory = File(root, id)
             if (!directory.exists()) return
-            require(directory.canonicalFile.parentFile == root.canonicalFile) {
+            require(directory.canonicalFile.parentFile?.canonicalFile == root.canonicalFile) {
                 "Cartella esportazioni non valida."
             }
-            require(directory.listFiles().orEmpty().all {
+            val files = requireNotNull(directory.listFiles()) {
+                "Impossibile verificare la cartella esportazioni: nessun elemento è stato eliminato."
+            }
+            require(files.all {
                 it.isFile && it.name.matches(Regex("[0-9a-fA-F-]{36}\\.mp4"))
             }) {
                 "La cartella esportazioni contiene file non riconosciuti: nessun elemento è stato eliminato."
@@ -144,8 +147,13 @@ class EditorCompositionExporter(context: Context) {
             val root = File(context.applicationContext.filesDir, "editor-exports")
             val directory = File(root, UUID.fromString(workspaceId).toString())
             if (!directory.exists()) return
-            directory.listFiles().orEmpty().forEach { file ->
-                check(file.delete() || !file.exists()) { "Impossibile eliminare un'esportazione della chat." }
+            val files = requireNotNull(directory.listFiles()) {
+                "Impossibile leggere la cartella esportazioni: nessun elemento è stato eliminato."
+            }
+            files.forEach { file ->
+                check(file.delete() || !file.exists()) {
+                    "Impossibile eliminare un'esportazione della chat."
+                }
             }
             check(directory.delete() || !directory.exists()) {
                 "Impossibile rimuovere la cartella esportazioni della chat."
