@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.net.Uri
 import android.os.SystemClock
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -30,6 +31,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -189,6 +191,24 @@ fun AssistantChatPanel(
         documentContextWorkspaceId == selectedWorkspaceId
     }
     val messageListState = rememberLazyListState()
+
+    // Handle Android Back inside SuperIA before allowing the activity to close.
+    BackHandler(
+        enabled = showTimelineEditor || showSettings || showResearchTools ||
+            showArchivedWorkspaces || showWorkspaceActions || renameWorkspace ||
+            showMainMenu || showAttachmentMenu
+    ) {
+        when {
+            showAttachmentMenu -> showAttachmentMenu = false
+            showMainMenu -> showMainMenu = false
+            showTimelineEditor -> showTimelineEditor = false
+            renameWorkspace -> renameWorkspace = false
+            showWorkspaceActions -> showWorkspaceActions = false
+            showArchivedWorkspaces -> showArchivedWorkspaces = false
+            showResearchTools -> showResearchTools = false
+            showSettings -> showSettings = false
+        }
+    }
 
     LaunchedEffect(selectedWorkspaceId) {
         mediaAssets = runCatching {
@@ -548,7 +568,12 @@ fun AssistantChatPanel(
             if (showResearchTools) {
                 Card {
                     Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Ricerca online gratuita", style = MaterialTheme.typography.titleSmall)
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            IconButton(onClick = { showResearchTools = false }) {
+                                Icon(Icons.Default.ArrowBack, contentDescription = "Torna alla chat")
+                            }
+                            Text("Ricerca online gratuita", style = MaterialTheme.typography.titleSmall)
+                        }
                         Text("Ricerca web, lettura di pagine HTTPS e ricerca di pubblicazioni scientifiche. Le funzioni dipendono dall'attivazione gratuita del backend.", style = MaterialTheme.typography.bodySmall)
                         OutlinedTextField(value = researchQuery, onValueChange = { researchQuery = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Cosa vuoi cercare?") }, singleLine = true)
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -653,6 +678,14 @@ fun AssistantChatPanel(
                     }
                 }
             }
+            if (showArchivedWorkspaces) {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    IconButton(onClick = { showArchivedWorkspaces = false }) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Torna alle chat")
+                    }
+                    Text("Chat archiviate", style = MaterialTheme.typography.titleSmall)
+                }
+            }
             val visibleWorkspaces = workspaces.filter { it.archived == showArchivedWorkspaces }
             androidx.compose.foundation.lazy.LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -680,6 +713,14 @@ fun AssistantChatPanel(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+                }
+            }
+            if (showWorkspaceActions) {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    IconButton(onClick = { showWorkspaceActions = false; renameWorkspace = false }) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Torna alla chat")
+                    }
+                    Text("Gestione chat e progetti", style = MaterialTheme.typography.titleSmall)
                 }
             }
             if (showWorkspaceActions) Row(
@@ -821,6 +862,12 @@ fun AssistantChatPanel(
                 )
             }
             if (showSettings) {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                IconButton(onClick = { showSettings = false }) {
+                    Icon(Icons.Default.ArrowBack, contentDescription = "Torna alla chat")
+                }
+                Text("Impostazioni", style = MaterialTheme.typography.titleLarge)
+            }
             Card {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Diagnostica ultima chiusura", style = MaterialTheme.typography.titleSmall)
