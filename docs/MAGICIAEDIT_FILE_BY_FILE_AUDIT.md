@@ -136,3 +136,12 @@ La precedente CI ha evidenziato un test del router fallito; un job separato ha i
 - Generazione lazy, senza allocare un elenco completo di frame; incluso il frame finale parziale e verificati frame rate, indici e overflow.
 - Test unitari dedicati a 30 fps, durata non multipla del frame rate, durata zero e limiti.
 - Il clock è un componente temporale per il renderer futuro: non esegue ancora decoding, compositing, mixing audio o export.
+
+
+## Aggiornamento tecnico — microfase media 07 (5 dicembre 2026)
+
+Anteprima e MP4 exporter ora condividono `EditorMediaAssetPreflight`: prima di decifrare asset nella cache temporanea vengono verificati unicità e presenza degli ID, stato READY, MIME compatibile con il tipo di clip, workspace/chat comune, offset delle immagini e durata sorgente. La mappa clip→asset viene poi riutilizzata nella composizione. Sono stati aggiunti test unitari per gli scenari validi e di rifiuto.
+
+Dettagli: [MEDIA_ENGINE_MICROPHASE_07.md](MEDIA_ENGINE_MICROPHASE_07.md).
+
+Questa è una miglioria di preflight e coerenza, non un renderer completo. Restano mancanti compositing multitraccia, gap, sovrapposizioni, transizioni, keyframe e grading applicati, livelli testo, mix audio multitraccia e test su dispositivo. La CI va valutata sul commit finale di questa microfase.
