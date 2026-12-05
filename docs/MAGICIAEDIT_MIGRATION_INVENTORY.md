@@ -209,3 +209,16 @@ Questi elementi restano la base. I media importati da MagicIAedit dovranno esser
 - Each `EditedMediaItem` now declares the trimmed clip duration, not the full original asset duration.
 - Player instances are recreated when the immutable project changes; cleanup reads the latest decrypted temporary-file list.
 - The previous CI run exposed a Kotlin syntax error (extra trailing brace) in the initial preview component. That syntax issue was corrected. Subsequent CI status for the latest branch head has not yet been returned, so the component must not be described as build-verified.
+
+
+## Aggiornamento 5 dicembre 2026 — motore media
+
+È stata completata la microfase di hardening del piano Media3. Il documento operativo è `docs/MEDIA_ENGINE_MICROPHASE_01.md`.
+
+- Durata renderizzata derivata dalla sequenza visiva attiva, non dalla durata complessiva che può includere tracce mute.
+- Blocco esplicito quando l'audio supera la durata visiva.
+- Validazione di offset immagine e overflow degli intervalli sorgente.
+- Invalidazione dell'anteprima anche quando cambia lo stato di importazione degli asset.
+- Test unitari aggiunti per queste condizioni.
+
+Questo non trasforma Media3 in un renderer multitraccia completo. Gap, sovrapposizioni, livelli visivi, transizioni, effetti, keyframe applicati e mixing audio avanzato restano fuori dal sottoinsieme supportato.
