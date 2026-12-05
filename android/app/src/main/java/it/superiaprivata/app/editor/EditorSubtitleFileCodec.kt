@@ -48,6 +48,8 @@ object EditorSubtitleFileCodec {
                 "Intestazione WEBVTT mancante o non valida."
             }
             cursor = 1
+            // Skip optional WebVTT header metadata up to the first blank line.
+            while (cursor < lines.size && lines[cursor].isNotBlank()) cursor++
         }
 
         while (cursor < lines.size) {
