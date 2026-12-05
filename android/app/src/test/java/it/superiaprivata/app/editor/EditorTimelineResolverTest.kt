@@ -96,6 +96,37 @@ class EditorTimelineResolverTest {
     }
 
     @Test
+    fun imageOnlyTrackReportsVisualGapsBeforeAndAfterTheImage() {
+        val project = project(
+            EditorTrack(
+                "images", "Images", EditorMediaKind.IMAGE,
+                listOf(clip("still", EditorMediaKind.IMAGE, start = 1_000L, duration = 2_000L))
+            )
+        )
+
+        val before = EditorTimelineResolver.resolveAt(project, 500L)
+        val during = EditorTimelineResolver.resolveAt(project, 1_500L)
+        val after = EditorTimelineResolver.resolveAt(project, 3_000L)
+
+        assertTrue(before.isVisualGap)
+        assertFalse(during.isVisualGap)
+        assertTrue(after.isVisualGap)
+    }
+
+    @Test
+    fun visualClipKindIsRecognizedEvenWhenTrackLabelDiffers() {
+        val project = project(
+            EditorTrack(
+                "mixed", "Mixed", EditorMediaKind.AUDIO,
+                listOf(clip("visual", EditorMediaKind.VIDEO, start = 0L, duration = 1_000L))
+            )
+        )
+
+        assertFalse(EditorTimelineResolver.resolveAt(project, 500L).isVisualGap)
+        assertTrue(EditorTimelineResolver.resolveAt(project, 1_500L).isVisualGap)
+    }
+
+    @Test
     fun imageKeepsFixedSourcePositionWhileItsTimelineTimeAdvances() {
         val project = project(
             EditorTrack(
