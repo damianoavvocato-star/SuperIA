@@ -30,7 +30,7 @@ object EditorSubtitleFileCodec {
     private const val MAX_CUES = 100_000
 
     private val timestamp = Regex(
-        """(?:(\\d{2,}):)?([0-5]?\\d):([0-5]\\d)[,.](\\d{3})"""
+        """(?:(\\d+):)?([0-5]?\\d):([0-5]\\d)[,.](\\d{3})"""
     )
     private val timingLine = Regex(
         """^\\s*(\\S+)\\s+-->\\s+(\\S+)(?:\\s+.*)?$"""
