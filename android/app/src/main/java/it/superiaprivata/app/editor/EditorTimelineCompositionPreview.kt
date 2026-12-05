@@ -163,6 +163,7 @@ internal fun buildMedia3Composition(
         require(file.isFile && file.length() > 0L) {
             "La copia temporanea del file è assente o vuota."
         }
+        val sourceEnd = Math.addExact(clip.sourceStartMs, clip.durationMs)
         val mediaBuilder = MediaItem.Builder()
             .setMediaId(clip.id)
             .setUri(Uri.fromFile(file))
