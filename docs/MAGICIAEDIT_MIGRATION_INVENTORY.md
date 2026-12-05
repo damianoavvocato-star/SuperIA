@@ -253,3 +253,13 @@ La precedente CI ha evidenziato un test del router fallito; un job separato ha i
 - Generazione lazy, senza allocare un elenco completo di frame; incluso il frame finale parziale e verificati frame rate, indici e overflow.
 - Test unitari dedicati a 30 fps, durata non multipla del frame rate, durata zero e limiti.
 - Il clock è un componente temporale per il renderer futuro: non esegue ancora decoding, compositing, mixing audio o export.
+
+
+## Microfase media 06 — classificazione tracce dal contenuto
+
+- La preview Media3 individua ora le tracce visive in base ai clip effettivi `VIDEO`/`IMAGE` e le tracce audio in base ai clip `AUDIO`, senza affidarsi esclusivamente all'etichetta `EditorTrack.kind`.
+- Questo evita che una traccia foto o audio importata con etichetta non aggiornata venga ignorata dal piano di preview.
+- La validazione continua a rifiutare tracce miste non compatibili; non vengono ignorati clip estranei.
+- Aggiunto test di regressione per una traccia immagine etichettata IMAGE e una traccia audio etichettata VIDEO.
+- Dettagli: `docs/MEDIA_ENGINE_MICROPHASE_06.md`.
+- La CI per questo commit deve essere verificata; non equivale a prova su dispositivo.
