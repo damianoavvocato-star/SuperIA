@@ -34,7 +34,7 @@ Destinazione: `damianoavvocato-star/SuperIA`, branch `integration/magiciaedit-au
 
 Ogni percorso sotto è stato incluso nel tree GitHub della branch sorgente alla data indicata. Le etichette descrivono il trattamento, non certificano che il relativo componente sia già disponibile agli utenti.
 
-### Root, workflow, branding e pacchetti (18)
+### Root, workflow, branding e pacchetti (17)
 - `.github/workflows/flutter-ci.yml` — CI Flutter: non trasferire; sostituire con CI Android SuperIA.
 - `.github/workflows/preview-pages.yml` — preview del prototipo: non trasferire come workflow app.
 - `.gitignore` — configurazione specifica: confrontare e mantenere ignore SuperIA.
