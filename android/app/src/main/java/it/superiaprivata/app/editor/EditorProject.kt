@@ -101,7 +101,9 @@ data class EditorProject(
     val height: Int = 1920,
     val fps: Int = 30,
     val tracks: List<EditorTrack> = emptyList(),
-    val schemaVersion: Int = CURRENT_SCHEMA_VERSION
+    val schemaVersion: Int = CURRENT_SCHEMA_VERSION,
+    /** Imported/generated subtitle cues, stored as editable project metadata. */
+    val subtitles: List<EditorSubtitleCue> = emptyList()
 ) {
     init {
         require(id.isNotBlank() && name.isNotBlank())
@@ -116,6 +118,12 @@ data class EditorProject(
         val allClipIds = tracks.flatMap { it.clips }.map { it.id }
         require(allClipIds.distinct().size == allClipIds.size) {
             "Clip IDs must be unique across the project"
+        }
+        require(subtitles.map { it.id }.distinct().size == subtitles.size) {
+            "Subtitle cue IDs must be unique within the project"
+        }
+        require(subtitles.zipWithNext().all { (a, b) -> b.startMs >= a.startMs }) {
+            "Subtitle cues must be ordered by start time"
         }
     }
 
