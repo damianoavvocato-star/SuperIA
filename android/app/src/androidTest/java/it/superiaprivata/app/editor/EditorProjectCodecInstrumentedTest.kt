@@ -55,9 +55,45 @@ class EditorProjectCodecTest {
                     clips = emptyList(),
                     muted = true
                 )
+            ),
+            subtitles = listOf(
+                EditorSubtitleCue("subtitle-1", 500L, 2_000L, "Ciao a tutti"),
+                EditorSubtitleCue("subtitle-2", 2_250L, 4_000L, "Benvenuti nel video")
             )
         )
         assertEquals(expected, EditorProjectCodec.decode(EditorProjectCodec.encode(expected)))
+    }
+
+
+    @Test
+    fun decodesLegacyProjectWithoutSubtitleField() {
+        val json = """{"schemaVersion":1,"id":"legacy","name":"Vecchio progetto","tracks":[]}"""
+        val project = EditorProjectCodec.decode(json.toByteArray(Charsets.UTF_8))
+        assertEquals(emptyList<EditorSubtitleCue>(), project.subtitles)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsDuplicateSubtitleIds() {
+        EditorProject(
+            id = "p",
+            name = "Test",
+            subtitles = listOf(
+                EditorSubtitleCue("same", 0L, 1_000L, "Uno"),
+                EditorSubtitleCue("same", 1_000L, 2_000L, "Due")
+            )
+        )
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsUnorderedSubtitleCues() {
+        EditorProject(
+            id = "p",
+            name = "Test",
+            subtitles = listOf(
+                EditorSubtitleCue("second", 2_000L, 3_000L, "Due"),
+                EditorSubtitleCue("first", 0L, 1_000L, "Uno")
+            )
+        )
     }
 
     @Test(expected = IllegalArgumentException::class)
