@@ -227,15 +227,17 @@ fun EditorTimelineScreen(
                             exporting = true
                             exportStatus = "Esportazione MP4 in corso…"
                             exportedFile = null
-                            runCatching {
-                                EditorCompositionExporter(context).export(project, mediaAssets)
-                            }.onSuccess { file ->
+                            try {
+                                val file = EditorCompositionExporter(context).export(project, mediaAssets)
                                 exportedFile = file
                                 exportStatus = "MP4 creato nell'archivio privato della chat."
-                            }.onFailure { error ->
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (error: Exception) {
                                 exportStatus = "Esportazione non riuscita: ${error.message ?: "errore multimediale"}"
+                            } finally {
+                                exporting = false
                             }
-                            exporting = false
                         }
                     }
                 ) { Text(if (exporting) "Esportazione…" else "Esporta MP4") }
