@@ -7,29 +7,22 @@ import it.superiaprivata.app.editor.EditorTrack
 import it.superiaprivata.app.multimedia.MediaAsset
 import it.superiaprivata.app.multimedia.MediaKind
 import it.superiaprivata.app.multimedia.MediaAssetState
+import it.superiaprivata.app.multimedia.MultimediaIntentRouter
+import it.superiaprivata.app.multimedia.MultimediaTaskIntent
+import it.superiaprivata.app.multimedia.MultimediaTaskType
 
 enum class ChatCapability { NONE, VIDEO_MONTAGE, VIDEO_GENERATION, IMAGE_GENERATION }
 
-/** Local routing: media-generation requests must never be treated as text-only tasks. */
+/** Main-chat bridge: task detection is shared with the multimedia workspace. */
 object ChatCapabilityRouter {
-    fun route(request: String): ChatCapability {
-        val text = request.lowercase()
-            .replace('à', 'a').replace('è', 'e').replace('é', 'e')
-            .replace('ì', 'i').replace('ò', 'o').replace('ù', 'u')
-        val learningRequest = listOf("come posso imparare", "come si", "spiegami", "insegnami", "tutorial").any(text::contains)
-        if (learningRequest) return ChatCapability.NONE
-        val video = listOf("video", "filmato", "clip").any(text::contains)
-        val image = listOf("immagine", "foto", "illustrazione", "picture", "image").any(text::contains)
-        val editAction = listOf("monta", "montaggio", "montare", "montami", "taglia", "ritaglia",
-            "unisci", "unire", "modifica", "modificare", "editing", "edit", "transizione",
-            "sottotitoli", "clip insieme").any(text::contains)
-        val createAction = listOf("crea", "creare", "genera", "generare", "realizza",
-            "realizzare", "produci", "produrre", "fammi", "fai").any(text::contains)
-        if (video && editAction) return ChatCapability.VIDEO_MONTAGE
-        if (video && createAction && image) return ChatCapability.VIDEO_MONTAGE
-        if (video && createAction) return ChatCapability.VIDEO_GENERATION
-        if (image && createAction) return ChatCapability.IMAGE_GENERATION
-        return ChatCapability.NONE
+    fun multimediaIntent(request: String): MultimediaTaskIntent =
+        MultimediaIntentRouter.detect(request)
+
+    fun route(request: String): ChatCapability = when (multimediaIntent(request).type) {
+        MultimediaTaskType.VIDEO_EDITING -> ChatCapability.VIDEO_MONTAGE
+        MultimediaTaskType.VIDEO_GENERATION -> ChatCapability.VIDEO_GENERATION
+        MultimediaTaskType.IMAGE_GENERATION -> ChatCapability.IMAGE_GENERATION
+        else -> ChatCapability.NONE
     }
 }
 
