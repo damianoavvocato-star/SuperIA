@@ -9,7 +9,6 @@ import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
 import androidx.media3.transformer.ExportException
 import it.superiaprivata.app.multimedia.MediaAsset
-import it.superiaprivata.app.multimedia.MediaAssetState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -37,41 +36,9 @@ class EditorCompositionExporter(context: Context) {
         }
 
         val requiredClips = plan.visualClips + plan.audioClips
-        val requiredAssets = requiredClips.map { clip ->
-            val matches = assets.filter { it.id == clip.assetId }
-            require(matches.size == 1) {
-                if (matches.isEmpty()) "File originale non trovato nell'archivio della chat."
-                else "Archivio non valido: ID del file duplicato."
-            }
-            clip to matches.single()
-        }
-        require(requiredAssets.all { (_, asset) -> asset.state == MediaAssetState.READY }) {
-            "Uno o più file non sono ancora pronti per l'esportazione."
-        }
-        requiredAssets.forEach { (clip, asset) ->
-            val mime = normalizeEditorMimeType(asset.mimeType)
-            when (clip.kind) {
-                EditorMediaKind.VIDEO -> require(mime.startsWith("video/")) {
-                    "Il clip video non corrisponde a un file video."
-                }
-                EditorMediaKind.IMAGE -> require(mime.startsWith("image/")) {
-                    "Il clip immagine non corrisponde a un'immagine."
-                }
-                EditorMediaKind.AUDIO -> require(
-                    mime.startsWith("audio/") || mime.startsWith("video/")
-                ) { "La traccia audio non contiene un formato audio riconosciuto." }
-                else -> error("Tipo di clip non supportato nell'esportazione.")
-            }
-            val sourceEnd = Math.addExact(clip.sourceStartMs, clip.durationMs)
-            asset.durationMs?.let { actual ->
-                require(sourceEnd <= actual) {
-                    "Il taglio supera la durata del file originale."
-                }
-            }
-        }
-        val workspaceIds = requiredAssets.map { it.second.workspaceId }.distinct()
-        require(workspaceIds.size == 1) { "La composizione deve usare file della stessa chat." }
-        val workspaceId = UUID.fromString(workspaceIds.single()).toString()
+        val assetsByClip = EditorMediaAssetPreflight.resolve(requiredClips, assets)
+        val requiredAssets = requiredClips.map { clip -> clip to assetsByClip.getValue(clip.id) }
+        val workspaceId = UUID.fromString(requiredAssets.first().second.workspaceId).toString()
         val exportDirectory = File(appContext.filesDir, "editor-exports/$workspaceId")
         check(exportDirectory.canonicalFile.parentFile?.canonicalFile ==
             File(appContext.filesDir, "editor-exports").canonicalFile) {
