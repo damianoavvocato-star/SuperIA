@@ -4,8 +4,8 @@ import it.superiaprivata.app.editor.EditorClip
 import it.superiaprivata.app.editor.EditorMediaKind
 import it.superiaprivata.app.editor.EditorProject
 import it.superiaprivata.app.editor.EditorTrack
-import it.superiaprivata.app.multimedia.MediaAsset
 import it.superiaprivata.app.multimedia.MediaKind
+import it.superiaprivata.app.multimedia.MediaAssetState
 
 enum class ChatCapability { NONE, VIDEO_MONTAGE, VIDEO_GENERATION, IMAGE_GENERATION }
 
@@ -15,6 +15,8 @@ object ChatCapabilityRouter {
         val text = request.lowercase()
             .replace('à', 'a').replace('è', 'e').replace('é', 'e')
             .replace('ì', 'i').replace('ò', 'o').replace('ù', 'u')
+        val learningRequest = listOf("come posso imparare", "come si", "spiegami", "insegnami", "tutorial").any(text::contains)
+        if (learningRequest) return ChatCapability.NONE
         val video = listOf("video", "filmato", "clip").any(text::contains)
         val image = listOf("immagine", "foto", "illustrazione", "picture", "image").any(text::contains)
         val editAction = listOf("monta", "montaggio", "montare", "montami", "taglia", "ritaglia",
@@ -35,7 +37,7 @@ object ChatMediaProjectBuilder {
     fun addAssets(existing: EditorProject?, workspaceId: String, projectName: String, assets: List<MediaAsset>): EditorProject {
         val base = existing ?: EditorProject(id = "workspace-$workspaceId", name = projectName.ifBlank { "Progetto SuperIA" })
         val knownIds = base.tracks.flatMap { it.clips }.mapTo(mutableSetOf()) { it.assetId }
-        val fresh = assets.filter { it.state.name == "READY" && it.mediaKind in setOf(MediaKind.IMAGE, MediaKind.VIDEO, MediaKind.AUDIO) && it.id !in knownIds }
+        val fresh = assets.filter { it.state == MediaAssetState.READY && it.mediaKind in setOf(MediaKind.IMAGE, MediaKind.VIDEO, MediaKind.AUDIO) && it.id !in knownIds }
         if (fresh.isEmpty()) return base
 
         val visual = base.tracks.firstOrNull { it.id == "visual-track" } ?: EditorTrack("visual-track", "Video e foto", EditorMediaKind.VIDEO)
