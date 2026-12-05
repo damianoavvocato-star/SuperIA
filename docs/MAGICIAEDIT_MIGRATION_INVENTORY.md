@@ -222,3 +222,10 @@ Questi elementi restano la base. I media importati da MagicIAedit dovranno esser
 - Test unitari aggiunti per queste condizioni.
 
 Questo non trasforma Media3 in un renderer multitraccia completo. Gap, sovrapposizioni, livelli visivi, transizioni, effetti, keyframe applicati e mixing audio avanzato restano fuori dal sottoinsieme supportato.
+
+
+## Aggiornamento 5 dicembre 2026 — microfase motore media 02
+
+Aggiunta la schedule di rendering deterministica `EditorTimelineRenderSchedule` con segmenti per confini clip, avvio transizioni e keyframe. I segmenti conservano layer sovrapposti, gap visivi espliciti e istruzioni ai due estremi; le tracce mute non estendono la timeline. Sono stati aggiunti test unitari dedicati. Dettagli: `docs/MEDIA_ENGINE_MICROPHASE_02.md`.
+
+**Limite:** è una pianificazione renderer-neutral, non ancora compositing GPU, decodifica multitraccia, mixing PCM o export MP4 arbitrario. L'export Media3 continua a usare il sottoinsieme ristretto della microfase 01.
