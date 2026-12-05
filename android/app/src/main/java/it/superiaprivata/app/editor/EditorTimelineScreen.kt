@@ -1,6 +1,14 @@
 package it.superiaprivata.app.editor
 
 import android.content.Intent
+import android.net.Uri
+import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.core.content.FileProvider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -59,10 +67,38 @@ fun EditorTimelineScreen(
     var exportStatus by remember(initialProject.id) { mutableStateOf<String?>(null) }
     var exporting by remember(initialProject.id) { mutableStateOf(false) }
     var exportedFile by remember(initialProject.id) { mutableStateOf<java.io.File?>(null) }
+    var editingSubtitleId by remember(initialProject.id) { mutableStateOf<String?>(null) }
+    var subtitleText by remember(initialProject.id) { mutableStateOf("") }
+    var subtitleStart by remember(initialProject.id) { mutableStateOf("") }
+    var subtitleEnd by remember(initialProject.id) { mutableStateOf("") }
+    var subtitleDialogError by remember(initialProject.id) { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val previewPlan = remember(project) { EditorCompositionPreviewPlan.build(project) }
     val history = remember(initialProject.id) { EditorHistory(initialProject) }
+    val importSubtitleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runCatching {
+            val content = readSubtitleContent(context, uri)
+            val name = uri.lastPathSegment.orEmpty().lowercase()
+            val format = when {
+                name.endsWith(".vtt") || content.trimStart().startsWith("WEBVTT") -> EditorSubtitleFormat.WEBVTT
+                else -> EditorSubtitleFormat.SRT
+            }
+            val imported = EditorSubtitleFileCodec.parse(content, format).mapIndexed { index, cue ->
+                cue.copy(id = "import-${UUID.randomUUID()}-$index")
+            }
+            applyEdit { it.copy(subtitles = (it.subtitles + imported).sortedBy { cue -> cue.startMs }) }
+            exportStatus = "Importati ${imported.size} sottotitoli."
+        }.onFailure { message = "Importazione non riuscita: ${it.message ?: "file non valido"}" }
+    }
+    val exportSubtitleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri != null) runCatching {
+            val format = if (uri.lastPathSegment.orEmpty().lowercase().endsWith(".vtt")) EditorSubtitleFormat.WEBVTT else EditorSubtitleFormat.SRT
+            val data = EditorSubtitleFileCodec.serialize(project.subtitles, format).toByteArray(Charsets.UTF_8)
+            context.contentResolver.openOutputStream(uri)?.use { it.write(data) } ?: error("Impossibile creare il file.")
+            exportStatus = "Sottotitoli ${format.name} esportati."
+        }.onFailure { message = "Esportazione non riuscita: ${it.message ?: "errore di scrittura"}" }
+    }
     val selected = project.tracks.asSequence()
         .flatMap { it.clips.asSequence() }
         .firstOrNull { it.id == selectedClipId }
@@ -228,32 +264,29 @@ fun EditorTimelineScreen(
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold
                     )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { importSubtitleLauncher.launch(arrayOf("text/*", "application/octet-stream")) }) { Text("Importa SRT/VTT") }
+                        OutlinedButton(enabled = project.subtitles.isNotEmpty(), onClick = { exportSubtitleLauncher.launch("sottotitoli.srt") }) { Text("Esporta SRT") }
+                        OutlinedButton(enabled = project.subtitles.isNotEmpty(), onClick = { exportSubtitleLauncher.launch("sottotitoli.vtt") }) { Text("Esporta VTT") }
+                    }
                     if (project.subtitles.isEmpty()) {
-                        Text(
-                            "Nessun sottotitolo importato. I file SRT e VTT potranno essere caricati e modificati qui.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Text("Importa un file .srt o .vtt; potrai modificare o eliminare ogni battuta ed esportare di nuovo i sottotitoli.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
-                        project.subtitles.take(8).forEach { cue ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    "${formatDuration(cue.startMs)}–${formatDuration(cue.endMs)}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(cue.text, style = MaterialTheme.typography.bodySmall)
+                        project.subtitles.forEach { cue ->
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("${formatDuration(cue.startMs)}–${formatDuration(cue.endMs)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(cue.text, style = MaterialTheme.typography.bodySmall)
+                                }
+                                OutlinedButton(onClick = {
+                                    editingSubtitleId = cue.id
+                                    subtitleText = cue.text
+                                    subtitleStart = cue.startMs.toString()
+                                    subtitleEnd = cue.endMs.toString()
+                                    subtitleDialogError = null
+                                }) { Text("Modifica") }
+                                OutlinedButton(onClick = { applyEdit { current -> current.copy(subtitles = current.subtitles.filterNot { it.id == cue.id }) } }) { Text("Elimina") }
                             }
-                        }
-                        if (project.subtitles.size > 8) {
-                            Text(
-                                "Altri ${project.subtitles.size - 8} sottotitoli",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
                         }
                     }
                 }
@@ -348,6 +381,30 @@ fun EditorTimelineScreen(
             message?.let {
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
+            editingSubtitleId?.let { cueId ->
+                AlertDialog(
+                    onDismissRequest = { editingSubtitleId = null },
+                    title = { Text("Modifica sottotitolo") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(value = subtitleStart, onValueChange = { subtitleStart = it.filter(Char::isDigit) }, label = { Text("Inizio (ms)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                            OutlinedTextField(value = subtitleEnd, onValueChange = { subtitleEnd = it.filter(Char::isDigit) }, label = { Text("Fine (ms)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                            OutlinedTextField(value = subtitleText, onValueChange = { subtitleText = it }, label = { Text("Testo") }, minLines = 2)
+                            subtitleDialogError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                        }
+                    },
+                    confirmButton = {
+                        Button(onClick = {
+                            runCatching {
+                                val updated = EditorSubtitleCue(cueId, subtitleStart.toLong(), subtitleEnd.toLong(), subtitleText)
+                                applyEdit { current -> current.copy(subtitles = current.subtitles.map { cue -> if (cue.id == cueId) updated else cue }.sortedBy { cue -> cue.startMs }) }
+                                editingSubtitleId = null
+                            }.onFailure { subtitleDialogError = it.message ?: "Valori non validi." }
+                        }) { Text("Salva") }
+                    },
+                    dismissButton = { OutlinedButton(onClick = { editingSubtitleId = null }) { Text("Annulla") } }
+                )
+            }
             Text(
                 "Anteprima ed esportazione MP4 supportano una sola sequenza visiva continua (video e foto) e al massimo una traccia audio continua. Intervalli vuoti, sovrapposizioni, più livelli, transizioni ed effetti avanzati sono ancora esclusi.",
                 style = MaterialTheme.typography.bodySmall,
@@ -355,6 +412,23 @@ fun EditorTimelineScreen(
             )
         }
     }
+}
+
+private fun readSubtitleContent(context: Context, uri: Uri): String {
+    val maxBytes = 5_000_000
+    val output = java.io.ByteArrayOutputStream()
+    context.contentResolver.openInputStream(uri)?.use { input ->
+        val buffer = ByteArray(8_192)
+        var total = 0
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            total += count
+            require(total <= maxBytes) { "Il file supera il limite di 5 MB." }
+            output.write(buffer, 0, count)
+        }
+    } ?: error("Impossibile leggere il file selezionato.")
+    return output.toByteArray().toString(Charsets.UTF_8)
 }
 
 private fun formatDuration(milliseconds: Long): String {
