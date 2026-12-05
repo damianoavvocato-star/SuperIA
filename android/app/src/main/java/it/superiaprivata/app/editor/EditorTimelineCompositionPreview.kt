@@ -56,7 +56,7 @@ fun EditorTimelineCompositionPreview(
     val context = LocalContext.current
     val plan = remember(project) { EditorCompositionPreviewPlan.build(project) }
     val assetSignature = remember(mediaAssets) {
-        mediaAssets.joinToString("|") { "${it.id}:${it.mimeType}:${it.durationMs}" }
+        mediaAssets.joinToString("|") { "${it.id}:${it.workspaceId}:${it.mimeType}:${it.sizeBytes}:${it.durationMs}:${it.state}" }
     }
     val player = remember(project, assetSignature) {
         CompositionPlayer.Builder(context).build()
