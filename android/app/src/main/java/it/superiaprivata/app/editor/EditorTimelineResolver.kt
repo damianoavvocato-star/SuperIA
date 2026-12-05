@@ -61,12 +61,14 @@ object EditorTimelineResolver {
             if (active.isNotEmpty()) activeByTrack[track.id] = active
         }
 
-        val hasVisualTrack = project.tracks.any {
-            it.kind == EditorMediaKind.VIDEO && !it.muted
+        // A visual track may contain either video or still-image clips.
+        // Derive visual presence from clip media kinds, not only the track label.
+        val hasVisualTrack = project.tracks
+            .filterNot { it.muted }
+            .any { track -> track.clips.any { it.kind == EditorMediaKind.VIDEO || it.kind == EditorMediaKind.IMAGE } }
+        val hasActiveVisual = activeByTrack.values.flatten().any {
+            it.kind == EditorMediaKind.VIDEO || it.kind == EditorMediaKind.IMAGE
         }
-        val hasActiveVisual = project.tracks
-            .filter { it.kind == EditorMediaKind.VIDEO && !it.muted }
-            .any { track -> activeByTrack[track.id].orEmpty().any { it.kind == EditorMediaKind.VIDEO || it.kind == EditorMediaKind.IMAGE } }
 
         return EditorTimelinePosition(
             positionMs = positionMs,
