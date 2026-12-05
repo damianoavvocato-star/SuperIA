@@ -54,7 +54,7 @@ class EditorCompositionExporter(context: Context) {
         val output = File(exportDirectory, "${UUID.randomUUID()}.mp4")
         val temporaryInputs = mutableListOf<File>()
 
-        try {
+        return try {
             val filesByAsset = withContext(Dispatchers.IO) {
                 val result = linkedMapOf<String, File>()
                 requiredAssets.forEach { (_, asset) ->
