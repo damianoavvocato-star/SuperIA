@@ -34,6 +34,17 @@ class MultimediaIntentRouterTest {
         assertEquals(MultimediaTaskType.EDUCATIONAL_TUTORIAL, MultimediaIntentRouter.detect("Prepara un video formativo").type)
     }
 
+    @Test fun specificCreativeFormatsTakePriorityOverGenericMediaCreation() {
+        assertEquals(
+            MultimediaTaskType.SOCIAL_CONTENT,
+            MultimediaIntentRouter.detect("Crea un video per Instagram").type
+        )
+        assertEquals(
+            MultimediaTaskType.PRESENTATION_OR_SLIDESHOW,
+            MultimediaIntentRouter.detect("Crea una presentazione con foto").type
+        )
+    }
+
     @Test fun learningQuestionsStayInNormalChat() {
         assertEquals(MultimediaTaskType.NONE, MultimediaIntentRouter.detect("Come posso imparare a montare video?").type)
         assertEquals(MultimediaTaskType.NONE, MultimediaIntentRouter.detect("Spiegami come si restaura una foto").type)
