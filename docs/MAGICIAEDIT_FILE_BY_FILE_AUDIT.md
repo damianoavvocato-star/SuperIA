@@ -119,3 +119,11 @@ Aggiunta la schedule di rendering deterministica `EditorTimelineRenderSchedule` 
 Corretto l'ordine del router multimediale: i formati specifici (Reel/social, presentazioni, dirette, documentari e tutorial) prevalgono ora sulla classificazione generica «crea video/immagine». Aggiunti test di regressione per contenuti Instagram e presentazioni con foto. Dettagli: `docs/MEDIA_ENGINE_MICROPHASE_03.md`.
 
 La precedente CI ha evidenziato un test del router fallito; un job separato ha inoltre ricevuto HTTP 429 da Maven Central durante il download di dipendenze. La correzione è stata inviata, ma la nuova CI deve essere verificata prima di dichiarare i test superati. Il renderer multitraccia reale resta da implementare.
+
+
+## Microfase media 04 — normalizzazione MIME
+
+- Aggiunto un normalizzatore comune per i MIME type: ignora maiuscole/minuscole, spazi e parametri opzionali (per esempio `Video/MP4 ; codecs=avc1`).
+- Anteprima Media3 ed esportatore MP4 ora applicano la stessa normalizzazione prima di verificare video, immagini e audio.
+- Aggiunti test unitari per valori con parametri, maiuscole, spazi e valori vuoti.
+- Questa correzione evita rifiuti incoerenti di file validi in base al modo in cui Android o un provider documenti scrive il MIME type; non amplia ancora i formati effettivamente decodificabili dal dispositivo.
