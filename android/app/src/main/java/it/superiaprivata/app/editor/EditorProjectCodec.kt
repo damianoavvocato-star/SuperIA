@@ -59,6 +59,15 @@ object EditorProjectCodec {
             tracks.put(trackJson)
         }
         root.put("tracks", tracks)
+        val subtitles = JSONArray()
+        project.subtitles.forEach { cue ->
+            subtitles.put(JSONObject()
+                .put("id", cue.id)
+                .put("startMs", cue.startMs)
+                .put("endMs", cue.endMs)
+                .put("text", cue.text))
+        }
+        root.put("subtitles", subtitles)
         return root.toString().toByteArray(Charsets.UTF_8)
     }
 
@@ -116,6 +125,16 @@ object EditorProjectCodec {
                 locked = track.optBoolean("locked", false)
             )
         }
+        val subtitlesJson = root.optJSONArray("subtitles") ?: JSONArray()
+        val subtitles = (0 until subtitlesJson.length()).map { index ->
+            val cue = subtitlesJson.getJSONObject(index)
+            EditorSubtitleCue(
+                id = cue.getString("id"),
+                startMs = cue.getLong("startMs"),
+                endMs = cue.getLong("endMs"),
+                text = cue.getString("text")
+            )
+        }
         return EditorProject(
             id = root.getString("id"),
             name = root.getString("name"),
@@ -123,7 +142,8 @@ object EditorProjectCodec {
             height = root.optInt("height", 1920),
             fps = root.optInt("fps", 30),
             tracks = tracks,
-            schemaVersion = version
+            schemaVersion = version,
+            subtitles = subtitles
         )
     }
 }
