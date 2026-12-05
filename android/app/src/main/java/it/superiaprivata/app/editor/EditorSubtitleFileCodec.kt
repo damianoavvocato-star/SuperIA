@@ -132,7 +132,7 @@ object EditorSubtitleFileCodec {
         require(parts.size == 2 || parts.size == 3) {
             "Formato temporale non riconosciuto: $value"
         }
-        val secondsMatch = Regex("""^(\\d{1,2})[,.](\\d{3})$""").matchEntire(parts.last())
+        val secondsMatch = Regex("""^(\d{1,2})[,.](\d{3})$""").matchEntire(parts.last())
             ?: throw IllegalArgumentException("Formato temporale non riconosciuto: $value")
         val hours = if (parts.size == 3) parts[0].toLongOrNull()
             ?: throw IllegalArgumentException("Ore non valide: $value") else 0L
