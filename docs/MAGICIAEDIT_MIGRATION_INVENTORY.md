@@ -229,3 +229,10 @@ Questo non trasforma Media3 in un renderer multitraccia completo. Gap, sovrappos
 Aggiunta la schedule di rendering deterministica `EditorTimelineRenderSchedule` con segmenti per confini clip, avvio transizioni e keyframe. I segmenti conservano layer sovrapposti, gap visivi espliciti e istruzioni ai due estremi; le tracce mute non estendono la timeline. Sono stati aggiunti test unitari dedicati. Dettagli: `docs/MEDIA_ENGINE_MICROPHASE_02.md`.
 
 **Limite:** è una pianificazione renderer-neutral, non ancora compositing GPU, decodifica multitraccia, mixing PCM o export MP4 arbitrario. L'export Media3 continua a usare il sottoinsieme ristretto della microfase 01.
+
+
+## Aggiornamento — microfase 03 (5 dicembre 2026)
+
+Corretto l'ordine del router multimediale: i formati specifici (Reel/social, presentazioni, dirette, documentari e tutorial) prevalgono ora sulla classificazione generica «crea video/immagine». Aggiunti test di regressione per contenuti Instagram e presentazioni con foto. Dettagli: `docs/MEDIA_ENGINE_MICROPHASE_03.md`.
+
+La precedente CI ha evidenziato un test del router fallito; un job separato ha inoltre ricevuto HTTP 429 da Maven Central durante il download di dipendenze. La correzione è stata inviata, ma la nuova CI deve essere verificata prima di dichiarare i test superati. Il renderer multitraccia reale resta da implementare.
