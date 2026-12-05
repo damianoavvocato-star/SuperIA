@@ -4,6 +4,7 @@ import it.superiaprivata.app.editor.EditorClip
 import it.superiaprivata.app.editor.EditorMediaKind
 import it.superiaprivata.app.editor.EditorProject
 import it.superiaprivata.app.editor.EditorTrack
+import it.superiaprivata.app.multimedia.MediaAsset
 import it.superiaprivata.app.multimedia.MediaKind
 import it.superiaprivata.app.multimedia.MediaAssetState
 
