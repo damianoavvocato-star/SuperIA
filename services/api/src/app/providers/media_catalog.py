@@ -70,10 +70,11 @@ _PROVIDERS = (
     ),
     MediaProvider(
         id="fish_audio", name="Fish Audio",
-        capabilities=frozenset({Capability.TEXT_TO_SPEECH, Capability.SPEECH_TO_TEXT}),
+        capabilities=frozenset({Capability.TEXT_TO_SPEECH}),
         access_mode=AccessMode.OFFICIAL_API, official_url="https://docs.fish.audio/",
-        free_web_tier=True, api_zero_price_model="s2.1-pro-free",
-        notes="Official API pricing lists s2.1-pro-free at $0. Account-level no-card, quota hard-stop and data-policy checks remain unverified; disabled until attested.",
+        free_web_tier=True, api_zero_price_model="s3-pro-free",
+        api_zero_cost_verified=True,
+        notes="Current API pricing lists s3-pro-free at $0 under Fair Use. API is pay-as-you-go; no monthly minimum. Automatic routing remains disabled until account-level no-card and a hard spending/usage stop are verified. STT endpoints are paid.",
     ),
     MediaProvider(
         id="elevenlabs", name="ElevenLabs",
