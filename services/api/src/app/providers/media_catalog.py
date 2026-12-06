@@ -1,0 +1,166 @@
+"""Catalog of external creative AI services; not a claim of live integration.
+
+Only an API with verified zero-price usage, no payment method, a hard quota
+stop, and approved data handling may enter automatic routing. Website free
+plans are recorded separately and are never treated as API entitlements.
+"""
+from dataclasses import dataclass
+from enum import StrEnum
+
+
+class AccessMode(StrEnum):
+    OFFICIAL_API = "official_api"
+    WEB_APP_ONLY = "web_app_only"
+    API_PAID_OR_PREPAID = "api_paid_or_prepaid"
+    UNVERIFIED = "unverified"
+
+
+class Capability(StrEnum):
+    IMAGE_GENERATION = "image_generation"
+    IMAGE_EDITING = "image_editing"
+    VIDEO_GENERATION = "video_generation"
+    VIDEO_EDITING = "video_editing"
+    TEXT_TO_SPEECH = "text_to_speech"
+    SPEECH_TO_TEXT = "speech_to_text"
+    MUSIC_GENERATION = "music_generation"
+    SOCIAL_CONTENT = "social_content"
+
+
+@dataclass(frozen=True)
+class MediaProvider:
+    id: str
+    name: str
+    capabilities: frozenset[Capability]
+    access_mode: AccessMode
+    official_url: str
+    free_web_tier: bool
+    api_zero_price_model: str | None = None
+    api_zero_cost_verified: bool = False
+    no_payment_method_verified: bool = False
+    hard_stop_verified: bool = False
+    data_policy_approved: bool = False
+    notes: str = ""
+
+    @property
+    def eligible_for_automatic_routing(self) -> bool:
+        return (
+            self.access_mode is AccessMode.OFFICIAL_API
+            and self.api_zero_cost_verified
+            and self.no_payment_method_verified
+            and self.hard_stop_verified
+            and self.data_policy_approved
+            and bool(self.api_zero_price_model)
+        )
+
+
+_PROVIDERS = (
+    MediaProvider(
+        id="google_flow", name="Google Flow",
+        capabilities=frozenset({Capability.IMAGE_GENERATION, Capability.IMAGE_EDITING, Capability.VIDEO_GENERATION, Capability.VIDEO_EDITING}),
+        access_mode=AccessMode.WEB_APP_ONLY, official_url="https://labs.google/fx/tools/flow",
+        free_web_tier=True,
+        notes="Free web allowance is advertised; no public official API for Flow itself is verified. Do not automate its website or treat web credits as API quota.",
+    ),
+    MediaProvider(
+        id="google_pomelli", name="Google Pomelli",
+        capabilities=frozenset({Capability.IMAGE_GENERATION, Capability.VIDEO_GENERATION, Capability.SOCIAL_CONTENT}),
+        access_mode=AccessMode.WEB_APP_ONLY, official_url="https://labs.google.com/pomelli/about",
+        free_web_tier=True,
+        notes="Google Labs describes a no-charge standalone experiment; no public API is verified.",
+    ),
+    MediaProvider(
+        id="fish_audio", name="Fish Audio",
+        capabilities=frozenset({Capability.TEXT_TO_SPEECH}),
+        access_mode=AccessMode.OFFICIAL_API, official_url="https://docs.fish.audio/",
+        free_web_tier=True, api_zero_price_model="s3-pro-free",
+        api_zero_cost_verified=True,
+        notes="Current API pricing lists s3-pro-free at $0 under Fair Use. API is pay-as-you-go; no monthly minimum. Automatic routing remains disabled until account-level no-card and a hard spending/usage stop are verified. STT endpoints are paid.",
+    ),
+    MediaProvider(
+        id="elevenlabs", name="ElevenLabs",
+        capabilities=frozenset({Capability.TEXT_TO_SPEECH, Capability.SPEECH_TO_TEXT}),
+        access_mode=AccessMode.OFFICIAL_API, official_url="https://elevenlabs.io/pricing",
+        free_web_tier=True,
+        notes="Free web/API starter credits are advertised, but the API pricing is metered in USD. Not approved as a zero-cost permanent API route.",
+    ),
+    MediaProvider(
+        id="leonardo_ai", name="Leonardo AI",
+        capabilities=frozenset({Capability.IMAGE_GENERATION, Capability.IMAGE_EDITING, Capability.VIDEO_GENERATION}),
+        access_mode=AccessMode.API_PAID_OR_PREPAID, official_url="https://leonardo.ai/pricing",
+        free_web_tier=True,
+        notes="Free web tokens are separate from API access; API requires purchased credits/pay-as-you-go.",
+    ),
+    MediaProvider(
+        id="ideogram", name="Ideogram",
+        capabilities=frozenset({Capability.IMAGE_GENERATION, Capability.IMAGE_EDITING}),
+        access_mode=AccessMode.API_PAID_OR_PREPAID, official_url="https://ideogram.ai/pricing/",
+        free_web_tier=False,
+        notes="Hosted API requires prepaid balance/payment method; no free API route.",
+    ),
+    MediaProvider(
+        id="adobe_firefly", name="Adobe Firefly",
+        capabilities=frozenset({Capability.IMAGE_GENERATION, Capability.IMAGE_EDITING, Capability.VIDEO_GENERATION, Capability.VIDEO_EDITING}),
+        access_mode=AccessMode.WEB_APP_ONLY, official_url="https://firefly.adobe.com/",
+        free_web_tier=True,
+        notes="Complimentary web generations are limited; no no-cost public API entitlement verified.",
+    ),
+    MediaProvider(
+        id="dreamina", name="Dreamina",
+        capabilities=frozenset({Capability.IMAGE_GENERATION, Capability.IMAGE_EDITING, Capability.VIDEO_GENERATION}),
+        access_mode=AccessMode.UNVERIFIED, official_url="https://dreamina.capcut.com/",
+        free_web_tier=True,
+        notes="Free web availability varies by region/account; official no-cost API entitlement not verified.",
+    ),
+    MediaProvider(
+        id="pixverse", name="PixVerse",
+        capabilities=frozenset({Capability.IMAGE_GENERATION, Capability.VIDEO_GENERATION, Capability.VIDEO_EDITING}),
+        access_mode=AccessMode.UNVERIFIED, official_url="https://pixverse.ai/",
+        free_web_tier=True,
+        notes="Public free web quota does not establish a free official API entitlement; verify current API terms before integration.",
+    ),
+    MediaProvider(
+        id="kling_ai", name="Kling AI",
+        capabilities=frozenset({Capability.IMAGE_GENERATION, Capability.VIDEO_GENERATION, Capability.VIDEO_EDITING}),
+        access_mode=AccessMode.API_PAID_OR_PREPAID, official_url="https://kling.ai/dev",
+        free_web_tier=True,
+        notes="Official API documentation describes purchasing resource packages/top-ups.",
+    ),
+    MediaProvider(
+        id="runway", name="Runway",
+        capabilities=frozenset({Capability.IMAGE_GENERATION, Capability.VIDEO_GENERATION, Capability.VIDEO_EDITING}),
+        access_mode=AccessMode.API_PAID_OR_PREPAID, official_url="https://runwayml.com/",
+        free_web_tier=True,
+        notes="Web trial credits are not a permanent free API allowance; API is metered.",
+    ),
+    MediaProvider(
+        id="suno", name="Suno",
+        capabilities=frozenset({Capability.MUSIC_GENERATION}),
+        access_mode=AccessMode.WEB_APP_ONLY, official_url="https://suno.com/pricing",
+        free_web_tier=True,
+        notes="Free web plan advertises daily song credits; no official public generation API entitlement verified.",
+    ),
+    MediaProvider(
+        id="artflow", name="Artflow",
+        capabilities=frozenset({Capability.IMAGE_GENERATION, Capability.VIDEO_GENERATION}),
+        access_mode=AccessMode.UNVERIFIED, official_url="https://artflow.ai/",
+        free_web_tier=False,
+        notes="Previously researched as discontinued; excluded pending a verified official service restart.",
+    ),
+)
+
+
+def list_media_providers() -> tuple[MediaProvider, ...]:
+    """Return a stable, immutable provider catalog."""
+    return _PROVIDERS
+
+
+def get_media_provider(provider_id: str) -> MediaProvider | None:
+    return next((item for item in _PROVIDERS if item.id == provider_id), None)
+
+
+def automatic_media_providers(capability: Capability) -> tuple[MediaProvider, ...]:
+    """Fail closed: no candidate is routed without every explicit approval."""
+    return tuple(
+        item for item in _PROVIDERS
+        if capability in item.capabilities and item.eligible_for_automatic_routing
+    )

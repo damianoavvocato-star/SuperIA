@@ -5,6 +5,10 @@ import android.security.keystore.KeyProperties
 import android.util.Base64
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import it.superiaprivata.app.editor.EditorClip
+import it.superiaprivata.app.editor.EditorMediaKind
+import it.superiaprivata.app.editor.EditorProject
+import it.superiaprivata.app.editor.EditorTrack
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -44,6 +48,48 @@ class ChatHistoryStoreInstrumentedTest {
             clear()
             clearProjectMemory()
         }
+    }
+
+    @Test
+    fun editorProjectIsEncryptedAndScopedToItsWorkspace() {
+        val workspaceId = java.util.UUID.randomUUID().toString()
+        val otherWorkspaceId = java.util.UUID.randomUUID().toString()
+        val workspaceStore = ChatHistoryStore(context, workspaceId)
+        val otherWorkspaceStore = ChatHistoryStore(context, otherWorkspaceId)
+        val expected = EditorProject(
+            id = "workspace-$workspaceId",
+            name = "Montaggio privato",
+            tracks = listOf(
+                EditorTrack(
+                    id = "video",
+                    name = "Video",
+                    kind = EditorMediaKind.VIDEO,
+                    clips = listOf(
+                        EditorClip(
+                            id = "clip-1",
+                            assetId = "asset-1",
+                            kind = EditorMediaKind.VIDEO,
+                            startMs = 0L,
+                            durationMs = 4_500L,
+                            title = "Ripresa riservata"
+                        )
+                    )
+                )
+            )
+        )
+
+        workspaceStore.saveEditorProject(expected)
+
+        val archive = File(context.filesDir, "editor_project_$workspaceId.enc")
+        val raw = String(archive.readBytes(), StandardCharsets.ISO_8859_1)
+        assertFalse(raw.contains("Montaggio privato"))
+        assertFalse(raw.contains("Ripresa riservata"))
+        assertEquals(expected, workspaceStore.loadEditorProject())
+        assertNull(otherWorkspaceStore.loadEditorProject())
+
+        workspaceStore.deleteWorkspaceData()
+        assertFalse(archive.exists())
+        assertNull(workspaceStore.loadEditorProject())
     }
 
     @Test

@@ -5,12 +5,13 @@ import os
 from functools import lru_cache
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
-from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
+from fastapi.responses import JSONResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
 from app.device_auth import device_id_for_token, initialize_auth_store, issue_device_token, revoke_device_token, rotate_device_token
 from app.providers.free_router import FreeOnlyRouter, NoFreeProviderAvailable
+from app.providers.fish_audio import FishAudioDisabled, FishAudioTTS, FishAudioUpstreamError
 from app.providers.openrouter_device import OpenRouterDeviceAdapter
 from app.chat_requests import claim_chat_request, complete_chat_request, fail_chat_request, initialize_chat_request_store, refresh_chat_request_lease, request_payload_hash
 from app.schemas import ChatRequest
@@ -100,6 +101,12 @@ class RequestBodyLimitMiddleware:
             await JSONResponse(status_code=413, content={"detail": "Richiesta troppo grande."})(scope, receive, send)
 
 
+class FishAudioTTSRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=5000)
+    voice_id: str = Field(min_length=1, max_length=160)
+    language: str = Field(default="it", min_length=2, max_length=12, pattern="^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*$")
+
+
 class PairDeviceRequest(BaseModel):
     pairing_code: str = Field(min_length=16, max_length=256)
     device_name: str = Field(min_length=1, max_length=80)
@@ -140,6 +147,11 @@ app = FastAPI(
     description="Router online free-only con associazione dispositivi e token revocabili.",
 )
 app.add_middleware(RequestBodyLimitMiddleware, max_body_bytes=MAX_API_BODY_BYTES)
+
+
+def get_fish_audio_tts() -> FishAudioTTS:
+    """Return the opt-in Fish Audio adapter; disabled unless server flags are explicit."""
+    return FishAudioTTS()
 
 
 def get_research_client() -> TavilyResearchClient:
@@ -821,6 +833,55 @@ async def research_search(
         raise HTTPException(status_code=502, detail="Il servizio di ricerca non è disponibile al momento.") from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail="Parametri di ricerca non validi.") from exc
+
+
+@app.post("/api/v1/media/tts/fish-audio", tags=["media"])
+async def fish_audio_tts(
+    request: FishAudioTTSRequest,
+    device_id: str = Depends(require_api_token),
+    fish_audio: FishAudioTTS = Depends(get_fish_audio_tts),
+) -> Response:
+    """Generate MP3 speech only through Fish Audio's explicitly free S3 Pro model."""
+    database_url = _auth_database_path()
+    try:
+        device_allowed, device_retry_after, _ = consume_rate_limit(
+            database_url,
+            f"fish-tts-device:{device_id}",
+            limit=3,
+            window_seconds=60,
+        )
+        global_allowed, global_retry_after, _ = consume_rate_limit(
+            database_url,
+            "fish-tts-global",
+            limit=30,
+            window_seconds=60,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Protezione TTS temporaneamente non disponibile.") from exc
+    if not device_allowed or not global_allowed:
+        retry_after = max(
+            device_retry_after if not device_allowed else 1,
+            global_retry_after if not global_allowed else 1,
+        )
+        raise HTTPException(
+            status_code=429,
+            detail="Limite temporaneo di sintesi vocale raggiunto.",
+            headers={"Retry-After": str(retry_after)},
+        )
+    try:
+        audio = await fish_audio.synthesize(request.text, request.voice_id, request.language)
+    except FishAudioDisabled as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except FishAudioUpstreamError as exc:
+        status_code = 429 if "Fair Use" in str(exc) else 502
+        raise HTTPException(status_code=status_code, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return Response(
+        content=audio,
+        media_type="audio/mpeg",
+        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+    )
 
 
 @app.post("/api/v1/chat/stream", tags=["assistant"])
