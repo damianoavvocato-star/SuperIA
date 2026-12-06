@@ -19,8 +19,10 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /**
- * MP4 export for exactly the subset accepted by EditorCompositionPreviewPlan.
- * Unsupported timelines fail before any plaintext media is created.
+ * MP4 export for validated Media3 multi-sequence timelines.
+ * Independent visual tracks are composited and independent audio tracks are
+ * mixed. Unsupported gaps within a track and unsupported effects are rejected
+ * before any plaintext media is created.
  *
  * Output is app-private and scoped to the owning chat. It is not automatically
  * published to the gallery; a later share/export UI must do that explicitly.
@@ -30,12 +32,12 @@ class EditorCompositionExporter(context: Context) {
     private val appContext = context.applicationContext
 
     suspend fun export(project: EditorProject, assets: List<MediaAsset>): File {
-        val plan = EditorCompositionPreviewPlan.build(project)
+        val plan = EditorMultiTrackCompositionPlan.build(project)
         require(plan.isSupported) {
             plan.unsupportedReasons.joinToString(" ").ifBlank { "Composizione non supportata." }
         }
 
-        val requiredClips = plan.visualClips + plan.audioClips
+        val requiredClips = plan.clips
         val assetsByClip = EditorMediaAssetPreflight.resolve(requiredClips, assets)
         val requiredAssets = requiredClips.map { clip -> clip to assetsByClip.getValue(clip.id) }
         val workspaceId = UUID.fromString(requiredAssets.first().second.workspaceId).toString()
@@ -62,7 +64,12 @@ class EditorCompositionExporter(context: Context) {
                 }
                 result
             }
-            val composition = buildMedia3Composition(project, plan, assets, filesByAsset)
+            val composition = buildMultiTrackMedia3Composition(
+                project,
+                plan,
+                assets,
+                filesByAsset
+            )
             withContext(Dispatchers.Main.immediate) {
                 exportComposition(composition, output)
             }
