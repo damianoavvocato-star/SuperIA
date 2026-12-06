@@ -1,0 +1,37 @@
+# Fish Audio TTS — integrazione controllata
+
+Data verifica: 6 dicembre 2026.
+
+## Stato tariffario aggiornato
+
+La documentazione ufficiale del 2 dicembre 2026 annuncia `s3-pro-free`, lo stesso modello S3 Pro a $0 sotto Fair Use per test, prototipazione e sviluppo. Sostituisce `s2.1-pro-free`. La tabella API corrente indica $0 per milione di byte UTF-8. Il piano Pay-as-you-go non ha canone mensile, ma la stessa pagina descrive l'API come fatturata in base all'uso: per questo SuperIA invia sempre il modello gratuito esplicito e non tenta mai fallback a `s3-pro`.
+
+La documentazione non certifica chiaramente che ogni account possa usare l'API senza metodo di pagamento né fornisce un tetto giornaliero rigido per il modello gratuito. Il modello è soggetto a Fair Use e non ha SLA. Quindi Fish Audio non entra ancora nella rotazione automatica generale.
+
+## Implementazione aggiunta
+
+- `services/api/src/app/providers/fish_audio.py`: adapter TTS che invia esclusivamente `model: s3-pro-free`.
+- Nessun default del provider viene utilizzato: il modello è sempre esplicito.
+- Un HTTP 402, 401/403, 429 o qualsiasi risposta inattesa interrompe la richiesta. Nessun fallback verso modelli pagati.
+- Il servizio resta disabilitato finché `SUPERIA_FISH_AUDIO_TTS_ENABLED=true` e `FISH_AUDIO_API_KEY` non sono configurati lato server.
+- Input massimo 5.000 caratteri; output massimo 12 MiB; formato MP3.
+- `services/api/tests/test_fish_audio.py`: test con trasporto HTTP simulato; nessuna chiamata reale e nessuna chiave vera.
+
+## Funzioni e limiti
+
+Questo adapter realizza solo sintesi vocale (testo → audio). La trascrizione audio → testo usa endpoint ASR che la tabella ufficiale tariffa separatamente e non viene attivata. Il doppiaggio di un video richiede ancora trascrizione, traduzione, segmentazione temporale, TTS e sincronizzazione/mix: questa fase non lo dichiara completato.
+
+## Configurazione e sicurezza
+
+Non sono state aggiunte chiavi, non è stato eseguito alcun deploy e non sono state create credenziali. Prima di attivare il servizio occorre verificare direttamente sull'account Fish Audio che non sia richiesto un metodo di pagamento e che il modello gratuito sia disponibile. Se questa condizione non è confermata, lasciare il flag disattivato. I contenuti inviati al provider sono trattati secondo la sua policy privacy; non inviare file riservati senza una scelta esplicita dell'utente.
+
+## Fonti ufficiali
+
+- Changelog 2 dicembre 2026: `s3-pro-free` sostituisce `s2.1-pro-free`: https://docs.fish.audio/developer-guide/getting-started/changelog
+- Prezzi API e Fair Use: https://docs.fish.audio/developer-guide/models-pricing/pricing-and-rate-limits
+- Endpoint TTS, autenticazione e header modello: https://docs.fish.audio/api-reference/endpoint/openapi-v1/text-to-speech
+- Prezzo $0 del modello free, Fair Use e assenza SLA: https://fish.audio/blog/s2-1-pro-free-api/
+
+## Test
+
+La suite verifica il modello esplicito, la risposta 402 senza fallback, il blocco se non abilitato, la validazione input e il rifiuto di risposte non audio. I test non provano credenziali reali, disponibilità dell'account né generazione audio dal vivo.
