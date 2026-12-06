@@ -1986,8 +1986,8 @@ class FakeFishAudioTTS:
         self.error = error
         self.calls = []
 
-    async def synthesize(self, text, voice_id):
-        self.calls.append((text, voice_id))
+    async def synthesize(self, text, voice_id, language="it"):
+        self.calls.append((text, voice_id, language))
         if self.error:
             raise self.error
         return self.audio
@@ -2016,7 +2016,7 @@ def test_fish_audio_tts_returns_mp3_for_authenticated_device(auth_environment):
         assert response.status_code == 200
         assert response.content == b"fake-mp3"
         assert response.headers["content-type"] == "audio/mpeg"
-        assert fake.calls == [("Ciao mondo", "voice-123")]
+        assert fake.calls == [("Ciao mondo", "voice-123", "it")]
     finally:
         app.dependency_overrides.pop(get_fish_audio_tts, None)
 
