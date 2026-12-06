@@ -22,11 +22,13 @@ def test_free_website_credits_are_not_treated_as_free_api_access():
             assert provider.eligible_for_automatic_routing is False
 
 
-def test_fish_audio_is_a_candidate_but_not_activated_without_account_attestations():
+def test_fish_audio_is_a_zero_price_tts_candidate_but_not_automatically_routed():
     fish = get_media_provider("fish_audio")
     assert fish is not None
-    assert fish.api_zero_price_model == "s2.1-pro-free"
-    assert fish.access_mode is AccessMode.OFFICIAL_API
+    assert fish.api_zero_price_model == "s3-pro-free"
+    assert fish.api_zero_cost_verified is True
+    assert Capability.TEXT_TO_SPEECH in fish.capabilities
+    assert Capability.SPEECH_TO_TEXT not in fish.capabilities
     assert fish.eligible_for_automatic_routing is False
 
 
