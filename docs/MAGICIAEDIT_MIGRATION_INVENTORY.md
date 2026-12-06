@@ -274,3 +274,8 @@ La precedente CI ha evidenziato un test del router fallito; un job separato ha i
 - Dettagli: `docs/MEDIA_ENGINE_MICROPHASE_07.md`.
 - **Limite:** il renderer resta limitato a una sequenza visiva continua e al massimo una sequenza audio continua. Questa microfase non implementa compositing multitraccia né nuove funzioni creative.
 - CI e prova su dispositivo vanno verificati sul commit finale; nessun APK creato.
+
+
+## Aggiornamento 6 dicembre 2026 — microfase multitraccia 08
+
+La nuova esportazione MP4 utilizza una sequenza Media3 indipendente per ogni traccia attiva: le tracce video/foto possono sovrapporsi e le tracce audio separate vengono composte insieme. Il piano valida prima i media e rifiuta ancora vuoti interni, sovrapposizioni nella stessa traccia, audio oltre la durata visiva, testo, transizioni, velocità, keyframe e grading. L'anteprima in tempo reale resta limitata a una traccia visiva e una audio. Dettagli e limiti: [MEDIA_ENGINE_MICROPHASE_08.md](MEDIA_ENGINE_MICROPHASE_08.md). Test automatici aggiunti; esito CI in attesa.
