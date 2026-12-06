@@ -61,10 +61,10 @@ data class EditorMultiTrackCompositionPlan(
                             "La traccia ${track.name} contiene clip sovrapposte: separale su tracce distinte."
                         }
                     }
-                    cursor = runCatching { clip.endMs }.getOrElse {
+                    cursor = maxOf(cursor, runCatching { clip.endMs }.getOrElse {
                         reasons += "La durata della traccia ${track.name} supera i limiti consentiti."
                         cursor
-                    }
+                    })
                     if (clip.kind == EditorMediaKind.IMAGE && clip.sourceStartMs != 0L) {
                         reasons += "Il ritaglio temporale delle fotografie non è supportato."
                     }
