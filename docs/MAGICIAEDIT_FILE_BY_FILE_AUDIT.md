@@ -145,3 +145,8 @@ Anteprima e MP4 exporter ora condividono `EditorMediaAssetPreflight`: prima di d
 Dettagli: [MEDIA_ENGINE_MICROPHASE_07.md](MEDIA_ENGINE_MICROPHASE_07.md).
 
 Questa è una miglioria di preflight e coerenza, non un renderer completo. Restano mancanti compositing multitraccia, gap, sovrapposizioni, transizioni, keyframe e grading applicati, livelli testo, mix audio multitraccia e test su dispositivo. La CI va valutata sul commit finale di questa microfase.
+
+
+## Aggiornamento 6 dicembre 2026 — microfase multitraccia 08
+
+**Nuovo avanzamento effettivo:** l'esportatore MP4 non è più vincolato a una sola traccia visiva e una audio. Ogni traccia attiva viene convertita in una sequenza Media3 distinta, consentendo sovrapposizioni tra tracce video/foto e composizione di più tracce audio. La validazione rifiuta esplicitamente le strutture non ancora supportate. La preview resta limitata a una sequenza visiva e una audio; questa fase non implementa ancora testo, transizioni/crossfade, keyframe, grading, velocità o vuoti interni alle tracce. Test aggiunti, CI in attesa. Dettagli: [MEDIA_ENGINE_MICROPHASE_08.md](MEDIA_ENGINE_MICROPHASE_08.md).
