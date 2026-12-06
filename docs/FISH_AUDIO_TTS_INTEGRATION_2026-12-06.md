@@ -10,7 +10,8 @@ La documentazione non certifica chiaramente che ogni account possa usare l'API s
 
 ## Implementazione aggiunta
 
-- `services/api/src/app/providers/fish_audio.py`: adapter TTS che invia esclusivamente `model: s3-pro-free`.
+- `services/api/src/app/providers/fish_audio.py`: adapter TTS che invia esclusivamente `model: s3-pro-free` e blocca automaticamente ogni richiesta dal 1° gennaio 2027, salvo nuova verifica ufficiale e modifica esplicita del limite.
+- La risposta audio viene letta in streaming con limite rigido di 12 MiB: il backend interrompe la lettura appena il limite viene superato, senza caricare prima l'intero file in memoria.
 - Nessun default del provider viene utilizzato: il modello è sempre esplicito.
 - Un HTTP 402, 401/403, 429 o qualsiasi risposta inattesa interrompe la richiesta. Nessun fallback verso modelli pagati.
 - Il servizio resta disabilitato finché `SUPERIA_FISH_AUDIO_TTS_ENABLED=true` e `FISH_AUDIO_API_KEY` non sono configurati lato server.
@@ -36,4 +37,4 @@ Non sono state aggiunte chiavi, non è stato eseguito alcun deploy e non sono st
 
 ## Test
 
-La suite verifica il modello esplicito, la risposta 402 senza fallback, il blocco se non abilitato, la validazione input e il rifiuto di risposte non audio. I test non provano credenziali reali, disponibilità dell'account né generazione audio dal vivo.
+La suite verifica il modello esplicito, la risposta 402 senza fallback, il blocco se non abilitato, la scadenza del periodo gratuito (incluso il 31 dicembre come ultimo giorno ammesso), il limite di 12 MiB, la validazione input e il rifiuto di risposte non audio. I test non provano credenziali reali, disponibilità dell'account né generazione audio dal vivo.
