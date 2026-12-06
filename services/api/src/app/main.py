@@ -104,6 +104,7 @@ class RequestBodyLimitMiddleware:
 class FishAudioTTSRequest(BaseModel):
     text: str = Field(min_length=1, max_length=5000)
     voice_id: str = Field(min_length=1, max_length=160)
+    language: str = Field(default="it", min_length=2, max_length=12, pattern="^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*$")
 
 
 class PairDeviceRequest(BaseModel):
@@ -868,7 +869,7 @@ async def fish_audio_tts(
             headers={"Retry-After": str(retry_after)},
         )
     try:
-        audio = await fish_audio.synthesize(request.text, request.voice_id)
+        audio = await fish_audio.synthesize(request.text, request.voice_id, request.language)
     except FishAudioDisabled as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except FishAudioUpstreamError as exc:
