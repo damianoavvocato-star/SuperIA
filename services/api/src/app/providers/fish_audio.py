@@ -35,7 +35,7 @@ class FishAudioTTS:
             raise FishAudioDisabled("Chiave Fish Audio non configurata.")
         return token
 
-    async def synthesize(self, text: str, voice_id: str) -> bytes:
+    async def synthesize(self, text: str, voice_id: str, language: str = "it") -> bytes:
         token = self._credentials()
         clean_text = text.strip()
         clean_voice = voice_id.strip()
@@ -49,9 +49,13 @@ class FishAudioTTS:
             "Content-Type": "application/json",
             "model": FISH_AUDIO_FREE_MODEL,
         }
+        clean_language = language.strip()
+        if not clean_language or len(clean_language) > 12:
+            raise ValueError("Codice lingua non valido.")
         payload = {
             "text": clean_text,
             "reference_id": clean_voice,
+            "language": clean_language,
             "format": "mp3",
         }
 
