@@ -17,7 +17,7 @@ def test_catalog_contains_the_requested_creative_services():
         "google_docs", "anytype", "perplexity", "playground_ai", "fotor",
         "capcut", "pollar_news", "amazon_freevee", "gemini_api",
         "openrouter_free", "mistral_api", "huggingface_inference", "cerebras_inference",
-        "gdelt_news", "tomtom_traffic",
+        "gdelt_news", "tomtom_traffic", "cciss_traffic",
     } <= ids
 
 
@@ -99,6 +99,14 @@ def test_productivity_and_research_integrations_are_catalogued_without_overclaim
     assert gdelt.hard_stop_verified
     assert Capability.NEWS_RESEARCH in gdelt.capabilities
     assert not gdelt.eligible_for_automatic_routing
+
+    cciss = get_media_provider("cciss_traffic")
+    assert cciss is not None
+    assert cciss.access_mode is AccessMode.OFFICIAL_API
+    assert cciss.no_payment_method_verified
+    assert cciss.hard_stop_verified
+    assert Capability.TRAFFIC_INFORMATION in cciss.capabilities
+    assert not cciss.eligible_for_automatic_routing
 
     traffic = get_media_provider("tomtom_traffic")
     assert traffic is not None
