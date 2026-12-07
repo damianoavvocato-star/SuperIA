@@ -209,6 +209,13 @@ fun AssistantChatPanel(
         runCatching { ChatWorkspaceMigration.migrate(context) }
     }
     val workspaceStore = remember(context) { ChatWorkspaceStore(context) }
+    val projectHierarchy = remember(context) {
+        context.getSharedPreferences("superia_project_hierarchy", android.content.Context.MODE_PRIVATE)
+    }
+    fun parentProjectId(workspaceId: String): String? =
+        projectHierarchy.getString("parent_$workspaceId", null)
+    fun projectChildren(projectId: String): List<ChatWorkspace> =
+        workspaces.filter { it.id != projectId && parentProjectId(it.id) == projectId }
     val workspaceSelection = remember(context) {
         context.getSharedPreferences("superia_workspace_selection", android.content.Context.MODE_PRIVATE)
     }
@@ -682,7 +689,11 @@ fun AssistantChatPanel(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("SuperIA", style = MaterialTheme.typography.titleLarge)
                     Text(
-                        activeWorkspace?.title ?: "Conversazione",
+                        activeWorkspace?.let { workspace ->
+                            val parentId = parentProjectId(workspace.id)
+                            val parentTitle = workspaces.firstOrNull { it.id == parentId }?.title
+                            if (parentTitle != null) "$parentTitle · ${workspace.title}" else workspace.title
+                        } ?: "Conversazione",
                         style = MaterialTheme.typography.labelMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -717,6 +728,23 @@ fun AssistantChatPanel(
                                 draft = ""
                             }.onFailure { storageError = it.message ?: "Creazione progetto non riuscita." }
                         })
+                        if (activeWorkspace?.kind == ChatWorkspace.Kind.PROJECT) {
+                            DropdownMenuItem(text = { Text("Nuova chat nel progetto") }, onClick = {
+                                showMainMenu = false
+                                runCatching {
+                                    val projectId = selectedWorkspaceId
+                                    val created = workspaceStore.create("Nuova chat", ChatWorkspace.Kind.CHAT)
+                                    projectHierarchy.edit().putString("parent_${created.id}", projectId).apply()
+                                    workspaces = workspaceStore.list(includeArchived = true)
+                                    selectedWorkspaceId = created.id
+                                    attachedDocumentContext = null
+                                    attachmentStatus = null
+                                    generationError = null
+                                    exportStatus = null
+                                    draft = ""
+                                }.onFailure { storageError = it.message ?: "Creazione chat nel progetto non riuscita." }
+                            })
+                        }
                         if (messages.isNotEmpty()) {
                             DropdownMenuItem(
                                 text = { Text("Esporta conversazione") },
@@ -910,7 +938,17 @@ fun AssistantChatPanel(
                     Text("Chat archiviate", style = MaterialTheme.typography.titleSmall)
                 }
             }
-            val visibleWorkspaces = workspaces.filter { it.archived == showArchivedWorkspaces }
+            val activeParentProjectId = activeWorkspace?.let { workspace ->
+                if (workspace.kind == ChatWorkspace.Kind.PROJECT) workspace.id else parentProjectId(workspace.id)
+            }
+            val visibleWorkspaces = workspaces.filter { workspace ->
+                workspace.archived == showArchivedWorkspaces &&
+                    if (activeParentProjectId != null) {
+                        workspace.id == activeParentProjectId || parentProjectId(workspace.id) == activeParentProjectId
+                    } else {
+                        parentProjectId(workspace.id) == null
+                    }
+            }
             androidx.compose.foundation.lazy.LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.fillMaxWidth()
