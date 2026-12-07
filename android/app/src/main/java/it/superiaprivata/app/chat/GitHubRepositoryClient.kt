@@ -157,6 +157,8 @@ object GitHubRepositoryClient {
         val repo = validateRepositoryFullName(repositoryFullName)
         validateBranchName(branch)
         require(workflowFile.matches(Regex("^[A-Za-z0-9._-]{1,120}\\.(yml|yaml)$", RegexOption.IGNORE_CASE))) {
+            "Nome workflow non valido."
+        }
         val result = JSONObject(
             request(
                 "GET",
