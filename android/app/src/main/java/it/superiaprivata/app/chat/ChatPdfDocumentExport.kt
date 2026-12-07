@@ -17,6 +17,23 @@ object ChatPdfDocumentExport {
     private const val TOP = 64f
     private const val BOTTOM = 54f
 
+    private fun wrapLine(
+        text: String,
+        paint: Paint,
+        contentWidth: Float,
+        output: MutableList<Pair<String, Paint>>
+    ) {
+        var current = ""
+        text.split(Regex("\\s+")).forEach { word ->
+            val candidate = if (current.isEmpty()) word else "$current $word"
+            if (paint.measureText(candidate) > contentWidth && current.isNotEmpty()) {
+                output += current to paint
+                current = word
+            } else current = candidate
+        }
+        if (current.isNotEmpty()) output += current to paint
+    }
+
     suspend fun write(
         resolver: ContentResolver,
         uri: Uri,
@@ -44,8 +61,25 @@ object ChatPdfDocumentExport {
             val lines = mutableListOf<Pair<String, Paint>>()
             lines += title to titlePaint
             lines += "" to bodyPaint
-            markdown.lines().forEach { raw ->
-                val trimmed = raw.trim()
+            val markdownLines = markdown.lines()
+            var markdownIndex = 0
+            while (markdownIndex < markdownLines.size) {
+                val trimmed = markdownLines[markdownIndex].trim()
+                if (trimmed.startsWith("|") && trimmed.endsWith("|") && trimmed.count { it == '|' } >= 2) {
+                    var firstRow = true
+                    while (markdownIndex < markdownLines.size) {
+                        val row = markdownLines[markdownIndex].trim()
+                        if (!(row.startsWith("|") && row.endsWith("|") && row.count { it == '|' } >= 2)) break
+                        val cells = row.removePrefix("|").removeSuffix("|").split("|").map { it.trim() }
+                        if (!cells.all { it.matches(Regex(":?-{3,}:?")) }) {
+                            val rowText = cells.joinToString("     |     ")
+                            wrapLine(rowText, if (firstRow) headingPaint else bodyPaint, contentWidth, lines)
+                            firstRow = false
+                        }
+                        markdownIndex++
+                    }
+                    continue
+                }
                 when {
                     trimmed.isBlank() -> lines += "" to bodyPaint
                     trimmed.startsWith("# ") -> lines += trimmed.removePrefix("# ") to headingPaint
@@ -53,20 +87,18 @@ object ChatPdfDocumentExport {
                     trimmed.startsWith("### ") -> lines += trimmed.removePrefix("### ") to headingPaint
                     else -> {
                         val clean = trimmed
+                            .removePrefix("> ")
                             .replace(Regex("\\*\\*(.*?)\\*\\*"), "$1")
                             .replace(Regex("[*_\\x60]"), "")
-                        val paragraph = if (clean.startsWith("- ") || clean.startsWith("* ")) "• " + clean.drop(2) else clean
-                        var current = ""
-                        paragraph.split(Regex("\\s+")).forEach { word ->
-                            val candidate = if (current.isEmpty()) word else "$current $word"
-                            if (bodyPaint.measureText(candidate) > contentWidth && current.isNotEmpty()) {
-                                lines += current to bodyPaint
-                                current = word
-                            } else current = candidate
+                        val paragraph = when {
+                            trimmed.startsWith("> ") -> "❝ $clean"
+                            clean.startsWith("- ") || clean.startsWith("* ") -> "• " + clean.drop(2)
+                            else -> clean
                         }
-                        if (current.isNotEmpty()) lines += current to bodyPaint
+                        wrapLine(paragraph, bodyPaint, contentWidth, lines)
                     }
                 }
+                markdownIndex++
             }
 
             var pageNumber = 0
