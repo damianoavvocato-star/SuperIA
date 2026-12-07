@@ -140,6 +140,8 @@ fun AssistantChatPanel(
     var confirmWorkspaceDeletion by rememberSaveable { mutableStateOf(false) }
     var deletingWorkspace by remember { mutableStateOf(false) }
     LaunchedEffect(selectedWorkspaceId) {
+        speechEngine.stop()
+        speakingMessageId = null
         workspaceSelection.edit().putString("active_workspace_id", selectedWorkspaceId).apply()
         onWorkspaceChanged(selectedWorkspaceId)
     }
