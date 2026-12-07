@@ -55,7 +55,8 @@ object ChatResearchIntent {
         messages: List<ChatPromptMessage>,
         formattedContext: String,
         failure: String? = null,
-        maxContextCharacters: Int = 6_000
+        maxContextCharacters: Int = 6_000,
+        failureLabel: String = "Ricerca scientifica non riuscita"
     ): List<ChatPromptMessage> {
         require(maxContextCharacters in 256..8_000)
         if (messages.isEmpty()) return messages
@@ -66,7 +67,7 @@ object ChatResearchIntent {
             if (formattedContext.isNotBlank()) append(formattedContext.take(limit))
             if (failure != null) {
                 if (isNotEmpty()) append("\\n\\n")
-                append("Ricerca scientifica non riuscita: ${failure.take(300)}. Dichiara che non hai consultato fonti scientifiche aggiornate.")
+                append("$failureLabel: ${failure.take(300)}. Dichiara chiaramente che non hai consultato dati aggiornati.")
             }
         }.take(limit).trim()
         if (context.isBlank()) return messages
