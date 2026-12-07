@@ -303,10 +303,22 @@ fun AssistantChatPanel(
     var githubRepositories by remember { mutableStateOf<List<GitHubRepository>>(emptyList()) }
     var githubRepoLoading by remember { mutableStateOf(false) }
     var githubRepoStatus by remember { mutableStateOf<String?>(null) }
-    var selectedGithubRepository by rememberSaveable { mutableStateOf("") }
+    var selectedGithubRepository by rememberSaveable {
+        mutableStateOf(githubPreferences.getString("selected_repository", "").orEmpty())
+    }
     var newGithubRepositoryName by rememberSaveable { mutableStateOf("") }
     var newGithubRepositoryDescription by rememberSaveable { mutableStateOf("") }
     var showCreateGithubRepositoryDialog by rememberSaveable { mutableStateOf(false) }
+    var pendingGithubCodeChanges by remember { mutableStateOf<List<GitHubCodeChange>?>(null) }
+    var githubWriteBusy by remember { mutableStateOf(false) }
+    var githubWriteStatus by remember { mutableStateOf<String?>(null) }
+    var githubFilesSaved by remember { mutableStateOf(false) }
+    var githubSavedPaths by remember { mutableStateOf<List<String>>(emptyList()) }
+    var githubWorkingBranch by rememberSaveable { mutableStateOf("") }
+    var githubWorkingRepository by rememberSaveable { mutableStateOf("") }
+    var showGithubBuildConfirm by rememberSaveable { mutableStateOf(false) }
+    var githubBuildBusy by remember { mutableStateOf(false) }
+    var githubBuildStatus by remember { mutableStateOf<String?>(null) }
     var exitDiagnostic by remember(context) { mutableStateOf(RuntimeExitDiagnostics.read(context)) }
     var generating by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
@@ -1639,7 +1651,10 @@ fun AssistantChatPanel(
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         githubRepositories.forEach { repository ->
                             OutlinedButton(
-                                onClick = { selectedGithubRepository = repository.fullName },
+                                onClick = {
+                                    selectedGithubRepository = repository.fullName
+                                    githubPreferences.edit().putString("selected_repository", repository.fullName).apply()
+                                },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
@@ -1704,6 +1719,7 @@ fun AssistantChatPanel(
                                         )
                                         githubRepositories = listOf(created) + githubRepositories.filterNot { it.fullName == created.fullName }
                                         selectedGithubRepository = created.fullName
+                                        githubPreferences.edit().putString("selected_repository", created.fullName).apply()
                                         newGithubRepositoryName = ""
                                         newGithubRepositoryDescription = ""
                                         githubRepoStatus = "Repository pubblico creato: ${created.fullName}."
@@ -1723,6 +1739,173 @@ fun AssistantChatPanel(
                 )
             }
 
+            }
+
+            pendingGithubCodeChanges?.let { changes ->
+                AlertDialog(
+                    onDismissRequest = { if (!githubWriteBusy && !githubBuildBusy) pendingGithubCodeChanges = null },
+                    title = { Text(if (githubFilesSaved) "Modifiche salvate su GitHub" else "Anteprima modifiche GitHub") },
+                    text = {
+                        Column(
+                            modifier = Modifier.heightIn(max = 440.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                if (githubFilesSaved) {
+                                    "Repository: $githubWorkingRepository\nBranch: $githubWorkingBranch"
+                                } else {
+                                    "Repository: $selectedGithubRepository\nSaranno creati un branch separato e un commit per ogni file. Il branch principale non verrà modificato."
+                                },
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            Text("${changes.size} file proposti", style = MaterialTheme.typography.titleSmall)
+                            androidx.compose.foundation.lazy.LazyColumn(
+                                modifier = Modifier.heightIn(max = 260.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                items(changes, key = { it.path }) { change ->
+                                    Card(
+                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                                    ) {
+                                        Column(Modifier.fillMaxWidth().padding(8.dp)) {
+                                            Text(change.path, style = MaterialTheme.typography.labelLarge)
+                                            Text(
+                                                change.content.lineSequence().take(5).joinToString("\n").take(260),
+                                                style = MaterialTheme.typography.bodySmall
+                                            )
+                                            Text("${change.content.length} caratteri", style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                }
+                            }
+                            githubWriteStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                            githubBuildStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                        }
+                    },
+                    confirmButton = {
+                        if (githubFilesSaved) {
+                            TextButton(
+                                enabled = !githubBuildBusy && !githubWriteBusy,
+                                onClick = { showGithubBuildConfirm = true }
+                            ) { Text("Avvia compilazione APK") }
+                        } else {
+                            TextButton(
+                                enabled = !githubWriteBusy && changes.isNotEmpty() && selectedGithubRepository.isNotBlank(),
+                                onClick = {
+                                    scope.launch {
+                                        githubWriteBusy = true
+                                        githubWriteStatus = "Creazione branch e salvataggio file…"
+                                        val completedPaths = mutableListOf<String>()
+                                        try {
+                                            val token = withContext(Dispatchers.IO) { githubTokenStore.load() }
+                                                ?: throw IllegalStateException("Token GitHub non disponibile. Ricollega l'account.")
+                                            val repository = githubRepositories.firstOrNull { it.fullName == selectedGithubRepository }
+                                                ?: throw IllegalStateException("Carica e seleziona il repository prima di salvare.")
+                                            val slug = (activeWorkspace?.title ?: "progetto")
+                                                .lowercase(Locale.ROOT)
+                                                .replace(Regex("[^a-z0-9]+"), "-")
+                                                .trim('-')
+                                                .take(28)
+                                                .ifBlank { "progetto" }
+                                            val suffix = System.currentTimeMillis().toString().takeLast(7)
+                                            val branchName = "feature/superia-${slug}-${suffix}"
+                                            withContext(Dispatchers.IO) {
+                                                GitHubRepositoryClient.createBranch(
+                                                    token,
+                                                    repository.fullName,
+                                                    branchName,
+                                                    repository.defaultBranch
+                                                )
+                                            }
+                                            githubWorkingRepository = repository.fullName
+                                            githubWorkingBranch = branchName
+                                            changes.forEach { change ->
+                                                val existingSha = withContext(Dispatchers.IO) {
+                                                    GitHubRepositoryClient.getFileSha(
+                                                        token,
+                                                        repository.fullName,
+                                                        change.path,
+                                                        branchName
+                                                    )
+                                                }
+                                                withContext(Dispatchers.IO) {
+                                                    GitHubRepositoryClient.writeFile(
+                                                        token,
+                                                        repository.fullName,
+                                                        branchName,
+                                                        change.path,
+                                                        change.content,
+                                                        "Add/update ${change.path} via SuperIA",
+                                                        existingSha
+                                                    )
+                                                }
+                                                completedPaths += change.path
+                                                githubSavedPaths = completedPaths.toList()
+                                            }
+                                            githubFilesSaved = true
+                                            githubWriteStatus = "${completedPaths.size} file salvati nel branch $branchName. Nessuna modifica è stata fatta al branch principale."
+                                        } catch (error: Exception) {
+                                            githubWriteStatus = "Salvataggio interrotto: ${completedPaths.size}/${changes.size} file salvati. ${error.message ?: "Errore GitHub"}"
+                                        } finally {
+                                            githubWriteBusy = false
+                                        }
+                                    }
+                                }
+                            ) { Text(if (githubWriteBusy) "Salvataggio…" else "Conferma e salva su GitHub") }
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(
+                            enabled = !githubWriteBusy && !githubBuildBusy,
+                            onClick = { pendingGithubCodeChanges = null }
+                        ) { Text("Chiudi") }
+                    }
+                )
+            }
+
+            if (showGithubBuildConfirm) {
+                AlertDialog(
+                    onDismissRequest = { if (!githubBuildBusy) showGithubBuildConfirm = false },
+                    title = { Text("Avvia compilazione APK?") },
+                    text = {
+                        Text(
+                            "GitHub Actions eseguirà il workflow android-stable-apk.yml sul branch $githubWorkingBranch. La build usa i segreti di firma configurati nel repository e può consumare minuti Actions.",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(
+                            enabled = !githubBuildBusy,
+                            onClick = {
+                                scope.launch {
+                                    githubBuildBusy = true
+                                    githubBuildStatus = "Invio richiesta di compilazione a GitHub Actions…"
+                                    try {
+                                        val token = withContext(Dispatchers.IO) { githubTokenStore.load() }
+                                            ?: throw IllegalStateException("Token GitHub non disponibile.")
+                                        withContext(Dispatchers.IO) {
+                                            GitHubRepositoryClient.dispatchWorkflow(
+                                                token,
+                                                githubWorkingRepository,
+                                                "android-stable-apk.yml",
+                                                githubWorkingBranch
+                                            )
+                                        }
+                                        githubBuildStatus = "Richiesta inviata. Verifica stato e artifact nella pagina GitHub Actions del repository."
+                                    } catch (error: Exception) {
+                                        githubBuildStatus = error.message ?: "Avvio compilazione non riuscito. Verifica che il workflow supporti workflow_dispatch sul branch predefinito."
+                                    } finally {
+                                        githubBuildBusy = false
+                                        showGithubBuildConfirm = false
+                                    }
+                                }
+                            }
+                        ) { Text(if (githubBuildBusy) "Avvio…" else "Conferma compilazione") }
+                    },
+                    dismissButton = {
+                        TextButton(enabled = !githubBuildBusy, onClick = { showGithubBuildConfirm = false }) { Text("Annulla") }
+                    }
+                )
             }
 
             messages.lastOrNull { it.pending }?.let { pendingLine ->
@@ -1867,6 +2050,30 @@ fun AssistantChatPanel(
                                                 Toast.makeText(context, "Messaggio copiato", Toast.LENGTH_SHORT).show()
                                             })
                                             if (line.role == "assistant") {
+                                                DropdownMenuItem(
+                                                    text = { Text("Prepara modifiche GitHub") },
+                                                    enabled = line.text.contains("@@@FILE:") && !generating && !githubWriteBusy,
+                                                    onClick = {
+                                                        showMessageActions = false
+                                                        if (!githubConnected) {
+                                                            Toast.makeText(context, "Collega prima GitHub nelle Impostazioni.", Toast.LENGTH_LONG).show()
+                                                        } else if (selectedGithubRepository.isBlank()) {
+                                                            Toast.makeText(context, "Seleziona prima un repository GitHub nelle Impostazioni.", Toast.LENGTH_LONG).show()
+                                                        } else {
+                                                            runCatching { GitHubCodeChangeParser.parse(line.text) }
+                                                                .onSuccess { changes ->
+                                                                    pendingGithubCodeChanges = changes
+                                                                    githubFilesSaved = false
+                                                                    githubSavedPaths = emptyList()
+                                                                    githubWriteStatus = null
+                                                                    githubBuildStatus = null
+                                                                }
+                                                                .onFailure { error ->
+                                                                    Toast.makeText(context, error.message ?: "Codice GitHub non valido.", Toast.LENGTH_LONG).show()
+                                                                }
+                                                        }
+                                                    }
+                                                )
                                                 DropdownMenuItem(text = { Text(if (speakingMessageId == line.id) "Ferma lettura" else "Ascolta") }, enabled = line.text.isNotBlank() && speechReady, onClick = {
                                                     showMessageActions = false
                                                     speakMessage(line.id, line.text)
