@@ -12,6 +12,7 @@ import kotlinx.coroutines.withContext
 
 /** Creates a paginated, selectable-text PDF using Android's built-in PDF renderer. */
 object ChatPdfDocumentExport {
+    private const val IMAGE_MARKER_PREFIX = "\u0000SUPERIA_IMAGE:"
     private const val PAGE_WIDTH = 595
     private const val PAGE_HEIGHT = 842
     private const val LEFT = 48f
@@ -68,6 +69,12 @@ object ChatPdfDocumentExport {
             var markdownIndex = 0
             while (markdownIndex < markdownLines.size) {
                 val trimmed = markdownLines[markdownIndex].trim()
+                val imageMarker = Regex("""!\\[([^\\]]*)]\\(attachment:([^)]+)\\)""").matchEntire(trimmed)
+                if (imageMarker != null) {
+                    lines += "$IMAGE_MARKER_PREFIX${imageMarker.groupValues[2]}" to bodyPaint
+                    markdownIndex++
+                    continue
+                }
                 if (trimmed.startsWith("|") && trimmed.endsWith("|") && trimmed.count { it == '|' } >= 2) {
                     var firstRow = true
                     while (markdownIndex < markdownLines.size) {
@@ -118,13 +125,44 @@ object ChatPdfDocumentExport {
                 y = TOP
             }
             pageNumber = 1
+            val imageByName = images.take(10).associateBy { it.fileName }
+            val insertedImageNames = mutableSetOf<String>()
             lines.forEach { (text, paint) ->
-                val lineHeight = if (paint === titlePaint) 30f else if (paint === headingPaint) 24f else 16f
-                if (y + lineHeight > PAGE_HEIGHT - BOTTOM) nextPage()
-                if (text.isNotEmpty()) page.canvas.drawText(text, LEFT, y, paint)
-                y += lineHeight
+                if (text.startsWith(IMAGE_MARKER_PREFIX)) {
+                    val fileName = text.removePrefix(IMAGE_MARKER_PREFIX)
+                    val image = imageByName[fileName]
+                    if (image != null) {
+                        val bitmap = BitmapFactory.decodeByteArray(image.bytes, 0, image.bytes.size)
+                            ?: error("Impossibile decodificare l'immagine: ${image.fileName}")
+                        try {
+                            val maxImageHeight = PAGE_HEIGHT - TOP - BOTTOM - 30f
+                            val scale = minOf(
+                                contentWidth / bitmap.width.toFloat(),
+                                maxImageHeight / bitmap.height.toFloat(),
+                                1f
+                            )
+                            val drawWidth = bitmap.width * scale
+                            val drawHeight = bitmap.height * scale
+                            if (y + drawHeight + 20f > PAGE_HEIGHT - BOTTOM) nextPage()
+                            page.canvas.drawBitmap(
+                                bitmap, null,
+                                RectF(LEFT, y, LEFT + drawWidth, y + drawHeight),
+                                Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                            )
+                            y += drawHeight + 20f
+                            insertedImageNames += fileName
+                        } finally {
+                            bitmap.recycle()
+                        }
+                    }
+                } else {
+                    val lineHeight = if (paint === titlePaint) 30f else if (paint === headingPaint) 24f else 16f
+                    if (y + lineHeight > PAGE_HEIGHT - BOTTOM) nextPage()
+                    if (text.isNotEmpty()) page.canvas.drawText(text, LEFT, y, paint)
+                    y += lineHeight
+                }
             }
-            images.take(10).forEachIndexed { index, image ->
+            images.take(10).filterNot { it.fileName in insertedImageNames }.forEachIndexed { index, image ->
                 require(image.mimeType == "image/jpeg" || image.mimeType == "image/png") {
                     "Formato immagine non supportato: ${image.mimeType}"
                 }
