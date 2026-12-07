@@ -4,7 +4,6 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 from typing import Callable
-from urllib.parse import quote
 
 import httpx
 
