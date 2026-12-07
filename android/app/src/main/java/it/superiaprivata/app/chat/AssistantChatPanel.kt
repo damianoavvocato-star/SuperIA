@@ -1576,7 +1576,57 @@ fun AssistantChatPanel(
                                         persistChatHistory(historyStore, messages)
                                         storageError = null
                                         var messagesWithHistory = buildRequestMessages(contextHistory, request, workspaceDocumentContext)
-                                        if (ChatResearchIntent.requiresWebResearch(request)) {
+                                        if (ChatResearchIntent.requiresScholarlyResearch(request)) {
+                                            if (onlineConfigured) {
+                                                try {
+                                                    val scholarly = OnlineResearchClient.searchScholarly(
+                                                        OnlineConnectionConfig(pairedEndpoint, backendToken),
+                                                        request
+                                                    )
+                                                    val crossref = runCatching {
+                                                        OnlineResearchClient.searchCrossref(
+                                                            OnlineConnectionConfig(pairedEndpoint, backendToken),
+                                                            request
+                                                        )
+                                                    }.getOrDefault(emptyList())
+                                                    val arxiv = runCatching {
+                                                        OnlineResearchClient.searchArxiv(
+                                                            OnlineConnectionConfig(pairedEndpoint, backendToken),
+                                                            request
+                                                        )
+                                                    }.getOrDefault(emptyList())
+                                                    val formatted = ChatResearchContextFormatter.format(
+                                                        scholarly = scholarly,
+                                                        references = crossref,
+                                                        arxiv = arxiv
+                                                    )
+                                                    messagesWithHistory = ChatResearchIntent.appendFormattedResearchContext(
+                                                        messagesWithHistory,
+                                                        formatted,
+                                                        if (scholarly.isEmpty() && crossref.isEmpty() && arxiv.isEmpty()) {
+                                                            "nessuna pubblicazione è stata restituita dai cataloghi consultati"
+                                                        } else null
+                                                    )
+                                                    val count = scholarly.size + crossref.size + arxiv.size
+                                                    attachmentStatus = "Ricerca scientifica completata: $count risultati bibliografici aggiunti al contesto della chat."
+                                                } catch (researchFailure: Exception) {
+                                                    if (researchFailure is CancellationException) throw researchFailure
+                                                    messagesWithHistory = ChatResearchIntent.appendFormattedResearchContext(
+                                                        messagesWithHistory,
+                                                        "",
+                                                        researchFailure.message ?: "servizio non disponibile"
+                                                    )
+                                                    attachmentStatus = "Ricerca scientifica non disponibile: SuperIA segnalerà che non ha consultato fonti scientifiche aggiornate."
+                                                }
+                                            } else {
+                                                messagesWithHistory = ChatResearchIntent.appendFormattedResearchContext(
+                                                    messagesWithHistory,
+                                                    "",
+                                                    "collega il dispositivo al backend gratuito SuperIA per consultare le pubblicazioni"
+                                                )
+                                                attachmentStatus = "Per consultare studi e pubblicazioni, collega prima il backend gratuito nelle Impostazioni."
+                                            }
+                                        } else if (ChatResearchIntent.requiresWebResearch(request)) {
                                             if (onlineConfigured) {
                                                 try {
                                                     val sources = OnlineResearchClient.searchWeb(
