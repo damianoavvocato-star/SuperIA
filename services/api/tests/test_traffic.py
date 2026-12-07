@@ -81,6 +81,17 @@ def test_cciss_rejects_malformed_xml():
         asyncio.run(CcissTrafficClient(client_factory=factory).search("A12"))
 
 
+def test_cciss_rejects_doctype_and_entity_declarations():
+    xml = '<!DOCTYPE rss [<!ENTITY x "unsafe">]><rss><channel/></rss>'
+
+    def handler(request):
+        return httpx.Response(200, headers={"content-type": "application/rss+xml"}, text=xml)
+
+    factory = lambda **kwargs: httpx.AsyncClient(transport=httpx.MockTransport(handler), **kwargs)
+    with pytest.raises(TrafficFeedInvalid):
+        asyncio.run(CcissTrafficClient(client_factory=factory).search("A12"))
+
+
 def test_cciss_maps_rate_limit_to_unavailable():
     def handler(request):
         return httpx.Response(429, text="rate limit")
