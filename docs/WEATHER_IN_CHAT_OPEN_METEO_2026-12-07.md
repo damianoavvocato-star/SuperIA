@@ -12,6 +12,8 @@ Prima integrazione implementata nel ramo `integration/magiciaedit-audit`. Non an
 - Il backend geocodifica il nome della località e recupera condizioni correnti, dati orari e previsione giornaliera fino a sette giorni.
 - I dati vengono aggiunti al contesto della stessa richiesta chat. In caso di errore o backend non collegato, il contesto istruisce l'assistente a dichiarare che non ha verificato dati aggiornati.
 - La risposta include località, fuso orario e orario di rilevazione, temperatura, temperatura percepita, umidità, precipitazioni, vento, raffiche, probabilità di pioggia e fonte.
+- La chat mostra anche una scheda visuale con icona meteo, condizioni correnti, temperatura, umidità, vento, prossime ore e previsione a 7 giorni.
+- La scheda disegna un grafico sintetico dell'andamento delle temperature massime giornaliere e mantiene il dettaglio testuale per accessibilità e lettura.
 
 ## Fonte e condizioni d'uso
 
@@ -39,6 +41,7 @@ Fonti ufficiali:
 - `services/api/src/app/main.py`
 - `services/api/tests/test_weather.py`
 - `android/app/src/main/java/it/superiaprivata/app/chat/OnlineAssistantClient.kt`
+- `android/app/src/main/java/it/superiaprivata/app/chat/WeatherForecastCard.kt`
 - `android/app/src/main/java/it/superiaprivata/app/chat/ChatResearchIntent.kt`
 - `android/app/src/main/java/it/superiaprivata/app/chat/AssistantChatPanel.kt`
 - `android/app/src/test/java/it/superiaprivata/app/chat/ChatResearchIntentTest.kt`
@@ -47,5 +50,5 @@ Fonti ufficiali:
 
 - L'intento automatico richiede che la domanda contenga una località esplicita.
 - I dati sono previsioni modellistiche e possono cambiare; non sono un bollettino di allerta ufficiale.
-- Nessun widget meteo autonomo nella schermata iniziale per questa prima fase.
+- La scheda meteo compare nella chat dopo una richiesta esplicita con località; non è ancora un widget permanente nella schermata iniziale.
 - La verifica end-to-end con backend distribuito e telefono Android resta da eseguire.
