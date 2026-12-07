@@ -4,6 +4,11 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.net.Uri
 import android.os.SystemClock
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -39,6 +44,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -70,6 +76,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.Locale
 
 @Composable
 fun AssistantChatPanel(
@@ -81,6 +88,39 @@ fun AssistantChatPanel(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var speechReady by remember { mutableStateOf(false) }
+    var speakingMessageId by remember { mutableStateOf<String?>(null) }
+    var speechError by remember { mutableStateOf<String?>(null) }
+    val speechEngine = remember(context) {
+        TextToSpeech(context) { status ->
+            speechReady = status == TextToSpeech.SUCCESS
+            if (status != TextToSpeech.SUCCESS) {
+                speechError = "Lettura vocale non disponibile: controlla il motore vocale Android."
+            }
+        }
+    }
+    DisposableEffect(speechEngine) {
+        speechEngine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) = Unit
+
+            override fun onDone(utteranceId: String?) {
+                if (utteranceId?.endsWith("-last") == true) {
+                    Handler(Looper.getMainLooper()).post { speakingMessageId = null }
+                }
+            }
+
+            override fun onError(utteranceId: String?) {
+                Handler(Looper.getMainLooper()).post {
+                    speakingMessageId = null
+                    speechError = "La lettura vocale si è interrotta. Riprova."
+                }
+            }
+        })
+        onDispose {
+            speechEngine.stop()
+            speechEngine.shutdown()
+        }
+    }
     val migrationResult = remember(context) {
         runCatching { ChatWorkspaceMigration.migrate(context) }
     }
@@ -1204,6 +1244,47 @@ fun AssistantChatPanel(
                                             Toast.makeText(context, "Messaggio copiato", Toast.LENGTH_SHORT).show()
                                         }
                                     ) { Text("Copia") }
+                                    if (line.role == "assistant") {
+                                        TextButton(
+                                            enabled = line.text.isNotBlank() && speechReady,
+                                            onClick = {
+                                                if (speakingMessageId == line.id) {
+                                                    speechEngine.stop()
+                                                    speakingMessageId = null
+                                                } else {
+                                                    speechEngine.stop()
+                                                    speechError = null
+                                                    val languageStatus = speechEngine.setLanguage(Locale.forLanguageTag("it-IT"))
+                                                    if (languageStatus == TextToSpeech.LANG_MISSING_DATA ||
+                                                        languageStatus == TextToSpeech.LANG_NOT_SUPPORTED) {
+                                                        speechError = "Voce italiana non disponibile sul dispositivo. Installa una voce italiana nelle impostazioni Android."
+                                                    } else {
+                                                        speechEngine.setSpeechRate(1.0f)
+                                                        val chunks = ChatSpeechText.chunks(line.text)
+                                                        if (chunks.isEmpty()) {
+                                                            speechError = "Questo messaggio non contiene testo leggibile."
+                                                        } else {
+                                                            var failed = false
+                                                            for ((index, chunk) in chunks.withIndex()) {
+                                                                val queueMode = if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+                                                                val utteranceId = "superia-${line.id}-${if (index == chunks.lastIndex) "last" else index}"
+                                                                if (speechEngine.speak(chunk, queueMode, Bundle(), utteranceId) == TextToSpeech.ERROR) {
+                                                                    failed = true
+                                                                    break
+                                                                }
+                                                            }
+                                                            if (failed) {
+                                                                speechEngine.stop()
+                                                                speechError = "Il motore vocale non è riuscito a leggere il messaggio."
+                                                            } else {
+                                                                speakingMessageId = line.id
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        ) { Text(if (speakingMessageId == line.id) "Ferma" else "Ascolta") }
+                                    }
                                 }
                                 val expanded = remember(line.id) { mutableStateOf(false) }
                                 SelectionContainer {
@@ -1233,6 +1314,7 @@ fun AssistantChatPanel(
                 }
             }
 
+            speechError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
             attachmentStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
             if (mediaAssets.isNotEmpty()) {
                 Text(
