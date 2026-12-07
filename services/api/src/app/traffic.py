@@ -81,6 +81,9 @@ class CcissTrafficClient:
         except httpx.HTTPError as exc:
             raise TrafficUnavailable("Non è stato possibile contattare il feed ufficiale CCISS.") from exc
 
+        if b"<!DOCTYPE" in body.upper() or b"<!ENTITY" in body.upper():
+            raise TrafficFeedInvalid("Il feed CCISS contiene dichiarazioni XML non consentite.")
+
         try:
             root = ET.fromstring(bytes(body))
         except ET.ParseError as exc:
