@@ -19,6 +19,23 @@ object ChatResearchIntent {
         return normalized.length >= 8 && explicitPhrases.any(normalized::contains)
     }
 
+    private val weatherPrefixes = listOf(
+        "che tempo fa a ", "che tempo farà a ", "com'è il tempo a ", "come è il tempo a ",
+        "meteo a ", "previsioni meteo a ", "previsioni del tempo a ", "tempo a ",
+        "weather in ", "forecast for "
+    )
+
+    fun weatherLocation(request: String): String? {
+        val normalized = request.lowercase().replace(Regex("\\s+"), " ").trim()
+        val prefix = weatherPrefixes.firstOrNull(normalized::startsWith) ?: return null
+        val original = request.trim()
+        val normalizedOriginal = original.replace(Regex("\\s+"), " ")
+        val location = normalizedOriginal.drop(prefix.length).trim().trimEnd('?', '!', '.', ',')
+        return location.takeIf { it.length in 2..120 }
+    }
+
+    fun requiresWeather(request: String): Boolean = weatherLocation(request) != null
+
     private val scholarlyPhrases = listOf(
         "cerca studi scientifici", "ricerca scientifica", "ricerca studi",
         "articoli scientifici", "pubblicazioni scientifiche", "studi peer reviewed",
