@@ -80,6 +80,38 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.Locale
 
+
+private suspend fun loadChatDocumentImages(
+    context: android.content.Context,
+    workspaceId: String,
+    assets: List<MediaAsset>
+): List<ChatDocumentImage> = withContext(Dispatchers.IO) {
+    val candidates = assets.filter {
+        it.workspaceId == workspaceId &&
+            it.state == MediaAssetState.READY &&
+            it.mimeType in setOf("image/jpeg", "image/png")
+    }.take(10)
+    val repository = MediaWorkspaceRepository(context, workspaceId)
+    var totalBytes = 0L
+    candidates.map { asset ->
+        val bytes = repository.openDecrypted(asset.id).use { input ->
+            val output = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                totalBytes += count
+                require(count <= 12L * 1024L * 1024L && totalBytes <= 32L * 1024L * 1024L) {
+                    "Le immagini superano il limite complessivo di 32 MB per il documento."
+                }
+                output.write(buffer, 0, count)
+            }
+            output.toByteArray()
+        }
+        ChatDocumentImage("immagine-${asset.id}", asset.mimeType, bytes)
+    }
+}
+
 @Composable
 fun AssistantChatPanel(
     documentContext: String? = null,
@@ -529,7 +561,7 @@ fun AssistantChatPanel(
         }
     }
 
-    var pendingPdfExport by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var pendingPdfExport by remember { mutableStateOf<Triple<String, String, List<ChatDocumentImage>>?>(null) }
     val exportPdfPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/pdf")
     ) { uri ->
@@ -538,7 +570,7 @@ fun AssistantChatPanel(
         if (uri != null && pending != null) {
             scope.launch {
                 try {
-                    ChatPdfDocumentExport.write(context.contentResolver, uri, pending.first, pending.second)
+                    ChatPdfDocumentExport.write(context.contentResolver, uri, pending.first, pending.second, pending.third)
                     exportStatus = "Documento PDF impaginato salvato nella posizione scelta."
                 } catch (error: CancellationException) {
                     throw error
@@ -1424,10 +1456,26 @@ fun AssistantChatPanel(
                                             onClick = {
                                                 val title = activeWorkspace?.title ?: "Documento creato con SuperIA"
                                                 val markdown = ChatDocumentExport.toMarkdown(title, line.text)
-                                                pendingPdfExport = title to markdown
-                                                exportPdfPicker.launch(
-                                                    ChatDocumentExport.suggestedFileName(title).removeSuffix(".md") + ".pdf"
-                                                )
+                                                scope.launch {
+                                                    try {
+                                                        attachmentStatus = "Preparazione delle immagini allegate per PDF…"
+                                                        val images = loadChatDocumentImages(context, selectedWorkspaceId, mediaAssets)
+                                                        pendingPdfExport = Triple(title, markdown, images)
+                                                        exportPdfPicker.launch(
+                                                            ChatDocumentExport.suggestedFileName(title).removeSuffix(".md") + ".pdf"
+                                                        )
+                                                        attachmentStatus = if (images.isEmpty()) {
+                                                            "Nessuna immagine PNG/JPEG pronta da inserire nel PDF."
+                                                        } else {
+                                                            "${images.size} immagini della chat verranno inserite nel PDF."
+                                                        }
+                                                    } catch (error: CancellationException) {
+                                                        throw error
+                                                    } catch (error: Exception) {
+                                                        exportStatus = error.message ?: "Preparazione immagini per PDF non riuscita."
+                                                    }
+                                                }
+                                            }
                                             }
                                         ) { Text("Salva PDF") }
                                         TextButton(
@@ -1438,42 +1486,13 @@ fun AssistantChatPanel(
                                                 scope.launch {
                                                     try {
                                                         attachmentStatus = "Preparazione delle immagini allegate per Word…"
-                                                        val candidates = mediaAssets.filter {
-                                                            it.workspaceId == selectedWorkspaceId &&
-                                                                it.state == MediaAssetState.READY &&
-                                                                it.mimeType in setOf("image/jpeg", "image/png")
-                                                        }.take(10)
-                                                        val images = withContext(Dispatchers.IO) {
-                                                            val repository = MediaWorkspaceRepository(context, selectedWorkspaceId)
-                                                            var totalBytes = 0L
-                                                            candidates.map { asset ->
-                                                                val bytes = repository.openDecrypted(asset.id).use { input ->
-                                                                    val output = java.io.ByteArrayOutputStream()
-                                                                    val buffer = ByteArray(8192)
-                                                                    while (true) {
-                                                                        val count = input.read(buffer)
-                                                                        if (count < 0) break
-                                                                        totalBytes += count
-                                                                        require(count <= 12L * 1024L * 1024L && totalBytes <= 32L * 1024L * 1024L) {
-                                                                            "Le immagini superano il limite complessivo di 32 MB per il documento Word."
-                                                                        }
-                                                                        output.write(buffer, 0, count)
-                                                                    }
-                                                                    output.toByteArray()
-                                                                }
-                                                                ChatDocumentImage(
-                                                                    fileName = "immagine-${asset.id}",
-                                                                    mimeType = asset.mimeType,
-                                                                    bytes = bytes
-                                                                )
-                                                            }
-                                                        }
+                                                        val images = loadChatDocumentImages(context, selectedWorkspaceId, mediaAssets)
                                                         pendingDocxExport = Triple(title, markdown, images)
                                                         exportDocxPicker.launch(
                                                             ChatDocumentExport.suggestedFileName(title).removeSuffix(".md") + ".docx"
                                                         )
                                                         attachmentStatus = if (images.isEmpty()) {
-                                                            "Nessuna immagine PNG/JPEG pronta da inserire nel documento."
+                                                            "Nessuna immagine PNG/JPEG pronta da inserire nel documento Word."
                                                         } else {
                                                             "${images.size} immagini della chat verranno inserite nel documento Word."
                                                         }
@@ -1483,6 +1502,7 @@ fun AssistantChatPanel(
                                                         exportStatus = error.message ?: "Preparazione immagini per DOCX non riuscita."
                                                     }
                                                 }
+                                            }
                                             }
                                         ) { Text("Salva DOCX") }
                                         TextButton(
