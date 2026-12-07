@@ -242,10 +242,14 @@ fun AssistantChatPanel(
         }
     }
     val activeWorkspace = workspaces.firstOrNull { it.id == selectedWorkspaceId }
+    fun validParentProjectId(workspaceId: String): String? =
+        parentProjectId(workspaceId)?.takeIf { parentId ->
+            workspaces.any { it.id == parentId && it.kind == ChatWorkspace.Kind.PROJECT }
+        }
     val historyStore = remember(context, selectedWorkspaceId) {
         ChatHistoryStore(context, selectedWorkspaceId)
     }
-    val memoryWorkspaceId = parentProjectId(selectedWorkspaceId) ?: selectedWorkspaceId
+    val memoryWorkspaceId = validParentProjectId(selectedWorkspaceId) ?: selectedWorkspaceId
     val projectMemoryStore = remember(context, memoryWorkspaceId) {
         ChatHistoryStore(context, memoryWorkspaceId)
     }
@@ -692,7 +696,7 @@ fun AssistantChatPanel(
                     Text("SuperIA", style = MaterialTheme.typography.titleLarge)
                     Text(
                         activeWorkspace?.let { workspace ->
-                            val parentId = parentProjectId(workspace.id)
+                            val parentId = validParentProjectId(workspace.id)
                             val parentTitle = workspaces.firstOrNull { it.id == parentId }?.title
                             if (parentTitle != null) "$parentTitle · ${workspace.title}" else workspace.title
                         } ?: "Conversazione",
@@ -730,11 +734,11 @@ fun AssistantChatPanel(
                                 draft = ""
                             }.onFailure { storageError = it.message ?: "Creazione progetto non riuscita." }
                         })
-                        if (activeWorkspace?.kind == ChatWorkspace.Kind.PROJECT) {
+                        if (activeWorkspace?.kind == ChatWorkspace.Kind.PROJECT || validParentProjectId(selectedWorkspaceId) != null) {
                             DropdownMenuItem(text = { Text("Nuova chat nel progetto") }, onClick = {
                                 showMainMenu = false
                                 runCatching {
-                                    val projectId = selectedWorkspaceId
+                                    val projectId = if (activeWorkspace?.kind == ChatWorkspace.Kind.PROJECT) selectedWorkspaceId else validParentProjectId(selectedWorkspaceId)!!
                                     val created = workspaceStore.create("Nuova chat", ChatWorkspace.Kind.CHAT)
                                     projectHierarchy.edit().putString("parent_${created.id}", projectId).apply()
                                     workspaces = workspaceStore.list(includeArchived = true)
@@ -941,14 +945,14 @@ fun AssistantChatPanel(
                 }
             }
             val activeParentProjectId = activeWorkspace?.let { workspace ->
-                if (workspace.kind == ChatWorkspace.Kind.PROJECT) workspace.id else parentProjectId(workspace.id)
+                if (workspace.kind == ChatWorkspace.Kind.PROJECT) workspace.id else validParentProjectId(workspace.id)
             }
             val visibleWorkspaces = workspaces.filter { workspace ->
                 workspace.archived == showArchivedWorkspaces &&
                     if (activeParentProjectId != null) {
-                        workspace.id == activeParentProjectId || parentProjectId(workspace.id) == activeParentProjectId
+                        workspace.id == activeParentProjectId || validParentProjectId(workspace.id) == activeParentProjectId
                     } else {
-                        parentProjectId(workspace.id) == null
+                        validParentProjectId(workspace.id) == null
                     }
             }
             androidx.compose.foundation.lazy.LazyRow(
@@ -1294,7 +1298,7 @@ fun AssistantChatPanel(
                 value = projectMemory,
                 onValueChange = { projectMemory = it; memorySaved = false },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Memoria personale di progetto") },
+                label = { Text("Istruzioni e memoria del progetto") },
                 minLines = 3,
                 maxLines = 5
             )
