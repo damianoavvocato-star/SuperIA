@@ -53,6 +53,31 @@ def test_cciss_search_filters_feed_by_road_and_returns_official_attribution():
     assert "non significa" in result["coverage_note"]
 
 
+def test_cciss_matches_normalized_names_and_exact_road_codes():
+    feed = """<rss><channel>
+      <item><title>A12 Genova - Rosignano: code a Sestri Levante</title>
+      <description>Traffico rallentato.</description>
+      <link>https://www.cciss.it/web/cciss/a12</link></item>
+      <item><title>A120: traffico regolare</title>
+      <description>Nessuna segnalazione.</description>
+      <link>https://www.cciss.it/web/cciss/a120</link></item>
+      <item><title>SS1 Aurelia: lavori a Monterosso al Mare</title>
+      <description>Viabilità modificata.</description>
+      <link>https://www.cciss.it/web/cciss/ss1</link></item>
+    </channel></rss>"""
+
+    def handler(request):
+        return httpx.Response(200, headers={"content-type": "application/rss+xml"}, text=feed)
+
+    factory = lambda **kwargs: httpx.AsyncClient(transport=httpx.MockTransport(handler), **kwargs)
+    by_road = asyncio.run(CcissTrafficClient(client_factory=factory).search("a12"))
+    by_place = asyncio.run(CcissTrafficClient(client_factory=factory).search("Monterosso al Mare"))
+    assert len(by_road["results"]) == 1
+    assert "A12" in by_road["results"][0]["title"]
+    assert len(by_place["results"]) == 1
+    assert "SS1 Aurelia" in by_place["results"][0]["title"]
+
+
 def test_cciss_parses_namespaced_atom_feed():
     atom = """<?xml version="1.0"?>
     <feed xmlns="http://www.w3.org/2005/Atom">
