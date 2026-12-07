@@ -37,9 +37,9 @@ class ChatSpeechTextTest {
     }
 
     @Test
-    fun emptyOrCodeOnlyTextProducesNoSpeech() {
+    fun emptyTextProducesNoSpeechAndCodeBlockGetsShortPlaceholder() {
         assertTrue(ChatSpeechText.chunks("  ").isEmpty())
-        assertTrue(ChatSpeechText.chunks("```kotlin\nval x = 1\n```").isEmpty())
+        assertEquals(listOf("blocco di codice"), ChatSpeechText.chunks("```kotlin\nval x = 1\n```"))
     }
 
     @Test(expected = IllegalArgumentException::class)
