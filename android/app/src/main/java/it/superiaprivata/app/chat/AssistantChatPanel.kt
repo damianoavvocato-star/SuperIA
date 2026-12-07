@@ -310,6 +310,7 @@ fun AssistantChatPanel(
     var newGithubRepositoryDescription by rememberSaveable { mutableStateOf("") }
     var showCreateGithubRepositoryDialog by rememberSaveable { mutableStateOf(false) }
     var pendingGithubCodeChanges by remember { mutableStateOf<List<GitHubCodeChange>?>(null) }
+    var githubPreviewRepository by rememberSaveable { mutableStateOf("") }
     var githubWriteBusy by remember { mutableStateOf(false) }
     var githubWriteStatus by remember { mutableStateOf<String?>(null) }
     var githubFilesSaved by remember { mutableStateOf(false) }
@@ -1754,7 +1755,7 @@ fun AssistantChatPanel(
                                 if (githubFilesSaved) {
                                     "Repository: $githubWorkingRepository\nBranch: $githubWorkingBranch"
                                 } else {
-                                    "Repository: $selectedGithubRepository\nSaranno creati un branch separato e un commit per ogni file. Il branch principale non verrà modificato."
+                                    "Repository: $githubPreviewRepository\nSaranno creati un branch separato e un commit per ogni file. Il branch principale non verrà modificato."
                                 },
                                 style = MaterialTheme.typography.bodySmall
                             )
@@ -1780,6 +1781,19 @@ fun AssistantChatPanel(
                             }
                             githubWriteStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                             githubBuildStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                            if (!githubBuildStatus.isNullOrBlank() && githubWorkingRepository.isNotBlank()) {
+                                OutlinedButton(
+                                    onClick = {
+                                        context.startActivity(
+                                            Intent(
+                                                Intent.ACTION_VIEW,
+                                                Uri.parse("https://github.com/${githubWorkingRepository}/actions/workflows/android-stable-apk.yml")
+                                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        )
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Apri GitHub Actions") }
+                            }
                         }
                     },
                     confirmButton = {
@@ -1799,8 +1813,8 @@ fun AssistantChatPanel(
                                         try {
                                             val token = withContext(Dispatchers.IO) { githubTokenStore.load() }
                                                 ?: throw IllegalStateException("Token GitHub non disponibile. Ricollega l'account.")
-                                            val repository = githubRepositories.firstOrNull { it.fullName == selectedGithubRepository }
-                                                ?: throw IllegalStateException("Carica e seleziona il repository prima di salvare.")
+                                            val repository = githubRepositories.firstOrNull { it.fullName == githubPreviewRepository }
+                                                ?: throw IllegalStateException("Il repository scelto non è più disponibile. Ricarica l'elenco e prepara nuovamente le modifiche.")
                                             val slug = (activeWorkspace?.title ?: "progetto")
                                                 .lowercase(Locale.ROOT)
                                                 .replace(Regex("[^a-z0-9]+"), "-")
@@ -1808,17 +1822,22 @@ fun AssistantChatPanel(
                                                 .take(28)
                                                 .ifBlank { "progetto" }
                                             val suffix = System.currentTimeMillis().toString().takeLast(7)
-                                            val branchName = "feature/superia-${slug}-${suffix}"
-                                            withContext(Dispatchers.IO) {
-                                                GitHubRepositoryClient.createBranch(
-                                                    token,
-                                                    repository.fullName,
-                                                    branchName,
-                                                    repository.defaultBranch
-                                                )
+                                            val existingWorkingBranch = githubWorkingBranch.takeIf {
+                                                githubWorkingRepository == repository.fullName && it.isNotBlank()
                                             }
-                                            githubWorkingRepository = repository.fullName
-                                            githubWorkingBranch = branchName
+                                            val branchName = existingWorkingBranch ?: "feature/superia-${slug}-${suffix}"
+                                            if (existingWorkingBranch == null) {
+                                                withContext(Dispatchers.IO) {
+                                                    GitHubRepositoryClient.createBranch(
+                                                        token,
+                                                        repository.fullName,
+                                                        branchName,
+                                                        repository.defaultBranch
+                                                    )
+                                                }
+                                                githubWorkingRepository = repository.fullName
+                                                githubWorkingBranch = branchName
+                                            }
                                             changes.forEach { change ->
                                                 val existingSha = withContext(Dispatchers.IO) {
                                                     GitHubRepositoryClient.getFileSha(
@@ -2063,6 +2082,9 @@ fun AssistantChatPanel(
                                                             runCatching { GitHubCodeChangeParser.parse(line.text) }
                                                                 .onSuccess { changes ->
                                                                     pendingGithubCodeChanges = changes
+                                                                    githubPreviewRepository = selectedGithubRepository
+                                                                    githubWorkingRepository = ""
+                                                                    githubWorkingBranch = ""
                                                                     githubFilesSaved = false
                                                                     githubSavedPaths = emptyList()
                                                                     githubWriteStatus = null
