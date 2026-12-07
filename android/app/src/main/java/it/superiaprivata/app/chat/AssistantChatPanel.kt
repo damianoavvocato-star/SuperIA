@@ -253,6 +253,7 @@ fun AssistantChatPanel(
     val projectMemoryStore = remember(context, memoryWorkspaceId) {
         ChatHistoryStore(context, memoryWorkspaceId)
     }
+    // Child chats resolve the same encrypted project memory store through their parent project.
     val initialHistory = remember(historyStore, migrationResult) {
         migrationResult.fold(
             onSuccess = { runCatching { historyStore.load() } },
