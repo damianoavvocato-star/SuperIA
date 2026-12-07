@@ -1088,7 +1088,7 @@ fun AssistantChatPanel(
                                 connectionStatus = "Revoca del dispositivo sul server in corso…"
                                 try {
                                     OnlineAssistantClient.revoke(
-                                        OnlineConnectionConfig(pairedEndpoint, backendToken, savedConnection.deviceId)
+                                        OnlineConnectionConfig(pairedEndpoint, backendToken, pairedDeviceId)
                                     )
                                     connectionStore.clear()
                                     backendToken = ""
