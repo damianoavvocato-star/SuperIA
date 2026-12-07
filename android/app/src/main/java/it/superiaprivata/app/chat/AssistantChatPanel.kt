@@ -1767,7 +1767,8 @@ fun AssistantChatPanel(
                                                     messagesWithHistory = ChatResearchIntent.appendFormattedResearchContext(
                                                         messagesWithHistory,
                                                         "",
-                                                        "consultazione meteo non riuscita: ${weatherFailure.message ?: "servizio non disponibile"}. Non dichiarare di aver verificato dati aggiornati."
+                                                        "consultazione meteo non riuscita: ${weatherFailure.message ?: "servizio non disponibile"}",
+                                                        failureLabel = "Consultazione meteo non riuscita"
                                                     )
                                                     attachmentStatus = "Meteo non disponibile: SuperIA segnalerà che non ha potuto consultare dati aggiornati."
                                                 }
@@ -1775,7 +1776,8 @@ fun AssistantChatPanel(
                                                 messagesWithHistory = ChatResearchIntent.appendFormattedResearchContext(
                                                     messagesWithHistory,
                                                     "",
-                                                    "collega il dispositivo al backend gratuito SuperIA per consultare il meteo aggiornato"
+                                                    "collega il dispositivo al backend gratuito SuperIA per consultare il meteo aggiornato",
+                                                    failureLabel = "Consultazione meteo non disponibile"
                                                 )
                                                 attachmentStatus = "Per consultare il meteo in tempo reale, collega prima il backend gratuito nelle Impostazioni."
                                             }
