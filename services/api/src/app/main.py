@@ -862,10 +862,17 @@ async def weather_forecast(
         global_allowed, global_retry, _ = consume_rate_limit(
             database_url, "weather-global", limit=60, window_seconds=60
         )
+        daily_allowed, daily_retry, _ = consume_rate_limit(
+            database_url, "weather-global-daily", limit=4_000, window_seconds=86_400
+        )
     except Exception as exc:
         raise HTTPException(status_code=503, detail="Protezione meteo temporaneamente non disponibile.") from exc
-    if not device_allowed or not global_allowed:
-        retry_after = max(device_retry if not device_allowed else 1, global_retry if not global_allowed else 1)
+    if not device_allowed or not global_allowed or not daily_allowed:
+        retry_after = max(
+            device_retry if not device_allowed else 1,
+            global_retry if not global_allowed else 1,
+            daily_retry if not daily_allowed else 1,
+        )
         raise HTTPException(status_code=429, detail="Limite temporaneo delle richieste meteo raggiunto.",
                             headers={"Retry-After": str(retry_after)})
     try:
