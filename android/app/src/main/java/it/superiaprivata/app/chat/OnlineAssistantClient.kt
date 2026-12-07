@@ -1031,6 +1031,53 @@ data class ScholarlyResearchHit(
 object OnlineResearchClient {
     private const val MAX_RESPONSE_BYTES = 64 * 1024
 
+    suspend fun fetchWeather(config: OnlineConnectionConfig, location: String): String =
+        withContext(Dispatchers.IO) {
+            require(location.trim().length in 2..120) { "Indica una città o località valida." }
+            val response = post(config, "/api/v1/weather", JSONObject().put("location", location.trim()))
+            val place = response.optJSONObject("location") ?: JSONObject()
+            val current = response.optJSONObject("current") ?: JSONObject()
+            val daily = response.optJSONArray("daily") ?: JSONArray()
+            val hourly = response.optJSONArray("hourly") ?: JSONArray()
+            fun number(json: JSONObject, key: String, suffix: String): String {
+                if (json.isNull(key)) return "non disponibile"
+                val value = json.optDouble(key)
+                if (!value.isFinite()) return "non disponibile"
+                return "${"%.1f".format(java.util.Locale.ROOT, value)}$suffix"
+            }
+            fun condition(code: Int): String = when (code) {
+                0 -> "sereno"; 1 -> "prevalentemente sereno"; 2 -> "parzialmente nuvoloso"; 3 -> "coperto"
+                45, 48 -> "nebbia"; 51, 53, 55 -> "pioviggine"; 56, 57 -> "pioviggine gelata"
+                61, 63, 65 -> "pioggia"; 66, 67 -> "pioggia gelata"; 71, 73, 75, 77 -> "neve"
+                80, 81, 82 -> "rovesci"; 85, 86 -> "rovesci di neve"; 95, 96, 99 -> "temporale"
+                else -> "condizioni variabili"
+            }
+            buildString {
+                appendLine("DATI METEO AGGIORNATI — Open-Meteo")
+                appendLine("Località: ${place.optString("name", location)}" +
+                    listOf(place.optString("admin1"), place.optString("country")).filter(String::isNotBlank).joinToString(", ", prefix = if (place.optString("admin1").isNotBlank() || place.optString("country").isNotBlank()) " — " else ""))
+                appendLine("Rilevazione locale: ${current.optString("time", "non disponibile")} (${response.optString("timezone", "fuso locale")})")
+                appendLine("Adesso: ${condition(current.optInt("weather_code", -1))}, ${number(current, "temperature_c", " °C")}; percepita ${number(current, "feels_like_c", " °C")}.")
+                appendLine("Umidità: ${number(current, "relative_humidity_percent", " %")}; precipitazioni: ${number(current, "precipitation_mm", " mm")}.")
+                appendLine("Vento: ${number(current, "wind_speed_kmh", " km/h")}; raffiche: ${number(current, "wind_gusts_kmh", " km/h")}.")
+                appendLine()
+                appendLine("Previsioni orarie:")
+                for (index in 0 until minOf(hourly.length(), 12)) {
+                    val item = hourly.optJSONObject(index) ?: continue
+                    appendLine("${item.optString("time")} — ${condition(item.optInt("weather_code", -1))}, ${number(item, "temperature_c", " °C")}, probabilità pioggia ${number(item, "precipitation_probability_percent", " %")}.")
+                }
+                appendLine()
+                appendLine("Previsioni giornaliere:")
+                for (index in 0 until minOf(daily.length(), 7)) {
+                    val item = daily.optJSONObject(index) ?: continue
+                    appendLine("${item.optString("date")} — ${condition(item.optInt("weather_code", -1))}; minima ${number(item, "temperature_min_c", " °C")}, massima ${number(item, "temperature_max_c", " °C")}, probabilità pioggia ${number(item, "precipitation_probability_max_percent", " %")}.")
+                }
+                appendLine()
+                appendLine("Fonte: Weather data by Open-Meteo.com — https://open-meteo.com/")
+                appendLine("Dati previsionali soggetti a variazioni; indica chiaramente l'orario di rilevazione e non presentarli come garanzia.")
+            }.take(5_800)
+        }
+
     suspend fun searchWeb(config: OnlineConnectionConfig, query: String): List<WebResearchHit> =
         withContext(Dispatchers.IO) {
             require(query.trim().length in 3..400) { "La ricerca deve contenere da 3 a 400 caratteri." }
