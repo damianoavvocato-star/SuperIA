@@ -92,6 +92,17 @@ class ChatResearchIntentTest {
         )
         assertTrue(result.any { it.content.contains("non è riuscita") })
     }
+    @Test fun weatherFailureUsesWeatherSpecificDisclosure() {
+        val result = ChatResearchIntent.appendFormattedResearchContext(
+            listOf(ChatPromptMessage("user", "Meteo a Roma")),
+            "",
+            failure = "Servizio temporaneamente non disponibile",
+            failureLabel = "Consultazione meteo non riuscita"
+        )
+        assertTrue(result.any { it.content.contains("Consultazione meteo non riuscita") })
+        assertFalse(result.any { it.content.contains("Ricerca scientifica non riuscita") })
+    }
+
     @Test fun weatherQuestionsExtractTheNamedLocation() {
         assertEquals("Mazara del Vallo", ChatResearchIntent.weatherLocation("Che tempo fa a Mazara del Vallo?"))
         assertEquals("Roma", ChatResearchIntent.weatherLocation("meteo a Roma"))
