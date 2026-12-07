@@ -33,6 +33,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Divider
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -294,7 +295,9 @@ fun AssistantChatPanel(
     }
     var githubDeviceCode by remember { mutableStateOf<GitHubDeviceCode?>(null) }
     var githubAccount by remember { mutableStateOf<String?>(null) }
-    var githubConnected by remember { mutableStateOf(false) }
+    var githubConnected by remember(githubTokenStore) {
+        mutableStateOf(runCatching { !githubTokenStore.load().isNullOrBlank() }.getOrDefault(false))
+    }
     var githubAuthBusy by remember { mutableStateOf(false) }
     var githubStatus by remember { mutableStateOf("GitHub non collegato. Il collegamento è facoltativo.") }
     var exitDiagnostic by remember(context) { mutableStateOf(RuntimeExitDiagnostics.read(context)) }
@@ -1548,26 +1551,51 @@ fun AssistantChatPanel(
                 }
             }
             if (githubConnected) {
-                Text("Account collegato: @${githubAccount.orEmpty()}", style = MaterialTheme.typography.bodySmall)
-                TextButton(
-                    enabled = !githubAuthBusy,
-                    onClick = {
-                        scope.launch {
-                            githubAuthBusy = true
-                            try {
-                                withContext(Dispatchers.IO) { githubTokenStore.clear() }
-                                githubConnected = false
-                                githubAccount = null
-                                githubDeviceCode = null
-                                githubStatus = "GitHub disconnesso. Il token locale è stato rimosso."
-                            } catch (error: Exception) {
-                                githubStatus = error.message ?: "Disconnessione GitHub non riuscita."
-                            } finally {
-                                githubAuthBusy = false
+                Text(
+                    githubAccount?.let { "Account collegato: @${it}" }
+                        ?: "Token GitHub presente sul dispositivo. Verifica l'account prima di usarlo.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        enabled = !githubAuthBusy,
+                        onClick = {
+                            scope.launch {
+                                githubAuthBusy = true
+                                try {
+                                    val token = withContext(Dispatchers.IO) { githubTokenStore.load() }
+                                        ?: throw IllegalStateException("Token GitHub non trovato.")
+                                    val user = GitHubDeviceFlow.currentUser(token)
+                                    githubAccount = user.login
+                                    githubStatus = "Account GitHub verificato: @${user.login}."
+                                } catch (error: Exception) {
+                                    githubStatus = error.message ?: "Verifica account GitHub non riuscita."
+                                } finally {
+                                    githubAuthBusy = false
+                                }
                             }
                         }
-                    }
-                ) { Text("Disconnetti GitHub") }
+                    ) { Text("Verifica account") }
+                    TextButton(
+                        enabled = !githubAuthBusy,
+                        onClick = {
+                            scope.launch {
+                                githubAuthBusy = true
+                                try {
+                                    withContext(Dispatchers.IO) { githubTokenStore.clear() }
+                                    githubConnected = false
+                                    githubAccount = null
+                                    githubDeviceCode = null
+                                    githubStatus = "GitHub disconnesso. Il token locale è stato rimosso."
+                                } catch (error: Exception) {
+                                    githubStatus = error.message ?: "Disconnessione GitHub non riuscita."
+                                } finally {
+                                    githubAuthBusy = false
+                                }
+                            }
+                        }
+                    ) { Text("Disconnetti") }
+                }
             }
             Text(githubStatus, style = MaterialTheme.typography.bodySmall)
 
