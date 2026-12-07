@@ -214,8 +214,6 @@ fun AssistantChatPanel(
     }
     fun parentProjectId(workspaceId: String): String? =
         projectHierarchy.getString("parent_$workspaceId", null)
-    fun projectChildren(projectId: String): List<ChatWorkspace> =
-        workspaces.filter { it.id != projectId && parentProjectId(it.id) == projectId }
     val workspaceSelection = remember(context) {
         context.getSharedPreferences("superia_workspace_selection", android.content.Context.MODE_PRIVATE)
     }
