@@ -6,12 +6,12 @@ import org.junit.Test
 
 class ChatDocumentExportTest {
     @Test fun createsMarkdownDocumentWithTitleAndAssistantContent() {
-        val result = ChatDocumentExport.toMarkdown("Relazione", "## Introduzione\\nTesto")
-        assertEquals("# Relazione\\n\\n## Introduzione\\nTesto\\n", result)
+        val result = ChatDocumentExport.toMarkdown("Relazione", "## Introduzione\nTesto")
+        assertEquals("# Relazione\n\n## Introduzione\nTesto\n", result)
     }
 
     @Test fun usesFallbackTitleAndTrimsContent() {
-        assertEquals("# Documento creato con SuperIA\\n\\nContenuto\\n",
+        assertEquals("# Documento creato con SuperIA\n\nContenuto\n",
             ChatDocumentExport.toMarkdown(" ", "  Contenuto  "))
     }
 
