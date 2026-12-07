@@ -1031,7 +1031,7 @@ data class ScholarlyResearchHit(
 object OnlineResearchClient {
     private const val MAX_RESPONSE_BYTES = 64 * 1024
 
-    suspend fun fetchWeather(config: OnlineConnectionConfig, location: String): String =
+    suspend fun fetchWeather(config: OnlineConnectionConfig, location: String): Pair<String, WeatherForecastCardData> =
         withContext(Dispatchers.IO) {
             require(location.trim().length in 2..120) { "Indica una città o località valida." }
             val response = post(config, "/api/v1/weather", JSONObject().put("location", location.trim()))
@@ -1077,6 +1077,47 @@ object OnlineResearchClient {
                 appendLine("Fonte: Weather data by Open-Meteo.com — https://open-meteo.com/")
                 appendLine("Dati previsionali soggetti a variazioni; indica chiaramente l'orario di rilevazione e non presentarli come garanzia.")
             }.take(5_800)
+            fun optionalDouble(json: JSONObject, key: String): Double? =
+                json.optDouble(key).takeIf { it.isFinite() && !json.isNull(key) }
+            fun optionalInt(json: JSONObject, key: String): Int? =
+                if (json.isNull(key)) null else json.optInt(key)
+            val hourlyPoints = buildList {
+                for (index in 0 until minOf(hourly.length(), 12)) {
+                    val item = hourly.optJSONObject(index) ?: continue
+                    add(WeatherHourlyPoint(
+                        time = item.optString("time"),
+                        temperatureC = optionalDouble(item, "temperature_c"),
+                        precipitationProbability = optionalInt(item, "precipitation_probability_percent")
+                    ))
+                }
+            }
+            val dailyPoints = buildList {
+                for (index in 0 until minOf(daily.length(), 7)) {
+                    val item = daily.optJSONObject(index) ?: continue
+                    add(WeatherDailyPoint(
+                        date = item.optString("date"),
+                        minimumC = optionalDouble(item, "temperature_min_c"),
+                        maximumC = optionalDouble(item, "temperature_max_c"),
+                        precipitationProbability = optionalInt(item, "precipitation_probability_max_percent")
+                    ))
+                }
+            }
+            promptContext to WeatherForecastCardData(
+                city = place.optString("name", location),
+                region = place.optString("admin1"),
+                country = place.optString("country"),
+                observedAt = current.optString("time", "non disponibile"),
+                timezone = response.optString("timezone", "fuso locale"),
+                temperatureC = optionalDouble(current, "temperature_c"),
+                feelsLikeC = optionalDouble(current, "feels_like_c"),
+                weatherCode = current.optInt("weather_code", -1),
+                humidityPercent = optionalInt(current, "relative_humidity_percent"),
+                precipitationMm = optionalDouble(current, "precipitation_mm"),
+                windKmh = optionalDouble(current, "wind_speed_kmh"),
+                gustsKmh = optionalDouble(current, "wind_gusts_kmh"),
+                hourly = hourlyPoints,
+                daily = dailyPoints
+            )
         }
 
     suspend fun searchWeb(config: OnlineConnectionConfig, query: String): List<WebResearchHit> =
