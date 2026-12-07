@@ -35,6 +35,8 @@ object ChatDocxDocumentExport {
             PreparedImage(index + 1, extension, image.bytes, bounds.outWidth, bounds.outHeight)
         }
         val safeTitle = xml(title.trim().ifBlank { "Documento creato con SuperIA" })
+        val imageByName = preparedImages.associateBy { it.fileName }
+        val insertedImageIndexes = mutableSetOf<Int>()
         val paragraphs = buildString {
             append(paragraph(safeTitle, "Title"))
             val lines = markdown.lines()
@@ -42,6 +44,18 @@ object ChatDocxDocumentExport {
             while (index < lines.size) {
                 val line = lines[index].trim()
                 if (line.isBlank()) {
+                    index++
+                    continue
+                }
+                val imageMarker = Regex("""!\\[([^\\]]*)]\\(attachment:([^)]+)\\)""").matchEntire(line)
+                if (imageMarker != null) {
+                    val image = imageByName[imageMarker.groupValues[2]]
+                    if (image != null) {
+                        append(imageParagraph(image))
+                        insertedImageIndexes += image.index
+                    } else {
+                        append(paragraph(xml(imageMarker.groupValues[1]), "Normal"))
+                    }
                     index++
                     continue
                 }
@@ -70,7 +84,8 @@ object ChatDocxDocumentExport {
                 index++
             }
         }
-        val imageParagraphs = preparedImages.joinToString("") { image -> imageParagraph(image) }
+        val imageParagraphs = preparedImages.filterNot { it.index in insertedImageIndexes }
+            .joinToString("") { image -> imageParagraph(image) }
         val documentXml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>$paragraphs$imageParagraphs<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134"/></w:sectPr></w:body></w:document>"""
         val contentTypes = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
