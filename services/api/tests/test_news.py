@@ -25,7 +25,7 @@ def test_gdelt_news_search_returns_bounded_https_article_metadata():
                     "sourcecountry": "Italy",
                 },
                 {"title": "URL non sicuro", "url": "http://example.org/a"},
-                {"title": "Senza titolo", "url": "https://example.org/b"},
+                {"title": "", "url": "https://example.org/b"},
             ]
         })
 
