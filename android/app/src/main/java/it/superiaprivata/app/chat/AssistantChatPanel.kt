@@ -1740,6 +1740,15 @@ fun AssistantChatPanel(
                                         persistChatHistory(historyStore, messages)
                                         storageError = null
                                         var messagesWithHistory = buildRequestMessages(contextHistory, request, workspaceDocumentContext)
+                                        val availableImageNames = mediaAssets.filter {
+                                            it.workspaceId == selectedWorkspaceId &&
+                                                it.state == MediaAssetState.READY &&
+                                                it.mimeType in setOf("image/jpeg", "image/png")
+                                        }.take(10).map { "immagine-${it.id}" }
+                                        messagesWithHistory = ChatDocumentImagePromptContext.appendAvailableImages(
+                                            messagesWithHistory,
+                                            availableImageNames
+                                        )
                                         if (ChatResearchIntent.requiresScholarlyResearch(request)) {
                                             if (onlineConfigured) {
                                                 try {
