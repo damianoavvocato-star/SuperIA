@@ -19,6 +19,7 @@ object ChatResearchIntent {
         return normalized.length >= 8 && explicitPhrases.any(normalized::contains)
     }
 
+    // Keep common natural Italian weather questions on the direct Open-Meteo path.
     private val weatherPrefixes = listOf(
         "che tempo fa a ", "che tempo fa ", "che tempo farà a ", "che tempo farà ",
         "com'è il tempo a ", "come è il tempo a ", "com'e' il tempo a ",
