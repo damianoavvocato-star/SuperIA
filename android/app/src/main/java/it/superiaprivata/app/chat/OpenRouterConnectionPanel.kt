@@ -20,11 +20,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 @Composable
 fun OpenRouterConnectionPanel(config: OnlineConnectionConfig, callbackStatus: String? = null) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var connected by remember(config.deviceId) { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
