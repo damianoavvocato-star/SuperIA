@@ -59,7 +59,7 @@ The existing inventory continues to include Google Flow, Google Pomelli, Fish Au
 ## Implementation status
 
 - Added these services and capability classifications to the SuperIA provider catalog.
-- Google Docs now has a basic, user-confirmed Android share handoff for extracted text; this is not yet a direct OAuth/Docs API connector. See [Google Docs handoff](GOOGLE_DOCS_ANDROID_HANDOFF_2026-12-07.md).
+- Google Docs now has a basic, user-confirmed Android share handoff from both assistant chat replies and selected extracted documents; this is not yet a direct OAuth/Docs API connector. See [Google Docs handoff](GOOGLE_DOCS_ANDROID_HANDOFF_2026-12-07.md).
 - Added regression tests to ensure web-only/free-trial services are not mistaken for free APIs.
 - No new third-party account was created, no API key was requested or stored, and no external API was called.
 - No paid service has been activated.
