@@ -1788,6 +1788,41 @@ fun AssistantChatPanel(
                                                 )
                                                 attachmentStatus = "Per consultare il meteo in tempo reale, collega prima il backend gratuito nelle Impostazioni."
                                             }
+                                        } else if (ChatResearchIntent.requiresNews(request)) {
+                                            val topic = ChatResearchIntent.newsQuery(request).orEmpty()
+                                            if (onlineConfigured) {
+                                                try {
+                                                    val articles = OnlineResearchClient.searchNews(
+                                                        OnlineConnectionConfig(pairedEndpoint, backendToken),
+                                                        topic
+                                                    )
+                                                    messagesWithHistory = ChatResearchIntent.appendResearchContext(
+                                                        messagesWithHistory,
+                                                        articles,
+                                                        failure = if (articles.isEmpty()) "GDELT non ha restituito articoli recenti per questo argomento" else null
+                                                    )
+                                                    attachmentStatus = if (articles.isEmpty()) {
+                                                        "Ricerca notizie completata: nessun articolo recente trovato per $topic."
+                                                    } else {
+                                                        "Notizie recenti su $topic: ${articles.size} articoli aggiunti alla chat. Fonte: GDELT Project."
+                                                    }
+                                                } catch (newsFailure: Exception) {
+                                                    if (newsFailure is CancellationException) throw newsFailure
+                                                    messagesWithHistory = ChatResearchIntent.appendResearchContext(
+                                                        messagesWithHistory,
+                                                        emptyList(),
+                                                        newsFailure.message ?: "servizio notizie non disponibile"
+                                                    )
+                                                    attachmentStatus = "Notizie aggiornate non disponibili; SuperIA segnalerà che non ha potuto verificarle."
+                                                }
+                                            } else {
+                                                messagesWithHistory = ChatResearchIntent.appendResearchContext(
+                                                    messagesWithHistory,
+                                                    emptyList(),
+                                                    "collega il dispositivo al backend gratuito SuperIA per consultare le notizie"
+                                                )
+                                                attachmentStatus = "Per consultare le notizie aggiornate, collega prima il backend gratuito nelle Impostazioni."
+                                            }
                                         } else if (ChatResearchIntent.requiresScholarlyResearch(request)) {
                                             if (onlineConfigured) {
                                                 try {
