@@ -506,6 +506,30 @@ fun AssistantChatPanel(
         }
     }
 
+    var pendingMarkdownExport by remember { mutableStateOf<String?>(null) }
+    val exportMarkdownPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/markdown")
+    ) { uri ->
+        val markdown = pendingMarkdownExport
+        pendingMarkdownExport = null
+        if (uri != null && markdown != null) {
+            scope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        val output = context.contentResolver.openOutputStream(uri)
+                            ?: error("Impossibile aprire il file di destinazione.")
+                        output.bufferedWriter(Charsets.UTF_8).use { it.write(markdown) }
+                    }
+                    exportStatus = "Documento Markdown salvato nella posizione scelta."
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    exportStatus = error.message ?: "Esportazione documento non riuscita."
+                }
+            }
+        }
+    }
+
     val exportConversationPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/plain")
     ) { uri ->
@@ -1339,6 +1363,19 @@ fun AssistantChatPanel(
                                             enabled = line.text.isNotBlank() && speechReady,
                                             onClick = { speakMessage(line.id, line.text) }
                                         ) { Text(if (speakingMessageId == line.id) "Ferma" else "Ascolta") }
+                                        TextButton(
+                                            enabled = line.text.isNotBlank() && !generating,
+                                            onClick = {
+                                                val title = ChatDocumentExport.suggestedFileName(
+                                                    activeWorkspace?.title ?: "documento-superia"
+                                                )
+                                                pendingMarkdownExport = ChatDocumentExport.toMarkdown(
+                                                    activeWorkspace?.title ?: "Documento creato con SuperIA",
+                                                    line.text
+                                                )
+                                                exportMarkdownPicker.launch(title)
+                                            }
+                                        ) { Text("Salva .md") }
                                         TextButton(
                                             enabled = line.text.isNotBlank(),
                                             onClick = {
