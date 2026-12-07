@@ -47,3 +47,15 @@ Il flusso attuale è limitato ai repository pubblici. Non richiede accesso ai re
 - Creare branch di lavoro separati; non modificare main automaticamente.
 - Richiedere conferma prima di scrivere file, avviare workflow, pubblicare release, fare merge o deploy.
 - Mostrare errori HTTP, permessi mancanti e rate limit senza simulare successi.
+
+
+## Flusso dalla chat
+
+Le risposte del project builder possono includere blocchi file espliciti:
+- riga `@@@FILE: percorso/relativo@@@`;
+- contenuto completo;
+- riga `@@@END_FILE@@@`.
+
+Nel menu del messaggio dell'assistente compare **Prepara modifiche GitHub** quando sono presenti blocchi riconosciuti. SuperIA mostra un'anteprima, controlla percorsi, dimensioni e nomi di file sensibili, quindi richiede conferma prima di creare un branch `feature/superia-…` e salvare i file. Ogni file produce un commit separato; in caso di errore viene indicato quanti file sono stati salvati e il branch resta disponibile per il recupero. Il branch principale non viene aggiornato.
+
+Dopo il salvataggio, l'utente può chiedere esplicitamente l'avvio di `android-stable-apk.yml`. Il workflow ora supporta `workflow_dispatch` nel branch di sviluppo. Per poterlo avviare dall'app, il workflow con questo trigger deve essere presente anche sul branch predefinito del repository, secondo i requisiti GitHub. La PR di SuperIA resta draft e non viene unita automaticamente.
