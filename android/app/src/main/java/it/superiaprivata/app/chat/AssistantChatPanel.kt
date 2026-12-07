@@ -220,6 +220,7 @@ fun AssistantChatPanel(
     var backendEndpoint by remember { mutableStateOf(savedConnection.endpoint) }
     var pairedEndpoint by remember { mutableStateOf(savedConnection.endpoint) }
     var backendToken by remember { mutableStateOf(savedConnection.token) }
+    var pairedDeviceId by remember { mutableStateOf(savedConnection.deviceId) }
     var pairingCode by rememberSaveable { mutableStateOf("") }
     var connectionStatus by remember {
         mutableStateOf(
@@ -1025,6 +1026,7 @@ fun AssistantChatPanel(
                                     connectionStore.save(OnlineConnectionConfig(backendEndpoint.trim(), paired.accessToken, paired.deviceId))
                                     pairedEndpoint = backendEndpoint.trim()
                                     backendToken = paired.accessToken
+                                    pairedDeviceId = paired.deviceId
                                     pairingCode = ""
                                     connectionStatus = "Dispositivo associato (ID ${paired.deviceId}). Token individuale salvato cifrato; scadenza tra 90 giorni."
                                     generationError = null
@@ -1064,7 +1066,7 @@ fun AssistantChatPanel(
                                 connectionStatus = "Rinnovo sicuro del token in corso…"
                                 try {
                                     val rotated = OnlineAssistantClient.rotate(
-                                        OnlineConnectionConfig(pairedEndpoint, backendToken, savedConnection.deviceId)
+                                        OnlineConnectionConfig(pairedEndpoint, backendToken, pairedDeviceId)
                                     )
                                     val updated = OnlineConnectionConfig(pairedEndpoint, rotated.accessToken, rotated.deviceId)
                                     connectionStore.save(updated)
@@ -1091,6 +1093,7 @@ fun AssistantChatPanel(
                                     connectionStore.clear()
                                     backendToken = ""
                                     pairedEndpoint = ""
+                                    pairedDeviceId = ""
                                     connectionStatus = "Dispositivo revocato sul server e disconnesso."
                                 } catch (error: Exception) {
                                     connectionStatus = error.message ?: "Revoca non riuscita; credenziali locali conservate."
@@ -1103,7 +1106,10 @@ fun AssistantChatPanel(
                 }
             }
             Text(connectionStatus, style = MaterialTheme.typography.bodySmall)
-            OpenRouterConnectionPanel(callbackStatus = openRouterCallbackStatus)
+            OpenRouterConnectionPanel(
+                config = OnlineConnectionConfig(pairedEndpoint, backendToken, pairedDeviceId),
+                callbackStatus = openRouterCallbackStatus
+            )
             Text(
                 "La chiave viene conservata cifrata con Android Keystore. Usa soltanto un backend HTTPS fidato. Non inserire qui le chiavi dei fornitori IA: sono segreti che devono restare sul server.",
                 style = MaterialTheme.typography.bodySmall
