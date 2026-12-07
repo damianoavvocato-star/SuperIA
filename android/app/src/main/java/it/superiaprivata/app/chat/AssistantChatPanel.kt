@@ -1583,18 +1583,26 @@ fun AssistantChatPanel(
                                                         OnlineConnectionConfig(pairedEndpoint, backendToken),
                                                         request
                                                     )
-                                                    val crossref = runCatching {
+                                                    val crossref = try {
                                                         OnlineResearchClient.searchCrossref(
                                                             OnlineConnectionConfig(pairedEndpoint, backendToken),
                                                             request
                                                         )
-                                                    }.getOrDefault(emptyList())
-                                                    val arxiv = runCatching {
+                                                    } catch (error: CancellationException) {
+                                                        throw error
+                                                    } catch (_: Exception) {
+                                                        emptyList()
+                                                    }
+                                                    val arxiv = try {
                                                         OnlineResearchClient.searchArxiv(
                                                             OnlineConnectionConfig(pairedEndpoint, backendToken),
                                                             request
                                                         )
-                                                    }.getOrDefault(emptyList())
+                                                    } catch (error: CancellationException) {
+                                                        throw error
+                                                    } catch (_: Exception) {
+                                                        emptyList()
+                                                    }
                                                     val formatted = ChatResearchContextFormatter.format(
                                                         scholarly = scholarly,
                                                         references = crossref,
