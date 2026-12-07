@@ -6,6 +6,14 @@ import org.junit.Test
 
 class ChatSpeechTextTest {
     @Test
+    fun recognizesItalianAndEnglishReadAloudCommands() {
+        assertTrue(ChatSpeechText.isReadAloudRequest("Leggi questo testo ad alta voce"))
+        assertTrue(ChatSpeechText.isReadAloudRequest("Puoi leggimi ad alta voce?"))
+        assertTrue(ChatSpeechText.isReadAloudRequest("Please read this aloud"))
+        assertTrue(!ChatSpeechText.isReadAloudRequest("Riassumi questo testo"))
+    }
+
+    @Test
     fun keepsShortItalianTextReadable() {
         assertEquals(
             listOf("Ciao, come stai?"),
