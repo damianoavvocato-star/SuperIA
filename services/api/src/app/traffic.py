@@ -8,6 +8,8 @@ import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from email.utils import parsedate_to_datetime
 from datetime import timezone
+import re
+import unicodedata
 from typing import Any
 
 import httpx
@@ -36,6 +38,23 @@ def _tag_text(element: ET.Element, *names: str) -> str:
             if value:
                 return value
     return ""
+
+
+def _normalize_search_text(value: str) -> str:
+    decomposed = unicodedata.normalize("NFKD", value.casefold())
+    without_marks = "".join(char for char in decomposed if not unicodedata.combining(char))
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", without_marks).split())
+
+
+def _contains_query(text: str, query: str) -> bool:
+    normalized_text = _normalize_search_text(text)
+    normalized_query = _normalize_search_text(query)
+    if not normalized_query:
+        return False
+    return re.search(
+        rf"(?<![a-z0-9]){re.escape(normalized_query)}(?![a-z0-9])",
+        normalized_text,
+    ) is not None
 
 
 def _safe_date(value: str) -> str:
@@ -102,7 +121,6 @@ class CcissTrafficClient:
             element for element in root.iter()
             if _local_name(element.tag) in {"item", "entry"}
         ]
-        needle = query.casefold()
         results: list[dict[str, str]] = []
         for item in items:
             title = _tag_text(item, "title")
@@ -119,7 +137,7 @@ class CcissTrafficClient:
             published = _tag_text(item, "pubDate", "published", "updated")
             if not title or not link.startswith("https://www.cciss.it/"):
                 continue
-            if needle not in f"{title} {description}".casefold():
+            if not _contains_query(f"{title} {description}", query):
                 continue
             results.append({
                 "title": title[:300],
