@@ -13,6 +13,8 @@ class AccessMode(StrEnum):
     WEB_APP_ONLY = "web_app_only"
     API_PAID_OR_PREPAID = "api_paid_or_prepaid"
     UNVERIFIED = "unverified"
+    LOCAL_API = "local_api"
+    DISCONTINUED = "discontinued"
 
 
 class Capability(StrEnum):
@@ -24,6 +26,12 @@ class Capability(StrEnum):
     SPEECH_TO_TEXT = "speech_to_text"
     MUSIC_GENERATION = "music_generation"
     SOCIAL_CONTENT = "social_content"
+    CHAT_COMPLETION = "chat_completion"
+    WEB_RESEARCH = "web_research"
+    DOCUMENT_CREATION = "document_creation"
+    KNOWLEDGE_MANAGEMENT = "knowledge_management"
+    NEWS_RESEARCH = "news_research"
+    STREAMING_VIDEO = "streaming_video"
 
 
 @dataclass(frozen=True)
@@ -54,6 +62,107 @@ class MediaProvider:
 
 
 _PROVIDERS = (
+    MediaProvider(
+        id="google_docs", name="Google Docs",
+        capabilities=frozenset({Capability.DOCUMENT_CREATION}),
+        access_mode=AccessMode.OFFICIAL_API, official_url="https://developers.google.com/workspace/docs/api",
+        free_web_tier=True,
+        notes="Official Docs API standard usage is available at no additional cost within quotas. Requires a Google Cloud project and OAuth authorization. Quota exhaustion returns rate-limit errors; do not enable paid Workspace/MCP tiers. This is a document service, not an AI model.",
+    ),
+    MediaProvider(
+        id="anytype", name="Anytype",
+        capabilities=frozenset({Capability.KNOWLEDGE_MANAGEMENT, Capability.DOCUMENT_CREATION}),
+        access_mode=AccessMode.LOCAL_API, official_url="https://developers.anytype.io/",
+        free_web_tier=True,
+        notes="Official local API runs alongside Anytype (default localhost:31009) and supports objects, chats and files. Pairing/API version support must be verified on the target Android device; not a hosted cloud API and not automatically available to SuperIA remotely.",
+    ),
+    MediaProvider(
+        id="perplexity", name="Perplexity",
+        capabilities=frozenset({Capability.WEB_RESEARCH}),
+        access_mode=AccessMode.WEB_APP_ONLY, official_url="https://www.perplexity.ai/",
+        free_web_tier=True,
+        notes="Free consumer plan supports basic web searches with citations and limited Pro/Research features. The developer API is a separate product and is not included as a free API entitlement. Use as an optional external research destination, not an automatic API route.",
+    ),
+    MediaProvider(
+        id="playground_ai", name="Playground AI",
+        capabilities=frozenset({Capability.IMAGE_GENERATION, Capability.IMAGE_EDITING}),
+        access_mode=AccessMode.WEB_APP_ONLY, official_url="https://playgroundai.com/design/pricing",
+        free_web_tier=True,
+        notes="Free web plan has limited image generation and monthly model credits. API access is currently restricted/request-based and not a generally available free API.",
+    ),
+    MediaProvider(
+        id="fotor", name="Fotor",
+        capabilities=frozenset({Capability.IMAGE_GENERATION, Capability.IMAGE_EDITING, Capability.VIDEO_GENERATION, Capability.VIDEO_EDITING}),
+        access_mode=AccessMode.API_PAID_OR_PREPAID, official_url="https://developers.fotor.com/",
+        free_web_tier=True,
+        notes="Official API offers a 50-token developer trial after registration; ongoing API calls consume tokens and top-ups are paid. Website free tools do not grant free API use. Excluded from automatic routing.",
+    ),
+    MediaProvider(
+        id="capcut", name="CapCut",
+        capabilities=frozenset({Capability.VIDEO_EDITING}),
+        access_mode=AccessMode.WEB_APP_ONLY, official_url="https://www.capcut.com/pricing",
+        free_web_tier=True,
+        notes="Free plan includes basic manual editing; advanced AI features/credits and Pro features are paid. No public official editing/render API was verified. Do not automate the website or use private endpoints.",
+    ),
+    MediaProvider(
+        id="anytype", name="Anytype",
+        capabilities=frozenset({Capability.KNOWLEDGE_MANAGEMENT, Capability.DOCUMENT_CREATION}),
+        access_mode=AccessMode.LOCAL_API, official_url="https://developers.anytype.io/",
+        free_web_tier=True,
+        notes="Official local API runs alongside Anytype (default localhost:31009) and supports objects, chats and files. Pairing/API version support must be verified on the target Android device; not a hosted cloud API.",
+    ),
+    MediaProvider(
+        id="pollar_news", name="Pollar",
+        capabilities=frozenset({Capability.NEWS_RESEARCH}),
+        access_mode=AccessMode.WEB_APP_ONLY, official_url="https://new.pollar.news/",
+        free_web_tier=True,
+        notes="Free European news-reading service with anonymous access to summaries, search and source links. It is not a general AI model; no official public API was verified. Keep as an optional news source only.",
+    ),
+    MediaProvider(
+        id="amazon_freevee", name="Amazon Freevee",
+        capabilities=frozenset({Capability.STREAMING_VIDEO}),
+        access_mode=AccessMode.DISCONTINUED, official_url="https://www.primevideo.com/",
+        free_web_tier=False,
+        notes="Standalone Freevee app/service was discontinued in August 2025 and its free content moved to Prime Video. Not an active integration target.",
+    ),
+    MediaProvider(
+        id="gemini_api", name="Google Gemini API",
+        capabilities=frozenset({Capability.CHAT_COMPLETION, Capability.IMAGE_GENERATION, Capability.SPEECH_TO_TEXT}),
+        access_mode=AccessMode.OFFICIAL_API, official_url="https://ai.google.dev/gemini-api/docs/pricing",
+        free_web_tier=True, api_zero_price_model="selected-free-tier-models",
+        api_zero_cost_verified=True,
+        notes="Official pricing offers selected models with free input/output tokens and limited quotas. Free-tier data may be used to improve Google products. Payment-method requirements and a guaranteed account-level hard stop must be verified before routing; never upgrade the project to paid billing automatically.",
+    ),
+    MediaProvider(
+        id="openrouter_free", name="OpenRouter Free Models",
+        capabilities=frozenset({Capability.CHAT_COMPLETION}),
+        access_mode=AccessMode.OFFICIAL_API, official_url="https://openrouter.ai/collections/free-models/",
+        free_web_tier=True, api_zero_price_model="model-id-suffix-:free",
+        api_zero_cost_verified=True, no_payment_method_verified=True, hard_stop_verified=True,
+        notes="Official Free plan lists $0 :free model variants, no payment options, and limits of 20 requests/minute and 50/day. Never use non-:free models or enable credit purchases. Data-policy review remains required before automatic routing.",
+    ),
+    MediaProvider(
+        id="mistral_api", name="Mistral API",
+        capabilities=frozenset({Capability.CHAT_COMPLETION, Capability.SPEECH_TO_TEXT}),
+        access_mode=AccessMode.OFFICIAL_API, official_url="https://mistral.ai/pricing/",
+        free_web_tier=True, api_zero_price_model="free-tier-eligible-models",
+        api_zero_cost_verified=True,
+        notes="Mistral documents a free experimentation tier on La Plateforme/Studio, but current model quotas, card requirement and hard-stop behavior need verification. Paid token-priced APIs are not allowed in automatic routing.",
+    ),
+    MediaProvider(
+        id="huggingface_inference", name="Hugging Face Inference Providers",
+        capabilities=frozenset({Capability.CHAT_COMPLETION, Capability.IMAGE_GENERATION, Capability.SPEECH_TO_TEXT}),
+        access_mode=AccessMode.OFFICIAL_API, official_url="https://huggingface.co/docs/inference-providers/pricing",
+        free_web_tier=True,
+        notes="Free accounts receive $0.10 monthly inference credits; extra usage requires purchasing credits/pay-as-you-go. Not a sustainable free provider and not eligible for automatic routing.",
+    ),
+    MediaProvider(
+        id="cerebras_inference", name="Cerebras Inference",
+        capabilities=frozenset({Capability.CHAT_COMPLETION}),
+        access_mode=AccessMode.API_PAID_OR_PREPAID, official_url="https://www.cerebras.ai/pricing",
+        free_web_tier=False,
+        notes="Developer trial credit requires a valid payment method and expires after 30 days; usage pauses when exhausted unless paid credits are purchased. Excluded by the no-card requirement.",
+    ),
     MediaProvider(
         id="google_flow", name="Google Flow",
         capabilities=frozenset({Capability.IMAGE_GENERATION, Capability.IMAGE_EDITING, Capability.VIDEO_GENERATION, Capability.VIDEO_EDITING}),
