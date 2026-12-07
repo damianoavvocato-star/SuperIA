@@ -40,4 +40,16 @@ class GitHubCodeChangeParserTest {
             GitHubCodeChangeParser.parse("fun main() = Unit")
         }
     }
+    @Test fun rejectsEnvironmentFilesAndMoreThanTwentyFiles() {
+        assertThrows(IllegalArgumentException::class.java) {
+            GitHubCodeChangeParser.parse("@@@FILE: .env@@@\\nTOKEN=hidden\\n@@@END_FILE@@@")
+        }
+        val tooManyFiles = (1..21).joinToString("\\n") { index ->
+            "@@@FILE: file$index.txt@@@\\ncontent\\n@@@END_FILE@@@"
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            GitHubCodeChangeParser.parse(tooManyFiles)
+        }
+    }
+
 }
