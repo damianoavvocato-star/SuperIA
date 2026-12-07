@@ -31,6 +31,7 @@ internal object ChatSpeechText {
             .replace(Regex("https?://\\S+"), " link ")
             .replace(Regex("(?m)^\\s{0,3}[-*+]\\s+"), "")
             .replace(Regex("[*_>#~|]"), " ")
+            .replace(Regex("\\s+([.,!?;:])"), "$1")
             .replace(Regex("\\s+"), " ")
             .trim()
         if (clean.isBlank()) return emptyList()
