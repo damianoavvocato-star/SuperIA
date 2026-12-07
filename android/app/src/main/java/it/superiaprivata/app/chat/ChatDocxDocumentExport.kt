@@ -32,7 +32,7 @@ object ChatDocxDocumentExport {
             BitmapFactory.decodeByteArray(image.bytes, 0, image.bytes.size, bounds)
             require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Immagine non valida: ${image.fileName}" }
             val extension = if (image.mimeType == "image/png") "png" else "jpg"
-            PreparedImage(index + 1, extension, image.bytes, bounds.outWidth, bounds.outHeight)
+            PreparedImage(index + 1, image.fileName, extension, image.bytes, bounds.outWidth, bounds.outHeight)
         }
         val safeTitle = xml(title.trim().ifBlank { "Documento creato con SuperIA" })
         val imageByName = preparedImages.associateBy { it.fileName }
@@ -135,7 +135,7 @@ object ChatDocxDocumentExport {
         }
 
     private data class PreparedImage(
-        val index: Int, val extension: String, val bytes: ByteArray, val width: Int, val height: Int
+        val index: Int, val fileName: String, val extension: String, val bytes: ByteArray, val width: Int, val height: Int
     )
 
     private fun imageParagraph(image: PreparedImage): String {
