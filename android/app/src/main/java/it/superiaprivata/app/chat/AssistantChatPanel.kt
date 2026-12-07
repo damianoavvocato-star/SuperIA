@@ -1549,7 +1549,41 @@ fun AssistantChatPanel(
                                     try {
                                         persistChatHistory(historyStore, messages)
                                         storageError = null
-                                        val messagesWithHistory = buildRequestMessages(contextHistory, request, workspaceDocumentContext)
+                                        var messagesWithHistory = buildRequestMessages(contextHistory, request, workspaceDocumentContext)
+                                        if (ChatResearchIntent.requiresWebResearch(request)) {
+                                            if (onlineConfigured) {
+                                                try {
+                                                    val sources = OnlineResearchClient.searchWeb(
+                                                        OnlineConnectionConfig(pairedEndpoint, backendToken),
+                                                        request
+                                                    )
+                                                    messagesWithHistory = ChatResearchIntent.appendResearchContext(
+                                                        messagesWithHistory,
+                                                        sources
+                                                    )
+                                                    attachmentStatus = if (sources.isEmpty()) {
+                                                        "Ricerca web completata: nessuna fonte utile trovata."
+                                                    } else {
+                                                        "Ricerca web completata: ${sources.size} fonti aggiunte al contesto della chat."
+                                                    }
+                                                } catch (researchFailure: Exception) {
+                                                    if (researchFailure is CancellationException) throw researchFailure
+                                                    messagesWithHistory = ChatResearchIntent.appendResearchContext(
+                                                        messagesWithHistory,
+                                                        emptyList(),
+                                                        researchFailure.message ?: "servizio non disponibile"
+                                                    )
+                                                    attachmentStatus = "Ricerca web non disponibile; SuperIA risponderà segnalando che non ha verificato fonti aggiornate."
+                                                }
+                                            } else {
+                                                messagesWithHistory = ChatResearchIntent.appendResearchContext(
+                                                    messagesWithHistory,
+                                                    emptyList(),
+                                                    "collega il dispositivo al backend gratuito SuperIA per consultare il web"
+                                                )
+                                                attachmentStatus = "Per consultare fonti aggiornate, collega prima il backend gratuito nelle Impostazioni."
+                                            }
+                                        }
                                         val payloadPendingIndex = messages.indexOfFirst { it.id == userLine.id }
                                         if (payloadPendingIndex >= 0) {
                                             messages[payloadPendingIndex] = userLine.copy(requestMessages = messagesWithHistory)
