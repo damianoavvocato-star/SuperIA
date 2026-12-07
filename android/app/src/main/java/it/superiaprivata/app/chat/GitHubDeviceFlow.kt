@@ -54,7 +54,7 @@ object GitHubDeviceFlow {
 
     suspend fun requestDeviceCode(clientId: String): GitHubDeviceCode = withContext(Dispatchers.IO) {
         require(clientId.isNotBlank()) { "Inserisci il Client ID dell'app OAuth GitHub." }
-        parseDeviceCode(postForm(DEVICE_CODE_URL, mapOf("client_id" to clientId)))
+        parseDeviceCode(postForm(DEVICE_CODE_URL, mapOf("client_id" to clientId, "scope" to "public_repo workflow")))
     }
 
     suspend fun pollForAccessToken(
