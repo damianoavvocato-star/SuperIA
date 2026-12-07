@@ -1,7 +1,9 @@
 package it.superiaprivata.app.chat
 
 import android.content.ContentResolver
+import android.graphics.BitmapFactory
 import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
@@ -38,7 +40,8 @@ object ChatPdfDocumentExport {
         resolver: ContentResolver,
         uri: Uri,
         title: String,
-        markdown: String
+        markdown: String,
+        images: List<ChatDocumentImage> = emptyList()
     ) = withContext(Dispatchers.IO) {
         require(markdown.isNotBlank()) { "Il documento non contiene testo." }
         val document = PdfDocument()
@@ -120,6 +123,38 @@ object ChatPdfDocumentExport {
                 if (y + lineHeight > PAGE_HEIGHT - BOTTOM) nextPage()
                 if (text.isNotEmpty()) page.canvas.drawText(text, LEFT, y, paint)
                 y += lineHeight
+            }
+            images.take(10).forEachIndexed { index, image ->
+                require(image.mimeType == "image/jpeg" || image.mimeType == "image/png") {
+                    "Formato immagine non supportato: ${image.mimeType}"
+                }
+                require(image.bytes.isNotEmpty() && image.bytes.size <= 12 * 1024 * 1024) {
+                    "Immagine troppo grande o vuota: ${image.fileName}"
+                }
+                val bitmap = BitmapFactory.decodeByteArray(image.bytes, 0, image.bytes.size)
+                    ?: error("Impossibile decodificare l'immagine: ${image.fileName}")
+                try {
+                    val maxImageHeight = PAGE_HEIGHT - TOP - BOTTOM - 30f
+                    val scale = minOf(
+                        contentWidth / bitmap.width.toFloat(),
+                        maxImageHeight / bitmap.height.toFloat(),
+                        1f
+                    )
+                    val drawWidth = bitmap.width * scale
+                    val drawHeight = bitmap.height * scale
+                    if (y + drawHeight + 20f > PAGE_HEIGHT - BOTTOM) nextPage()
+                    val imagePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                    page.canvas.drawBitmap(
+                        bitmap,
+                        null,
+                        RectF(LEFT, y, LEFT + drawWidth, y + drawHeight),
+                        imagePaint
+                    )
+                    y += drawHeight + 20f
+                    if (index < images.take(10).lastIndex) y += 8f
+                } finally {
+                    bitmap.recycle()
+                }
             }
             finishPage()
             val output = resolver.openOutputStream(uri) ?: error("Impossibile aprire il file PDF.")
