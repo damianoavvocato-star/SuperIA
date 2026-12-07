@@ -121,6 +121,42 @@ fun AssistantChatPanel(
             speechEngine.shutdown()
         }
     }
+
+    fun speakMessage(messageId: String, markdown: String) {
+        if (speakingMessageId == messageId) {
+            speechEngine.stop()
+            speakingMessageId = null
+            return
+        }
+        if (!speechReady) {
+            speechError = "Motore vocale Android non ancora pronto."
+            return
+        }
+        speechEngine.stop()
+        speechError = null
+        val languageStatus = speechEngine.setLanguage(Locale.forLanguageTag("it-IT"))
+        if (languageStatus == TextToSpeech.LANG_MISSING_DATA ||
+            languageStatus == TextToSpeech.LANG_NOT_SUPPORTED) {
+            speechError = "Voce italiana non disponibile sul dispositivo. Installa una voce italiana nelle impostazioni Android."
+            return
+        }
+        speechEngine.setSpeechRate(1.0f)
+        val chunks = ChatSpeechText.chunks(markdown)
+        if (chunks.isEmpty()) {
+            speechError = "Questo messaggio non contiene testo leggibile."
+            return
+        }
+        for ((index, chunk) in chunks.withIndex()) {
+            val queueMode = if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+            val utteranceId = "superia-$messageId-${if (index == chunks.lastIndex) "last" else index}"
+            if (speechEngine.speak(chunk, queueMode, Bundle(), utteranceId) == TextToSpeech.ERROR) {
+                speechEngine.stop()
+                speechError = "Il motore vocale non è riuscito a leggere il messaggio."
+                return
+            }
+        }
+        speakingMessageId = messageId
+    }
     val migrationResult = remember(context) {
         runCatching { ChatWorkspaceMigration.migrate(context) }
     }
@@ -1189,6 +1225,9 @@ fun AssistantChatPanel(
                                         } else {
                                             OnlineAssistantClient.streamAnonymousHorde(retryMessages, onRetryDelta)
                                         }
+                                        if (ChatSpeechText.isReadAloudRequest(pendingLine.text) && assistantLine.text.isNotBlank()) {
+                                            speakMessage(assistantLine.id, assistantLine.text)
+                                        }
                                         val pendingIndex = messages.indexOfFirst { it.id == pendingLine.id }
                                         if (pendingIndex >= 0) messages[pendingIndex] = messages[pendingIndex].copy(pending = false, requestMessages = null)
                                         streamPersister.flush(messages.toList())
@@ -1249,42 +1288,7 @@ fun AssistantChatPanel(
                                     if (line.role == "assistant") {
                                         TextButton(
                                             enabled = line.text.isNotBlank() && speechReady,
-                                            onClick = {
-                                                if (speakingMessageId == line.id) {
-                                                    speechEngine.stop()
-                                                    speakingMessageId = null
-                                                } else {
-                                                    speechEngine.stop()
-                                                    speechError = null
-                                                    val languageStatus = speechEngine.setLanguage(Locale.forLanguageTag("it-IT"))
-                                                    if (languageStatus == TextToSpeech.LANG_MISSING_DATA ||
-                                                        languageStatus == TextToSpeech.LANG_NOT_SUPPORTED) {
-                                                        speechError = "Voce italiana non disponibile sul dispositivo. Installa una voce italiana nelle impostazioni Android."
-                                                    } else {
-                                                        speechEngine.setSpeechRate(1.0f)
-                                                        val chunks = ChatSpeechText.chunks(line.text)
-                                                        if (chunks.isEmpty()) {
-                                                            speechError = "Questo messaggio non contiene testo leggibile."
-                                                        } else {
-                                                            var failed = false
-                                                            for ((index, chunk) in chunks.withIndex()) {
-                                                                val queueMode = if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-                                                                val utteranceId = "superia-${line.id}-${if (index == chunks.lastIndex) "last" else index}"
-                                                                if (speechEngine.speak(chunk, queueMode, Bundle(), utteranceId) == TextToSpeech.ERROR) {
-                                                                    failed = true
-                                                                    break
-                                                                }
-                                                            }
-                                                            if (failed) {
-                                                                speechEngine.stop()
-                                                                speechError = "Il motore vocale non è riuscito a leggere il messaggio."
-                                                            } else {
-                                                                speakingMessageId = line.id
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
+                                            onClick = { speakMessage(line.id, line.text) }
                                         ) { Text(if (speakingMessageId == line.id) "Ferma" else "Ascolta") }
                                     }
                                 }
@@ -1523,6 +1527,9 @@ fun AssistantChatPanel(
                                         }
                                         if (onlineConfigured) OnlineAssistantClient.stream(OnlineConnectionConfig(pairedEndpoint, backendToken), messagesWithHistory, requestId = userLine.requestId ?: java.util.UUID.randomUUID().toString(), onDelta = onChatDelta)
                                         else OnlineAssistantClient.streamAnonymousHorde(messagesWithHistory, onChatDelta)
+                                        if (ChatSpeechText.isReadAloudRequest(request) && assistantLine.text.isNotBlank()) {
+                                            speakMessage(assistantLine.id, assistantLine.text)
+                                        }
                                         val pendingIndex = messages.indexOfFirst { it.id == userLine.id }
                                         if (pendingIndex >= 0) messages[pendingIndex] = userLine.copy(pending = false, requestMessages = null)
                                         streamPersister.flush(messages.toList())
