@@ -110,4 +110,12 @@ class ChatResearchIntentTest {
         assertEquals(null, ChatResearchIntent.weatherLocation("Che tempo fa?"))
         assertEquals(null, ChatResearchIntent.weatherLocation("Il clima mediterraneo è mite"))
     }
+    @Test fun newsRequestsExtractTopicAndAvoidGenericQuestions() {
+        assertEquals("elezioni italiane", ChatResearchIntent.newsQuery("Ultime notizie su elezioni italiane?"))
+        assertEquals("tecnologia", ChatResearchIntent.newsQuery("notizie di oggi su tecnologia"))
+        assertEquals("climate change", ChatResearchIntent.newsQuery("latest news about climate change"))
+        assertEquals(null, ChatResearchIntent.newsQuery("Quali sono le notizie più importanti?"))
+        assertEquals(false, ChatResearchIntent.requiresNews("Spiegami come funziona il giornalismo"))
+    }
+
 }
