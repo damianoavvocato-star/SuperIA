@@ -250,6 +250,9 @@ fun AssistantChatPanel(
     var exportStatus by remember { mutableStateOf<String?>(null) }
     var generationError by remember { mutableStateOf<String?>(null) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(openRouterCallbackStatus) {
+        if (openRouterCallbackStatus != null) showSettings = true
+    }
     var showMainMenu by remember { mutableStateOf(false) }
     var showWorkspaceActions by rememberSaveable { mutableStateOf(false) }
     var showResearchTools by rememberSaveable { mutableStateOf(false) }
