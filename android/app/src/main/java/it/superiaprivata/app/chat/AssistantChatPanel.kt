@@ -1476,7 +1476,6 @@ fun AssistantChatPanel(
                                                     }
                                                 }
                                             }
-                                            }
                                         ) { Text("Salva PDF") }
                                         TextButton(
                                             enabled = line.text.isNotBlank() && !generating,
@@ -1502,7 +1501,6 @@ fun AssistantChatPanel(
                                                         exportStatus = error.message ?: "Preparazione immagini per DOCX non riuscita."
                                                     }
                                                 }
-                                            }
                                             }
                                         ) { Text("Salva DOCX") }
                                         TextButton(
