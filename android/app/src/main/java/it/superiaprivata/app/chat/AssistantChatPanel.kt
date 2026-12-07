@@ -2,6 +2,7 @@ package it.superiaprivata.app.chat
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Intent
 import android.net.Uri
 import android.os.SystemClock
 import android.os.Bundle
@@ -1312,6 +1313,23 @@ fun AssistantChatPanel(
                                             enabled = line.text.isNotBlank() && speechReady,
                                             onClick = { speakMessage(line.id, line.text) }
                                         ) { Text(if (speakingMessageId == line.id) "Ferma" else "Ascolta") }
+                                        TextButton(
+                                            enabled = line.text.isNotBlank(),
+                                            onClick = {
+                                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                                    type = "text/plain"
+                                                    putExtra(Intent.EXTRA_SUBJECT, "Documento creato con SuperIA")
+                                                    putExtra(Intent.EXTRA_TEXT, line.text)
+                                                }
+                                                runCatching {
+                                                    context.startActivity(
+                                                        Intent.createChooser(shareIntent, "Invia a Google Docs")
+                                                    )
+                                                }.onFailure {
+                                                    Toast.makeText(context, "Nessuna app compatibile per condividere il testo", Toast.LENGTH_SHORT).show()
+                                                }
+                                            }
+                                        ) { Text("Docs") }
                                     }
                                 }
                                 val expanded = remember(line.id) { mutableStateOf(false) }
