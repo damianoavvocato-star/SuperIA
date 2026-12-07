@@ -92,14 +92,11 @@ class ChatResearchIntentTest {
         )
         assertTrue(result.any { it.content.contains("non è riuscita") })
     }
-}
-
-
-@Test
-fun weatherQuestionsExtractTheNamedLocation() {
-    assertEquals("Mazara del Vallo", ChatResearchIntent.weatherLocation("Che tempo fa a Mazara del Vallo?"))
-    assertEquals("Roma", ChatResearchIntent.weatherLocation("meteo a Roma"))
-    assertEquals("Monterosso al Mare", ChatResearchIntent.weatherLocation("Previsioni meteo a Monterosso al Mare!"))
-    assertEquals(null, ChatResearchIntent.weatherLocation("Che tempo fa?"))
-    assertEquals(null, ChatResearchIntent.weatherLocation("Il clima mediterraneo è mite"))
+    @Test fun weatherQuestionsExtractTheNamedLocation() {
+        assertEquals("Mazara del Vallo", ChatResearchIntent.weatherLocation("Che tempo fa a Mazara del Vallo?"))
+        assertEquals("Roma", ChatResearchIntent.weatherLocation("meteo a Roma"))
+        assertEquals("Monterosso al Mare", ChatResearchIntent.weatherLocation("Previsioni meteo a Monterosso al Mare!"))
+        assertEquals(null, ChatResearchIntent.weatherLocation("Che tempo fa?"))
+        assertEquals(null, ChatResearchIntent.weatherLocation("Il clima mediterraneo è mite"))
+    }
 }
