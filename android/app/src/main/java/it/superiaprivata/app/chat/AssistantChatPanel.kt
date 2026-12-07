@@ -951,7 +951,12 @@ fun AssistantChatPanel(
             val visibleWorkspaces = workspaces.filter { workspace ->
                 workspace.archived == showArchivedWorkspaces &&
                     if (activeParentProjectId != null) {
-                        workspace.id == activeParentProjectId || validParentProjectId(workspace.id) == activeParentProjectId
+                        // Keep the full project list visible while showing chats belonging
+                        // to the currently selected project. Creating/opening a project must
+                        // never hide the other projects from the workspace switcher.
+                        workspace.kind == ChatWorkspace.Kind.PROJECT ||
+                            validParentProjectId(workspace.id) == activeParentProjectId ||
+                            validParentProjectId(workspace.id) == null
                     } else {
                         validParentProjectId(workspace.id) == null
                     }
