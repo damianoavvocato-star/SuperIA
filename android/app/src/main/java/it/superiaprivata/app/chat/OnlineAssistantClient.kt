@@ -1126,7 +1126,7 @@ object OnlineResearchClient {
             val response = post(
                 config,
                 "/api/v1/traffic/cciss",
-                JSONObject().put("query", query.trim()).put("max_results", 20)
+                JSONObject().put("query", query.trim()).put("max_results", 5)
             )
             val results = response.optJSONArray("results") ?: JSONArray()
             val coverage = response.optString("coverage_note").take(1000)
