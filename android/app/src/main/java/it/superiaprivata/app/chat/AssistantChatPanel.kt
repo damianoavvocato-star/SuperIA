@@ -90,6 +90,7 @@ fun AssistantChatPanel(
     val scope = rememberCoroutineScope()
     var speechReady by remember { mutableStateOf(false) }
     var speakingMessageId by remember { mutableStateOf<Long?>(null) }
+    var pendingSpeech by remember { mutableStateOf<Pair<Long, String>?>(null) }
     var speechError by remember { mutableStateOf<String?>(null) }
     val speechEngine = remember(context) {
         TextToSpeech(context.applicationContext) { status ->
@@ -157,6 +158,15 @@ fun AssistantChatPanel(
         }
         speakingMessageId = messageId
     }
+
+    LaunchedEffect(speechReady, pendingSpeech) {
+        val queued = pendingSpeech
+        if (speechReady && queued != null) {
+            pendingSpeech = null
+            speakMessage(queued.first, queued.second)
+        }
+    }
+
     val migrationResult = remember(context) {
         runCatching { ChatWorkspaceMigration.migrate(context) }
     }
@@ -1226,7 +1236,7 @@ fun AssistantChatPanel(
                                             OnlineAssistantClient.streamAnonymousHorde(retryMessages, onRetryDelta)
                                         }
                                         if (ChatSpeechText.isReadAloudRequest(pendingLine.text) && assistantLine.text.isNotBlank()) {
-                                            speakMessage(assistantLine.id, assistantLine.text)
+                                            pendingSpeech = assistantLine.id to assistantLine.text
                                         }
                                         val pendingIndex = messages.indexOfFirst { it.id == pendingLine.id }
                                         if (pendingIndex >= 0) messages[pendingIndex] = messages[pendingIndex].copy(pending = false, requestMessages = null)
@@ -1528,7 +1538,7 @@ fun AssistantChatPanel(
                                         if (onlineConfigured) OnlineAssistantClient.stream(OnlineConnectionConfig(pairedEndpoint, backendToken), messagesWithHistory, requestId = userLine.requestId ?: java.util.UUID.randomUUID().toString(), onDelta = onChatDelta)
                                         else OnlineAssistantClient.streamAnonymousHorde(messagesWithHistory, onChatDelta)
                                         if (ChatSpeechText.isReadAloudRequest(request) && assistantLine.text.isNotBlank()) {
-                                            speakMessage(assistantLine.id, assistantLine.text)
+                                            pendingSpeech = assistantLine.id to assistantLine.text
                                         }
                                         val pendingIndex = messages.indexOfFirst { it.id == userLine.id }
                                         if (pendingIndex >= 0) messages[pendingIndex] = userLine.copy(pending = false, requestMessages = null)
