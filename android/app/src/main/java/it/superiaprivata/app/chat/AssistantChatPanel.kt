@@ -89,7 +89,7 @@ fun AssistantChatPanel(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var speechReady by remember { mutableStateOf(false) }
-    var speakingMessageId by remember { mutableStateOf<String?>(null) }
+    var speakingMessageId by remember { mutableStateOf<Long?>(null) }
     var speechError by remember { mutableStateOf<String?>(null) }
     val speechEngine = remember(context) {
         TextToSpeech(context.applicationContext) { status ->
@@ -122,7 +122,7 @@ fun AssistantChatPanel(
         }
     }
 
-    fun speakMessage(messageId: String, markdown: String) {
+    fun speakMessage(messageId: Long, markdown: String) {
         if (speakingMessageId == messageId) {
             speechEngine.stop()
             speakingMessageId = null
