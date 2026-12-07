@@ -40,6 +40,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -1422,110 +1423,77 @@ fun AssistantChatPanel(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
+                                var showMessageActions by remember(line.id) { mutableStateOf(false) }
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                                 ) {
-                                    Text(
-                                        if (line.role == "assistant") "SuperIA" else "Tu",
-                                        style = MaterialTheme.typography.labelMedium
-                                    )
-                                    TextButton(
-                                        enabled = line.text.isNotBlank(),
-                                        onClick = {
-                                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                            clipboard.setPrimaryClip(ClipData.newPlainText("Messaggio SuperIA", line.text))
-                                            Toast.makeText(context, "Messaggio copiato", Toast.LENGTH_SHORT).show()
+                                    Text(if (line.role == "assistant") "SuperIA" else "Tu", style = MaterialTheme.typography.labelMedium)
+                                    Box {
+                                        IconButton(onClick = { showMessageActions = true }) {
+                                            Icon(Icons.Default.MoreVert, contentDescription = "Azioni messaggio")
                                         }
-                                    ) { Text("Copia") }
-                                    if (line.role == "assistant") {
-                                        TextButton(
-                                            enabled = line.text.isNotBlank() && speechReady,
-                                            onClick = { speakMessage(line.id, line.text) }
-                                        ) { Text(if (speakingMessageId == line.id) "Ferma" else "Ascolta") }
-                                        TextButton(
-                                            enabled = line.text.isNotBlank() && !generating,
-                                            onClick = {
-                                                val title = ChatDocumentExport.suggestedFileName(
-                                                    activeWorkspace?.title ?: "documento-superia"
-                                                )
-                                                pendingMarkdownExport = ChatDocumentExport.toMarkdown(
-                                                    activeWorkspace?.title ?: "Documento creato con SuperIA",
-                                                    line.text
-                                                )
-                                                exportMarkdownPicker.launch(title)
-                                            }
-                                        ) { Text("Salva .md") }
-                                        TextButton(
-                                            enabled = line.text.isNotBlank() && !generating,
-                                            onClick = {
-                                                val title = activeWorkspace?.title ?: "Documento creato con SuperIA"
-                                                val markdown = ChatDocumentExport.toMarkdown(title, line.text)
-                                                scope.launch {
-                                                    try {
-                                                        attachmentStatus = "Preparazione delle immagini allegate per PDF…"
-                                                        val images = loadChatDocumentImages(context, selectedWorkspaceId, mediaAssets)
-                                                        pendingPdfExport = Triple(title, markdown, images)
-                                                        exportPdfPicker.launch(
-                                                            ChatDocumentExport.suggestedFileName(title).removeSuffix(".md") + ".pdf"
-                                                        )
-                                                        attachmentStatus = if (images.isEmpty()) {
-                                                            "Nessuna immagine PNG/JPEG pronta da inserire nel PDF."
-                                                        } else {
-                                                            "${images.size} immagini della chat verranno inserite nel PDF."
-                                                        }
-                                                    } catch (error: CancellationException) {
-                                                        throw error
-                                                    } catch (error: Exception) {
-                                                        exportStatus = error.message ?: "Preparazione immagini per PDF non riuscita."
+                                        DropdownMenu(expanded = showMessageActions, onDismissRequest = { showMessageActions = false }) {
+                                            DropdownMenuItem(text = { Text("Copia") }, enabled = line.text.isNotBlank(), onClick = {
+                                                showMessageActions = false
+                                                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                                clipboard.setPrimaryClip(ClipData.newPlainText("Messaggio SuperIA", line.text))
+                                                Toast.makeText(context, "Messaggio copiato", Toast.LENGTH_SHORT).show()
+                                            })
+                                            if (line.role == "assistant") {
+                                                DropdownMenuItem(text = { Text(if (speakingMessageId == line.id) "Ferma lettura" else "Ascolta") }, enabled = line.text.isNotBlank() && speechReady, onClick = {
+                                                    showMessageActions = false
+                                                    speakMessage(line.id, line.text)
+                                                })
+                                                DropdownMenuItem(text = { Text("Salva Markdown") }, enabled = line.text.isNotBlank() && !generating, onClick = {
+                                                    showMessageActions = false
+                                                    val title = ChatDocumentExport.suggestedFileName(activeWorkspace?.title ?: "documento-superia")
+                                                    pendingMarkdownExport = ChatDocumentExport.toMarkdown(activeWorkspace?.title ?: "Documento creato con SuperIA", line.text)
+                                                    exportMarkdownPicker.launch(title)
+                                                })
+                                                DropdownMenuItem(text = { Text("Salva PDF") }, enabled = line.text.isNotBlank() && !generating, onClick = {
+                                                    showMessageActions = false
+                                                    val title = activeWorkspace?.title ?: "Documento creato con SuperIA"
+                                                    val markdown = ChatDocumentExport.toMarkdown(title, line.text)
+                                                    scope.launch {
+                                                        try {
+                                                            attachmentStatus = "Preparazione delle immagini allegate per PDF…"
+                                                            val images = loadChatDocumentImages(context, selectedWorkspaceId, mediaAssets)
+                                                            pendingPdfExport = Triple(title, markdown, images)
+                                                            exportPdfPicker.launch(ChatDocumentExport.suggestedFileName(title).removeSuffix(".md") + ".pdf")
+                                                            attachmentStatus = if (images.isEmpty()) "Nessuna immagine PNG/JPEG pronta da inserire nel PDF." else "${images.size} immagini della chat verranno inserite nel PDF."
+                                                        } catch (error: CancellationException) { throw error }
+                                                        catch (error: Exception) { exportStatus = error.message ?: "Preparazione immagini per PDF non riuscita." }
                                                     }
-                                                }
-                                            }
-                                        ) { Text("Salva PDF") }
-                                        TextButton(
-                                            enabled = line.text.isNotBlank() && !generating,
-                                            onClick = {
-                                                val title = activeWorkspace?.title ?: "Documento creato con SuperIA"
-                                                val markdown = ChatDocumentExport.toMarkdown(title, line.text)
-                                                scope.launch {
-                                                    try {
-                                                        attachmentStatus = "Preparazione delle immagini allegate per Word…"
-                                                        val images = loadChatDocumentImages(context, selectedWorkspaceId, mediaAssets)
-                                                        pendingDocxExport = Triple(title, markdown, images)
-                                                        exportDocxPicker.launch(
-                                                            ChatDocumentExport.suggestedFileName(title).removeSuffix(".md") + ".docx"
-                                                        )
-                                                        attachmentStatus = if (images.isEmpty()) {
-                                                            "Nessuna immagine PNG/JPEG pronta da inserire nel documento Word."
-                                                        } else {
-                                                            "${images.size} immagini della chat verranno inserite nel documento Word."
-                                                        }
-                                                    } catch (error: CancellationException) {
-                                                        throw error
-                                                    } catch (error: Exception) {
-                                                        exportStatus = error.message ?: "Preparazione immagini per DOCX non riuscita."
+                                                })
+                                                DropdownMenuItem(text = { Text("Salva DOCX") }, enabled = line.text.isNotBlank() && !generating, onClick = {
+                                                    showMessageActions = false
+                                                    val title = activeWorkspace?.title ?: "Documento creato con SuperIA"
+                                                    val markdown = ChatDocumentExport.toMarkdown(title, line.text)
+                                                    scope.launch {
+                                                        try {
+                                                            attachmentStatus = "Preparazione delle immagini allegate per Word…"
+                                                            val images = loadChatDocumentImages(context, selectedWorkspaceId, mediaAssets)
+                                                            pendingDocxExport = Triple(title, markdown, images)
+                                                            exportDocxPicker.launch(ChatDocumentExport.suggestedFileName(title).removeSuffix(".md") + ".docx")
+                                                            attachmentStatus = if (images.isEmpty()) "Nessuna immagine PNG/JPEG pronta da inserire nel documento Word." else "${images.size} immagini della chat verranno inserite nel documento Word."
+                                                        } catch (error: CancellationException) { throw error }
+                                                        catch (error: Exception) { exportStatus = error.message ?: "Preparazione immagini per DOCX non riuscita." }
                                                     }
-                                                }
+                                                })
+                                                DropdownMenuItem(text = { Text("Condividi / Google Docs") }, enabled = line.text.isNotBlank(), onClick = {
+                                                    showMessageActions = false
+                                                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                                        type = "text/plain"
+                                                        putExtra(Intent.EXTRA_SUBJECT, "Documento creato con SuperIA")
+                                                        putExtra(Intent.EXTRA_TEXT, line.text)
+                                                    }
+                                                    runCatching { context.startActivity(Intent.createChooser(shareIntent, "Condividi con")) }
+                                                        .onFailure { Toast.makeText(context, "Nessuna app compatibile per condividere il testo", Toast.LENGTH_SHORT).show() }
+                                                })
                                             }
-                                        ) { Text("Salva DOCX") }
-                                        TextButton(
-                                            enabled = line.text.isNotBlank(),
-                                            onClick = {
-                                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                                    type = "text/plain"
-                                                    putExtra(Intent.EXTRA_SUBJECT, "Documento creato con SuperIA")
-                                                    putExtra(Intent.EXTRA_TEXT, line.text)
-                                                }
-                                                runCatching {
-                                                    context.startActivity(
-                                                        Intent.createChooser(shareIntent, "Invia a Google Docs")
-                                                    )
-                                                }.onFailure {
-                                                    Toast.makeText(context, "Nessuna app compatibile per condividere il testo", Toast.LENGTH_SHORT).show()
-                                                }
-                                            }
-                                        ) { Text("Docs") }
+                                        }
                                     }
                                 }
                                 val expanded = remember(line.id) { mutableStateOf(false) }
@@ -1698,6 +1666,16 @@ fun AssistantChatPanel(
                     onClick = {
                         val request = draft.trim()
                         if (request.isNotEmpty()) {
+                            val currentWorkspace = activeWorkspace
+                            if (currentWorkspace != null && currentWorkspace.title in setOf("Nuovo progetto", "Nuova chat")) {
+                                val suggestedTitle = request.replace(Regex("\\s+"), " ").trim()
+                                    .trimEnd('.', '?', '!', ':', ';')
+                                    .let { title -> if (title.length > 48) title.take(45).trimEnd() + "…" else title }
+                                runCatching {
+                                    workspaceStore.rename(selectedWorkspaceId, suggestedTitle)
+                                    workspaces = workspaceStore.list(includeArchived = true)
+                                }.onFailure { storageError = it.message ?: "Titolo automatico non salvato." }
+                            }
                             val capability = ChatCapabilityRouter.route(request)
                             if (capability != ChatCapability.NONE) {
                                 val userLine = ChatLine(nextChatLineId(messages.map { it.id }, System.nanoTime()), request, "user")
