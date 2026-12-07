@@ -15,6 +15,6 @@ object ChatDocumentExport {
         val cleanTitle = title.trim().ifBlank { "Documento creato con SuperIA" }
         val body = assistantMarkdown.trim()
         require(body.isNotBlank()) { "Il documento non contiene testo." }
-        return "# $cleanTitle\\n\\n$body\\n"
+        return "# $cleanTitle\n\n$body\n"
     }
 }
