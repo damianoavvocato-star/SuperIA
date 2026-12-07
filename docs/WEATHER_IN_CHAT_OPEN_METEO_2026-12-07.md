@@ -27,7 +27,7 @@ Fonti ufficiali:
 ## Protezioni implementate
 
 - Endpoint backend richiede il token dispositivo SuperIA.
-- Limite locale: 4 richieste/minuto per dispositivo e 60/minuto globali.
+- Limiti locali: 4 richieste/minuto per dispositivo, 60/minuto globali e 4.000 ricerche meteo/giorno globali. Ogni ricerca esegue al massimo una richiesta geocoding e una previsione, mantenendo il consumo teorico sotto 8.000 chiamate/giorno, al di sotto del limite gratuito di 10.000.
 - Timeout di connessione e risposta, niente redirect, massimo 96 KiB per risposta upstream.
 - Nessuna API key, carta, account o fallback a provider a pagamento.
 - Nessuna localizzazione precisa automatica: la città viene ricavata dalla domanda dell'utente; se manca, la funzione non parte e l'assistente può chiedere la località.
