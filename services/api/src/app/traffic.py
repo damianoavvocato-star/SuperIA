@@ -1,0 +1,130 @@
+"""Official CCISS RSS traffic alerts adapter.
+
+The feed is a rolling selection of published alerts, not a complete live map.
+"""
+from __future__ import annotations
+
+import xml.etree.ElementTree as ET
+from collections.abc import Callable
+from email.utils import parsedate_to_datetime
+from datetime import timezone
+from typing import Any
+
+import httpx
+
+CCISS_RSS_ENDPOINT = "https://www.cciss.it/web/cciss/rss-feed"
+MAX_RESPONSE_BYTES = 512 * 1024
+
+
+class TrafficUnavailable(RuntimeError):
+    """The official traffic feed is temporarily unavailable."""
+
+
+class TrafficFeedInvalid(RuntimeError):
+    """The official traffic feed returned invalid data."""
+
+
+def _tag_text(element: ET.Element, name: str) -> str:
+    child = element.find(name)
+    return (child.text or "").strip() if child is not None else ""
+
+
+def _safe_date(value: str) -> str:
+    if not value:
+        return ""
+    try:
+        parsed = parsedate_to_datetime(value)
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed.isoformat()
+    except (TypeError, ValueError, OverflowError):
+        return value[:80]
+
+
+class CcissTrafficClient:
+    """Read the public official CCISS RSS feed without credentials."""
+
+    def __init__(
+        self,
+        *,
+        client_factory: Callable[..., httpx.AsyncClient] = httpx.AsyncClient,
+    ) -> None:
+        self.client_factory = client_factory
+
+    async def search(self, query: str, *, max_results: int = 20) -> dict[str, Any]:
+        query = query.strip()
+        if not 2 <= len(query) <= 150:
+            raise ValueError("Indica una strada o località da cercare (2–150 caratteri).")
+        if not 1 <= max_results <= 30:
+            raise ValueError("Sono consentite da 1 a 30 segnalazioni.")
+        try:
+            async with self.client_factory(
+                timeout=httpx.Timeout(12.0, connect=5.0),
+                follow_redirects=False,
+                headers={"Accept": "application/rss+xml, application/xml, text/xml"},
+            ) as client:
+                async with client.stream("GET", CCISS_RSS_ENDPOINT) as response:
+                    if response.status_code == 429:
+                        raise TrafficUnavailable("Il feed CCISS ha temporaneamente limitato le richieste.")
+                    if response.status_code != 200:
+                        raise TrafficUnavailable("Il feed ufficiale CCISS non è al momento raggiungibile.")
+                    content_type = response.headers.get("content-type", "").lower()
+                    if content_type and not any(t in content_type for t in ("xml", "rss", "text/plain")):
+                        raise TrafficFeedInvalid("Il feed CCISS non ha restituito un documento XML.")
+                    body = bytearray()
+                    async for chunk in response.aiter_bytes():
+                        body.extend(chunk)
+                        if len(body) > MAX_RESPONSE_BYTES:
+                            raise TrafficFeedInvalid("Il feed CCISS supera il limite di dimensione.")
+        except (TrafficUnavailable, TrafficFeedInvalid):
+            raise
+        except httpx.HTTPError as exc:
+            raise TrafficUnavailable("Non è stato possibile contattare il feed ufficiale CCISS.") from exc
+
+        try:
+            root = ET.fromstring(bytes(body))
+        except ET.ParseError as exc:
+            raise TrafficFeedInvalid("Il feed CCISS ha restituito XML non valido.") from exc
+
+        items = root.findall("./channel/item")
+        if not items:
+            items = root.findall(".//{*}entry")
+        needle = query.casefold()
+        results: list[dict[str, str]] = []
+        for item in items:
+            title = _tag_text(item, "title")
+            description = _tag_text(item, "description")
+            link = _tag_text(item, "link")
+            if not link:
+                link_element = item.find("link")
+                if link_element is not None:
+                    link = (link_element.attrib.get("href") or "").strip()
+            guid = _tag_text(item, "guid")
+            published = _tag_text(item, "pubDate") or _tag_text(item, "published") or _tag_text(item, "updated")
+            if not title or not link.startswith("https://www.cciss.it/"):
+                continue
+            if needle not in f"{title} {description}".casefold():
+                continue
+            results.append({
+                "title": title[:300],
+                "description": description[:1200],
+                "url": link[:2048],
+                "published_at": _safe_date(published),
+                "guid": guid[:300],
+                "source": "CCISS — Ministero delle Infrastrutture e dei Trasporti",
+            })
+            if len(results) >= max_results:
+                break
+
+        return {
+            "provider": "cciss_rss",
+            "query": query,
+            "feed_url": CCISS_RSS_ENDPOINT,
+            "attribution": "CCISS — Ministero delle Infrastrutture e dei Trasporti",
+            "coverage_note": (
+                "Sono le ultime segnalazioni pubblicate nel feed CCISS, che è una selezione e può includere "
+                "eventi programmati. Non è un elenco completo di tutti gli eventi attivi; l'assenza di risultati "
+                "non significa che la strada sia libera."
+            ),
+            "results": results,
+        }
