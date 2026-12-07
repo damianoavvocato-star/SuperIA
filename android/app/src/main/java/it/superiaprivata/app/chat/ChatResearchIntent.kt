@@ -36,6 +36,22 @@ object ChatResearchIntent {
 
     fun requiresWeather(request: String): Boolean = weatherLocation(request) != null
 
+    private val newsPrefixes = listOf(
+        "ultime notizie su ", "ultime notizie riguardo ", "notizie di oggi su ",
+        "notizie aggiornate su ", "notizie su ", "cerca notizie su ",
+        "news about ", "latest news about "
+    )
+
+    fun newsQuery(request: String): String? {
+        val normalized = request.lowercase().replace(Regex("\\s+"), " ").trim()
+        val prefix = newsPrefixes.firstOrNull(normalized::startsWith) ?: return null
+        val original = request.trim().replace(Regex("\\s+"), " ")
+        val query = original.drop(prefix.length).trim().trimEnd('?', '!', '.', ',')
+        return query.takeIf { it.length in 3..300 }
+    }
+
+    fun requiresNews(request: String): Boolean = newsQuery(request) != null
+
     private val scholarlyPhrases = listOf(
         "cerca studi scientifici", "ricerca scientifica", "ricerca studi",
         "articoli scientifici", "pubblicazioni scientifiche", "studi peer reviewed",
