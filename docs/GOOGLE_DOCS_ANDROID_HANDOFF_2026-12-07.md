@@ -4,6 +4,8 @@
 
 The private document archive now offers an **“Invia a Google Docs”** action for the currently selected extracted document.
 
+Assistant replies in the main chat also expose a compact **“Docs”** action, so the user can send generated text to the Android share chooser without leaving the chat.
+
 - Uses Android's standard `ACTION_SEND` intent with MIME type `text/plain`.
 - Transfers the selected document title and extracted text to the Android share chooser.
 - The user must explicitly select Google Docs (if installed) or another compatible destination.
