@@ -53,9 +53,14 @@ object ChatResearchIntent {
     fun requiresNews(request: String): Boolean = newsQuery(request) != null
 
     private val trafficPrefixes = listOf(
-        "traffico su ", "traffico sulla ", "situazione traffico su ",
-        "situazione del traffico su ", "viabilità su ", "incidenti su ",
-        "traffico a ", "traffic on ", "road traffic on "
+        "com'è il traffico sulla ", "com'è il traffico su ",
+        "come è il traffico sulla ", "come è il traffico su ",
+        "situazione del traffico sulla ", "situazione del traffico su ",
+        "situazione traffico sulla ", "situazione traffico su ",
+        "c'è traffico sulla ", "c'è traffico su ",
+        "traffico sull'", "traffico sull’", "traffico sulla ", "traffico su ",
+        "viabilità su ", "incidenti su ", "traffico a ",
+        "traffic on ", "road traffic on "
     )
 
     fun trafficQuery(request: String): String? {
