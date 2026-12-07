@@ -7,7 +7,7 @@ import java.util.zip.ZipInputStream
 
 class ChatDocxDocumentExportTest {
     @Test fun createsValidOpenXmlPackageWithTitleHeadingsAndParagraphs() {
-        val bytes = ChatDocxDocumentExport.createBytes("Relazione", "# Introduzione\\nTesto & dettagli")
+        val bytes = ChatDocxDocumentExport.createBytes("Relazione", "# Introduzione\nTesto & dettagli")
         val entries = mutableMapOf<String, String>()
         ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
             while (true) {
