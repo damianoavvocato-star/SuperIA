@@ -47,7 +47,7 @@ object ChatDocxDocumentExport {
                     index++
                     continue
                 }
-                val imageMarker = Regex("""!\\[([^\\]]*)]\\(attachment:([^)]+)\\)""").matchEntire(line)
+                val imageMarker = Regex("""!\[([^\]]*)]\(attachment:([^)]+)\)""").matchEntire(line)
                 if (imageMarker != null) {
                     val image = imageByName[imageMarker.groupValues[2]]
                     if (image != null) {
