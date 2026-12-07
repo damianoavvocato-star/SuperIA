@@ -83,6 +83,7 @@ fun AssistantChatPanel(
     documentContext: String? = null,
     documentContextWorkspaceId: String? = null,
     modifier: Modifier = Modifier,
+    openRouterCallbackStatus: String? = null,
     onWorkspaceChanged: (String) -> Unit = {},
     onWorkspaceDeleted: (String) -> Unit = {}
 ) {
@@ -1099,6 +1100,7 @@ fun AssistantChatPanel(
                 }
             }
             Text(connectionStatus, style = MaterialTheme.typography.bodySmall)
+            OpenRouterConnectionPanel(callbackStatus = openRouterCallbackStatus)
             Text(
                 "La chiave viene conservata cifrata con Android Keystore. Usa soltanto un backend HTTPS fidato. Non inserire qui le chiavi dei fornitori IA: sono segreti che devono restare sul server.",
                 style = MaterialTheme.typography.bodySmall
