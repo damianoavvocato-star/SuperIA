@@ -20,7 +20,7 @@ class ChatDocxImageExportInstrumentedTest {
         bitmap.recycle()
         val bytes = ChatDocxDocumentExport.createBytes(
             "Documento",
-            "Prima sezione\\n\\n![Foto](attachment:immagine-asset-42)\\n\\nDopo la foto",
+            "Prima sezione\n\n![Foto](attachment:immagine-asset-42)\n\nDopo la foto",
             listOf(ChatDocumentImage("immagine-asset-42", "image/png", png))
         )
         var xml = ""
