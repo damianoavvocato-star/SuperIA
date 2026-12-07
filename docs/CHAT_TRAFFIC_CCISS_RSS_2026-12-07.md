@@ -16,6 +16,7 @@ Il feed RSS è stato individuato come collegamento «Feed RSS ufficiale CCISS» 
 
 - Il backend interroga il feed una volta per richiesta e filtra gli item sul nome della strada/località indicata.
 - Il parser supporta RSS 2.0 e Atom con namespace XML, con titolo, descrizione/contenuto, link e data pubblicata.
+- Il filtro normalizza maiuscole, accenti e punteggiatura; usa corrispondenze con confini per evitare, ad esempio, che `A12` trovi erroneamente `A120`.
 - I test automatici usano feed RSS e Atom simulati; non effettuano chiamate live al provider.
 - Nessuna API key, account o carta di credito.
 - Massimo 30 segnalazioni per risposta; payload RSS limitato a 512 KiB; timeout e redirect disabilitati.
