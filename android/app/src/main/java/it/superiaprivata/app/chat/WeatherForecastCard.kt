@@ -18,11 +18,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import java.util.Locale
 import kotlin.math.max
-import kotlin.math.min
 
 data class WeatherHourlyPoint(
     val time: String,
@@ -103,6 +101,7 @@ fun WeatherForecastCard(data: WeatherForecastCardData, modifier: Modifier = Modi
                 if (values.size >= 2) {
                     val low = values.minOrNull() ?: 0.0
                     val high = values.maxOrNull() ?: low + 1.0
+                    val graphColor = MaterialTheme.colorScheme.primary
                     Canvas(Modifier.fillMaxWidth().height(58.dp)) {
                         val span = max(1.0, high - low)
                         val points = values.mapIndexed { index, value ->
@@ -113,7 +112,7 @@ fun WeatherForecastCard(data: WeatherForecastCardData, modifier: Modifier = Modi
                         }
                         for (index in 0 until points.lastIndex) {
                             drawLine(
-                                color = MaterialTheme.colorScheme.primary,
+                                color = graphColor,
                                 start = points[index],
                                 end = points[index + 1],
                                 strokeWidth = 3.dp.toPx(),
@@ -121,7 +120,7 @@ fun WeatherForecastCard(data: WeatherForecastCardData, modifier: Modifier = Modi
                             )
                         }
                         points.forEach { point ->
-                            drawCircle(MaterialTheme.colorScheme.primary, radius = 4.dp.toPx(), center = point)
+                            drawCircle(graphColor, radius = 4.dp.toPx(), center = point)
                         }
                     }
                 }
