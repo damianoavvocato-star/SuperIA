@@ -19,6 +19,8 @@ class ChatDocxDocumentExportTest {
         assertTrue(entries.containsKey("_rels/.rels"))
         assertTrue(entries.containsKey("word/document.xml"))
         assertTrue(entries.containsKey("word/styles.xml"))
+        assertTrue(entries.containsKey("word/_rels/document.xml.rels"))
+        assertTrue(entries.getValue("word/_rels/document.xml.rels").contains("styles.xml"))
         val document = entries.getValue("word/document.xml")
         assertTrue(document.contains("Relazione"))
         assertTrue(document.contains("Heading1"))
