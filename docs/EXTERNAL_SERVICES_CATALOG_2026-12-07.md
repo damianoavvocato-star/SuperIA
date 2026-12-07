@@ -7,7 +7,7 @@ This inventory is a screening record, not a claim that every service has been in
 | Service | What it is useful for | Access found | SuperIA decision |
 |---|---|---|---|
 | Amazon Freevee | Free ad-supported streaming | Standalone service/app discontinued in August 2025; content moved to Prime Video | Do not integrate Freevee as an active service |
-| Google Docs | Create, read and edit documents | Official Docs API standard usage has no additional charge within quotas; requires Google Cloud project and OAuth | Good candidate for a permission-based document connector; no paid quota tier |
+| Google Docs | Create, read and edit documents | Official Docs API standard usage has no additional charge within quotas; the current Italian limits page warns that quota increases/excess use may incur Google Cloud billing during 2026; requires Google Cloud project and OAuth | Good candidate for a permission-based document connector; no paid quota tier |
 | Perplexity | Web research with cited answers | Consumer Free plan offers basic searches and limited advanced searches; API is separate | Optional external research app; do not assume free API access |
 | Playground AI | Image generation and design | Free web tier has limited image generation; API access is restricted/request-based | Link-out only; not a free API integration |
 | Fotor | Image generation/editing, enhancement and some video tools | Official API has a small developer trial (50 tokens); ongoing calls consume paid tokens | Exclude from automatic routing; website free tier is separate |
