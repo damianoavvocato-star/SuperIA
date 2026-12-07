@@ -34,6 +34,7 @@ class MainActivity : ComponentActivity() {
                     color = MaterialTheme.colorScheme.background
                 ) {
                     AssistantChatPanel(
+                        openRouterCallbackStatus = openRouterCallbackStatus.value,
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(horizontal = 10.dp, vertical = 4.dp)
