@@ -20,9 +20,13 @@ object ChatResearchIntent {
     }
 
     private val weatherPrefixes = listOf(
-        "che tempo fa a ", "che tempo farà a ", "com'è il tempo a ", "come è il tempo a ",
-        "meteo a ", "previsioni meteo a ", "previsioni del tempo a ", "tempo a ",
-        "weather in ", "forecast for "
+        "che tempo fa a ", "che tempo fa ", "che tempo farà a ", "che tempo farà ",
+        "com'è il tempo a ", "come è il tempo a ", "com'e' il tempo a ",
+        "com'è il meteo a ", "come è il meteo a ", "com'e' il meteo a ",
+        "qual è il meteo a ", "qual e' il meteo a ", "meteo attuale a ",
+        "previsioni meteo per ", "previsioni meteo a ", "previsioni del tempo per ",
+        "previsioni del tempo a ", "meteo a ", "tempo a ",
+        "weather in ", "weather for ", "forecast for "
     )
 
     fun weatherLocation(request: String): String? {
