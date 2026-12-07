@@ -12,6 +12,7 @@ internal object ChatSpeechText {
         val normalized = request.lowercase(java.util.Locale.ROOT)
         return listOf(
             "leggi ad alta voce",
+            "leggi questo testo ad alta voce",
             "leggilo ad alta voce",
             "leggimi ad alta voce",
             "pronuncia ad alta voce",
