@@ -28,7 +28,9 @@ Fonti ufficiali:
 
 ## Blocco per il test su dispositivo
 
-L'app può chiamare questo endpoint soltanto dopo aver salvato una configurazione online valida (URL HTTPS del backend e token dispositivo). Prima di generare l'APK di prova meteo occorre provisionare un database PostgreSQL persistente, configurare il binding Cloudflare Hyperdrive, impostare i segreti di produzione, distribuire il Worker e verificare `/health`, il pairing e una richiesta meteo autenticata. Non usare l'endpoint locale CI come backend per il telefono.
+**Aggiornamento 7 dicembre 2026 — meteo Android senza backend:** la chat Android interroga direttamente le API pubbliche HTTPS di Open-Meteo (geocoding + forecast), senza token, account, chiave o backend SuperIA. Il lookup usa solo la località esplicitamente scritta nella domanda; non legge il GPS. La richiesta ha timeout, redirect disabilitati, risposta JSON limitata a 96 KiB e controlli su coordinate e tipo contenuto. La scheda meteo può quindi essere verificata sul telefono anche senza account Cloudflare/PostgreSQL. La licenza gratuita Open-Meteo è per uso privato/non commerciale e richiede attribuzione; prima di una distribuzione commerciale servirà una licenza commerciale.
+
+Il backend SuperIA resta invece necessario per chat online, pairing, traffico CCISS, ricerca e altre funzioni server. Per queste funzioni occorre ancora un backend HTTPS persistente, non un Worker locale di CI.
 
 ## Protezioni implementate
 
