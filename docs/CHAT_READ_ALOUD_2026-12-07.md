@@ -23,3 +23,15 @@ L'adapter Fish Audio resta una funzione backend separata e disabilitata fino all
 
 - ChatSpeechTextTest: rilevamento dei comandi di lettura in italiano/inglese, pulizia Markdown, segmentazione, gestione di token lunghi e input vuoto.
 - I test unitari non simulano un motore TTS reale né sostituiscono la prova sul dispositivo Android.
+
+## Verifica CI — 7 dicembre 2026
+
+Dopo la correzione della spaziatura prima della punteggiatura nella pulizia Markdown, tutti e cinque i workflow associati al commit `ca05752e01ba78b4412dbf46c6494d4a5c82f91c` sono terminati con esito positivo:
+
+- SuperIA Android tests
+- Android fast checks
+- SuperIA Android validation (no APK)
+- Backend tests
+- Cloudflare SuperIA API runtime tests
+
+Questi risultati confermano la compilazione/validazione automatica e i test previsti dalla CI. Non sostituiscono ancora la verifica della riproduzione vocale su un telefono Android reale.
