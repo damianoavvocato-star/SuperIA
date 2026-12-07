@@ -105,13 +105,6 @@ _PROVIDERS = (
         notes="Free plan includes basic manual editing; advanced AI features/credits and Pro features are paid. No public official editing/render API was verified. Do not automate the website or use private endpoints.",
     ),
     MediaProvider(
-        id="anytype", name="Anytype",
-        capabilities=frozenset({Capability.KNOWLEDGE_MANAGEMENT, Capability.DOCUMENT_CREATION}),
-        access_mode=AccessMode.LOCAL_API, official_url="https://developers.anytype.io/",
-        free_web_tier=True,
-        notes="Official local API runs alongside Anytype (default localhost:31009) and supports objects, chats and files. Pairing/API version support must be verified on the target Android device; not a hosted cloud API.",
-    ),
-    MediaProvider(
         id="pollar_news", name="Pollar",
         capabilities=frozenset({Capability.NEWS_RESEARCH}),
         access_mode=AccessMode.WEB_APP_ONLY, official_url="https://new.pollar.news/",
