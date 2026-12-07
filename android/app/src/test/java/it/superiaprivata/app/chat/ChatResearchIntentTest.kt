@@ -123,6 +123,8 @@ class ChatResearchIntentTest {
         assertEquals("Monterosso al Mare", ChatResearchIntent.trafficQuery("situazione traffico su Monterosso al Mare"))
         assertEquals("A1", ChatResearchIntent.trafficQuery("traffic on A1"))
         assertEquals(null, ChatResearchIntent.trafficQuery("Come si forma il traffico?"))
+        assertEquals("A12", ChatResearchIntent.trafficQuery("Com'è il traffico sull'A12?"))
+        assertEquals("A10", ChatResearchIntent.trafficQuery("C'è traffico su A10?"))
     }
 
 }
