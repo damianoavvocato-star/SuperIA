@@ -770,6 +770,32 @@ fun AssistantChatPanel(
                         }
 
                         readResearchContent?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+
+                        val hasResearchMaterial = webResearchResults.isNotEmpty() ||
+                            scholarlyResearchResults.isNotEmpty() || crossrefResearchResults.isNotEmpty() ||
+                            wikipediaResearchResults.isNotEmpty() || arxivResearchResults.isNotEmpty() ||
+                            !readResearchContent.isNullOrBlank()
+                        if (hasResearchMaterial) {
+                            OutlinedButton(
+                                enabled = !researchBusy && !generating,
+                                onClick = {
+                                    val formatted = ChatResearchContextFormatter.format(
+                                        web = webResearchResults,
+                                        scholarly = scholarlyResearchResults,
+                                        references = crossrefResearchResults,
+                                        wikipedia = wikipediaResearchResults,
+                                        arxiv = arxivResearchResults,
+                                        pageContent = readResearchContent
+                                    )
+                                    if (formatted.isNotBlank()) {
+                                        attachedDocumentContext = formatted
+                                        attachmentStatus = "Fonti e risultati aggiunti al contesto della chat. Ora puoi chiedere a SuperIA di riassumerli, confrontarli o citarli."
+                                        showResearchTools = false
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Usa i risultati nella chat") }
+                        }
                     }
                 }
             }
