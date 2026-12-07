@@ -28,7 +28,7 @@ class ChatDocxDocumentExportTest {
     @Test fun exportsMarkdownTablesAsNativeWordTablesAndKeepsQuotes() {
         val bytes = ChatDocxDocumentExport.createBytes(
             "Confronto",
-            "| Servizio | Costo |\\n| --- | --- |\\n| Base | Gratuito |\\n\\n> Nota importante"
+            "| Servizio | Costo |\n| --- | --- |\n| Base | Gratuito |\n\n> Nota importante"
         )
         var document = ""
         ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
