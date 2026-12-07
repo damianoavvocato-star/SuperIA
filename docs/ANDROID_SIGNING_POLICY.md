@@ -2,16 +2,16 @@
 
 ## Single source of installable APKs
 
-Only `.github/workflows/android-apk-test.yml` may produce an installable APK for users and testers. It restores the repository's stable Android signing keystore from the four required GitHub Actions secrets:
+The canonical installable-APK workflow is not yet present on the integration branch. `.github/workflows/android-apk-test.yml` currently performs validation only and does not assemble, sign, or upload an APK. When the release gate is met, create exactly one artifact workflow using the existing stable Android signing keystore from these four GitHub Actions secrets:
 
 - `SUPERIA_KEYSTORE_BASE64`
 - `SUPERIA_KEYSTORE_PASSWORD`
 - `SUPERIA_KEY_ALIAS`
 - `SUPERIA_KEY_PASSWORD`
 
-The workflow fails if any secret is missing, builds with that signing identity, verifies the APK signature and uploads the artifact. Do not distribute APKs built locally with Gradle's automatically generated debug key, or APKs from a workflow that does not restore this same keystore.
+Before building, verify that all four secrets exist; fail closed if any are missing. The workflow must build with that signing identity, verify the APK signature and application ID, check that the version code increases, and upload the artifact. Do not distribute APKs built locally with Gradle's automatically generated debug key, or APKs from a workflow that does not restore this same keystore.
 
-`.github/workflows/android-apk-build.yml` is test-only and must not publish a second APK signed with a different key.
+`.github/workflows/android-apk-build.yml` is test-only and must not publish a second APK signed with a different key. Do not create the canonical APK until the production backend needed by the included features is deployed and verified.
 
 ## Android update compatibility
 
