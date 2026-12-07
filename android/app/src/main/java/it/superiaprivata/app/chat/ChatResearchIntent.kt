@@ -19,6 +19,49 @@ object ChatResearchIntent {
         return normalized.length >= 8 && explicitPhrases.any(normalized::contains)
     }
 
+    private val scholarlyPhrases = listOf(
+        "cerca studi scientifici", "ricerca scientifica", "ricerca studi",
+        "articoli scientifici", "pubblicazioni scientifiche", "studi peer reviewed",
+        "letteratura scientifica", "meta analisi", "meta-analisi",
+        "paper scientifici", "cerca paper", "cerca su arxiv",
+        "scientific studies", "research papers", "peer reviewed studies",
+        "scientific literature", "search arxiv"
+    )
+
+    fun requiresScholarlyResearch(request: String): Boolean {
+        val normalized = request.lowercase().replace(Regex("\\s+"), " ").trim()
+        return normalized.length >= 8 && scholarlyPhrases.any(normalized::contains)
+    }
+
+    /** Inserts preformatted, explicitly untrusted research material before the latest request. */
+    fun appendFormattedResearchContext(
+        messages: List<ChatPromptMessage>,
+        formattedContext: String,
+        failure: String? = null,
+        maxContextCharacters: Int = 6_000
+    ): List<ChatPromptMessage> {
+        require(maxContextCharacters in 256..8_000)
+        if (messages.isEmpty()) return messages
+        val available = (ChatPromptBuilder.MAX_TOTAL_PROMPT_CHARACTERS - messages.last().content.length).coerceAtLeast(0)
+        val limit = minOf(maxContextCharacters, available)
+        if (limit == 0) return messages
+        val context = buildString {
+            if (formattedContext.isNotBlank()) append(formattedContext.take(limit))
+            if (failure != null) {
+                if (isNotEmpty()) append("\\n\\n")
+                append("Ricerca scientifica non riuscita: ${failure.take(300)}. Dichiara che non hai consultato fonti scientifiche aggiornate.")
+            }
+        }.take(limit).trim()
+        if (context.isBlank()) return messages
+        val bounded = messages.toMutableList()
+        val latest = bounded.removeAt(bounded.lastIndex)
+        while (bounded.isNotEmpty() &&
+            bounded.sumOf { it.content.length } + latest.content.length + context.length >
+            ChatPromptBuilder.MAX_TOTAL_PROMPT_CHARACTERS
+        ) bounded.removeAt(0)
+        return bounded + ChatPromptMessage("user", context) + latest
+    }
+
     /**
      * Adds bounded web excerpts as untrusted reference material before the
      * user's actual last question. The newest user request is always preserved.
