@@ -23,6 +23,42 @@ class ChatResearchIntentTest {
         assertFalse(ChatResearchIntent.requiresWebResearch(""))
     }
 
+    @Test fun explicitScientificRequestsTriggerScholarlyResearch() {
+        assertTrue(ChatResearchIntent.requiresScholarlyResearch("Cerca studi scientifici sui benefici del sonno"))
+        assertTrue(ChatResearchIntent.requiresScholarlyResearch("Trova articoli scientifici sulla fotosintesi"))
+        assertTrue(ChatResearchIntent.requiresScholarlyResearch("Search arxiv for recent papers on robotics"))
+    }
+
+    @Test fun ordinaryRequestsDoNotTriggerScholarlyResearch() {
+        assertFalse(ChatResearchIntent.requiresScholarlyResearch("Spiegami la fotosintesi"))
+        assertFalse(ChatResearchIntent.requiresScholarlyResearch("Scrivi un articolo divulgativo"))
+    }
+
+    @Test fun formattedScientificContextIsInsertedBeforeLatestQuestionAndBounded() {
+        val latest = ChatPromptMessage("user", "Cerca studi scientifici sul sonno")
+        val original = listOf(ChatPromptMessage("user", "Prima domanda"), latest)
+        val formatted = "Pubblicazioni scientifiche\\nStudio A\\nhttps://example.org"
+        val result = ChatResearchIntent.appendFormattedResearchContext(original, formatted)
+        assertEquals(latest.content, result.last().content)
+        assertTrue(result.any { it.content.contains("Pubblicazioni scientifiche") })
+        assertTrue(result.any { it.content.contains("https://example.org") })
+        val bounded = ChatResearchIntent.appendFormattedResearchContext(
+            listOf(ChatPromptMessage("user", "Q".repeat(30_000))),
+            "X".repeat(8_000)
+        )
+        assertEquals(1, bounded.size)
+        assertTrue(bounded.sumOf { it.content.length } <= ChatPromptBuilder.MAX_TOTAL_PROMPT_CHARACTERS)
+    }
+
+    @Test fun scholarlyResearchFailureIsDisclosed() {
+        val result = ChatResearchIntent.appendFormattedResearchContext(
+            listOf(ChatPromptMessage("user", "Cerca studi scientifici")),
+            "",
+            failure = "Backend non disponibile"
+        )
+        assertTrue(result.any { it.content.contains("Ricerca scientifica non riuscita") })
+    }
+
     @Test fun researchContextIsInsertedBeforeTheLatestQuestion() {
         val original = listOf(
             ChatPromptMessage("user", "Domanda precedente"),
