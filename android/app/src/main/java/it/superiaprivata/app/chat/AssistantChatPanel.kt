@@ -63,6 +63,7 @@ import it.superiaprivata.app.documents.LocalDocumentContextBuilder
 import it.superiaprivata.app.documents.LocalDocumentRepository
 import it.superiaprivata.app.multimedia.MediaAssetSource
 import it.superiaprivata.app.multimedia.MediaAsset
+import it.superiaprivata.app.multimedia.MediaAssetState
 import it.superiaprivata.app.multimedia.MediaKind
 import it.superiaprivata.app.multimedia.MediaWorkspaceRepository
 import it.superiaprivata.app.editor.EditorClip
@@ -506,7 +507,7 @@ fun AssistantChatPanel(
         }
     }
 
-    var pendingDocxExport by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var pendingDocxExport by remember { mutableStateOf<Triple<String, String, List<ChatDocumentImage>>?>(null) }
     val exportDocxPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.wordprocessingml.document")
     ) { uri ->
@@ -515,7 +516,9 @@ fun AssistantChatPanel(
         if (uri != null && pending != null) {
             scope.launch {
                 try {
-                    ChatDocxDocumentExport.write(context.contentResolver, uri, pending.first, pending.second)
+                    ChatDocxDocumentExport.write(
+                        context.contentResolver, uri, pending.first, pending.second, pending.third
+                    )
                     exportStatus = "Documento Word DOCX salvato nella posizione scelta."
                 } catch (error: CancellationException) {
                     throw error
@@ -1432,10 +1435,54 @@ fun AssistantChatPanel(
                                             onClick = {
                                                 val title = activeWorkspace?.title ?: "Documento creato con SuperIA"
                                                 val markdown = ChatDocumentExport.toMarkdown(title, line.text)
-                                                pendingDocxExport = title to markdown
-                                                exportDocxPicker.launch(
-                                                    ChatDocumentExport.suggestedFileName(title).removeSuffix(".md") + ".docx"
-                                                )
+                                                scope.launch {
+                                                    try {
+                                                        attachmentStatus = "Preparazione delle immagini allegate per Word…"
+                                                        val candidates = mediaAssets.filter {
+                                                            it.workspaceId == selectedWorkspaceId &&
+                                                                it.state == MediaAssetState.READY &&
+                                                                it.mimeType in setOf("image/jpeg", "image/png")
+                                                        }.take(10)
+                                                        val images = withContext(Dispatchers.IO) {
+                                                            val repository = MediaWorkspaceRepository(context, selectedWorkspaceId)
+                                                            var totalBytes = 0L
+                                                            candidates.map { asset ->
+                                                                val bytes = repository.openDecrypted(asset.id).use { input ->
+                                                                    val output = java.io.ByteArrayOutputStream()
+                                                                    val buffer = ByteArray(8192)
+                                                                    while (true) {
+                                                                        val count = input.read(buffer)
+                                                                        if (count < 0) break
+                                                                        totalBytes += count
+                                                                        require(count <= 12L * 1024L * 1024L && totalBytes <= 32L * 1024L * 1024L) {
+                                                                            "Le immagini superano il limite complessivo di 32 MB per il documento Word."
+                                                                        }
+                                                                        output.write(buffer, 0, count)
+                                                                    }
+                                                                    output.toByteArray()
+                                                                }
+                                                                ChatDocumentImage(
+                                                                    fileName = "immagine-${asset.id}",
+                                                                    mimeType = asset.mimeType,
+                                                                    bytes = bytes
+                                                                )
+                                                            }
+                                                        }
+                                                        pendingDocxExport = Triple(title, markdown, images)
+                                                        exportDocxPicker.launch(
+                                                            ChatDocumentExport.suggestedFileName(title).removeSuffix(".md") + ".docx"
+                                                        )
+                                                        attachmentStatus = if (images.isEmpty()) {
+                                                            "Nessuna immagine PNG/JPEG pronta da inserire nel documento."
+                                                        } else {
+                                                            "${images.size} immagini della chat verranno inserite nel documento Word."
+                                                        }
+                                                    } catch (error: CancellationException) {
+                                                        throw error
+                                                    } catch (error: Exception) {
+                                                        exportStatus = error.message ?: "Preparazione immagini per DOCX non riuscita."
+                                                    }
+                                                }
                                             }
                                         ) { Text("Salva DOCX") }
                                         TextButton(
