@@ -113,7 +113,7 @@ object GitHubDeviceFlow {
 
     private fun postForm(endpoint: String, values: Map<String, String>): String {
         val body = values.entries.joinToString("&") { (key, value) ->
-            "\${encode(key)}=\${encode(value)}"
+            "${encode(key)}=${encode(value)}"
         }
         val connection = URL(endpoint).openConnection() as HttpURLConnection
         try {
