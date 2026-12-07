@@ -47,6 +47,17 @@ class ChatDocxDocumentExportTest {
         assertTrue(document.contains("Quote"))
     }
 
+    @Test fun rejectsUnsupportedImageMimeTypeBeforeWritingPackage() {
+        val error = runCatching {
+            ChatDocxDocumentExport.createBytes(
+                "Documento",
+                "Testo",
+                listOf(ChatDocumentImage("foto.gif", "image/gif", byteArrayOf(1, 2, 3)))
+            )
+        }.exceptionOrNull()
+        assertTrue(error is IllegalArgumentException)
+    }
+
     @Test fun rejectsEmptyContent() {
         assertTrue(runCatching { ChatDocxDocumentExport.createBytes("Titolo", " ") }.exceptionOrNull() is IllegalArgumentException)
     }
