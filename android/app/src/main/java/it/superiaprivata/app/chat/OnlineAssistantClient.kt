@@ -1120,6 +1120,35 @@ object OnlineResearchClient {
             )
         }
 
+    suspend fun searchTraffic(config: OnlineConnectionConfig, query: String): List<WebResearchHit> =
+        withContext(Dispatchers.IO) {
+            require(query.trim().length in 2..150) { "Indica una strada o località da cercare." }
+            val response = post(
+                config,
+                "/api/v1/traffic/cciss",
+                JSONObject().put("query", query.trim()).put("max_results", 20)
+            )
+            val results = response.optJSONArray("results") ?: JSONArray()
+            val coverage = response.optString("coverage_note").take(1000)
+            buildList {
+                for (index in 0 until results.length()) {
+                    val item = results.optJSONObject(index) ?: continue
+                    val url = item.optString("url")
+                    if (!url.startsWith("https://www.cciss.it/")) continue
+                    val title = item.optString("title").take(300)
+                    val description = item.optString("description").take(1200)
+                    val published = item.optString("published_at").take(80)
+                    val excerpt = buildString {
+                        append(description)
+                        if (published.isNotBlank()) append(" · Data: $published")
+                        append(" · Fonte: CCISS. ")
+                        append(coverage)
+                    }
+                    if (title.isNotBlank()) add(WebResearchHit(title, url.take(2048), excerpt, 0.0))
+                }
+            }
+        }
+
     suspend fun searchNews(config: OnlineConnectionConfig, query: String): List<WebResearchHit> =
         withContext(Dispatchers.IO) {
             require(query.trim().length in 3..300) { "La ricerca notizie deve contenere da 3 a 300 caratteri." }
