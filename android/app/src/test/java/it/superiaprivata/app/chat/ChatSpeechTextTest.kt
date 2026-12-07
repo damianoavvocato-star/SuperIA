@@ -11,6 +11,7 @@ class ChatSpeechTextTest {
         assertTrue(ChatSpeechText.isReadAloudRequest("Puoi leggimi ad alta voce?"))
         assertTrue(ChatSpeechText.isReadAloudRequest("Please read this aloud"))
         assertTrue(!ChatSpeechText.isReadAloudRequest("Riassumi questo testo"))
+        assertTrue(!ChatSpeechText.isReadAloudRequest("Leggi questo testo e spiegamelo"))
     }
 
     @Test
