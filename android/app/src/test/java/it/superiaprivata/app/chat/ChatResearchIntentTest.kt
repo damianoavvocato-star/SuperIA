@@ -118,4 +118,11 @@ class ChatResearchIntentTest {
         assertEquals(false, ChatResearchIntent.requiresNews("Spiegami come funziona il giornalismo"))
     }
 
+    @Test fun trafficQuestionsExtractTheRoadOrPlace() {
+        assertEquals("A10 Genova-Ventimiglia", ChatResearchIntent.trafficQuery("Traffico su A10 Genova-Ventimiglia?"))
+        assertEquals("Monterosso al Mare", ChatResearchIntent.trafficQuery("situazione traffico su Monterosso al Mare"))
+        assertEquals("A1", ChatResearchIntent.trafficQuery("traffic on A1"))
+        assertEquals(null, ChatResearchIntent.trafficQuery("Come si forma il traffico?"))
+    }
+
 }
