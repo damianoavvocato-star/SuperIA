@@ -8,7 +8,7 @@ object ChatDocumentExport {
             .trim('.', '-', '_')
             .take(64)
             .ifBlank { "documento-superia" }
-        return if (safe.endsWith(".md", ignoreCase = true)) safe else "$safe.md"
+        return if (safe.endsWith(".md", ignoreCase = true)) safe.dropLast(3) + ".md" else "$safe.md"
     }
 
     fun toMarkdown(title: String, assistantMarkdown: String): String {
