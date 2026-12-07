@@ -45,6 +45,7 @@ from app.provider_oauth import (
     initialize_provider_oauth_store,
 )
 from app.weather import OpenMeteoWeatherClient, WeatherLocationNotFound, WeatherUnavailable
+from app.news import GdeltNewsClient, NewsUnavailable, NewsUpstreamError
 from app.provider_probe_state import (
     has_fresh_provider_probe,
     initialize_provider_probe_store,
@@ -146,6 +147,12 @@ class WeatherRequest(BaseModel):
     location: str = Field(min_length=2, max_length=120)
 
 
+class NewsSearchRequest(BaseModel):
+    query: str = Field(min_length=3, max_length=300)
+    max_results: int = Field(default=5, ge=1, le=5)
+    timespan: str = Field(default="1day", pattern="^(1day|3days|1week)$")
+
+
 app = FastAPI(
     title="SuperIA API",
     version="0.4.0",
@@ -192,6 +199,11 @@ def get_arxiv_client() -> ArxivResearchClient:
 def get_weather_client() -> OpenMeteoWeatherClient:
     """Return the keyless Open-Meteo weather client."""
     return OpenMeteoWeatherClient()
+
+
+def get_gdelt_news_client() -> GdeltNewsClient:
+    """Return the public GDELT news client; no API key or account required."""
+    return GdeltNewsClient()
 
 
 @lru_cache(maxsize=1)
@@ -565,6 +577,7 @@ async def capabilities(
             "coding": "planned",
             "research": "partially-implemented",
             "weather": "open-meteo-keyless-private-use",
+            "news": "gdelt-keyless-public-api",
             "agents": "planned",
         },
         "research_modules": {
@@ -572,6 +585,7 @@ async def capabilities(
             "url_reader": "optional-free-tier",
             "scholarly_search": "keyless-free",
             "weather_forecast": "keyless-free-noncommercial",
+            "news_search": "keyless-free-with-attribution",
         },
         "external_providers_enabled_by_default": False,
         "paid_fallback": False,
@@ -881,6 +895,47 @@ async def weather_forecast(
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except WeatherUnavailable as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/news/search", tags=["news"])
+async def news_search(
+    request: NewsSearchRequest,
+    device_id: str = Depends(require_api_token),
+    news: GdeltNewsClient = Depends(get_gdelt_news_client),
+) -> dict[str, object]:
+    """Search recent international news through the public GDELT DOC API."""
+    database_url = _auth_database_path()
+    try:
+        device_allowed, device_retry, _ = consume_rate_limit(
+            database_url, f"news-device:{device_id}", limit=4, window_seconds=60
+        )
+        global_allowed, global_retry, _ = consume_rate_limit(
+            database_url, "news-global", limit=1, window_seconds=5
+        )
+        daily_allowed, daily_retry, _ = consume_rate_limit(
+            database_url, "news-global-daily", limit=1_000, window_seconds=86_400
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Protezione ricerca notizie temporaneamente non disponibile.") from exc
+    if not device_allowed or not global_allowed or not daily_allowed:
+        retry_after = max(
+            device_retry if not device_allowed else 1,
+            global_retry if not global_allowed else 1,
+            daily_retry if not daily_allowed else 1,
+        )
+        raise HTTPException(
+            status_code=429,
+            detail="Limite temporaneo della ricerca notizie raggiunto; riprova tra poco.",
+            headers={"Retry-After": str(retry_after)},
+        )
+    try:
+        return await news.search(request.query, max_results=request.max_results, timespan=request.timespan)
+    except NewsUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except NewsUpstreamError as exc:
+        raise HTTPException(status_code=502, detail="Il servizio notizie ha restituito una risposta non valida.") from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
