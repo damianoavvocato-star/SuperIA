@@ -31,6 +31,7 @@ class Capability(StrEnum):
     DOCUMENT_CREATION = "document_creation"
     KNOWLEDGE_MANAGEMENT = "knowledge_management"
     NEWS_RESEARCH = "news_research"
+    TRAFFIC_INFORMATION = "traffic_information"
     STREAMING_VIDEO = "streaming_video"
 
 
@@ -103,6 +104,22 @@ _PROVIDERS = (
         access_mode=AccessMode.WEB_APP_ONLY, official_url="https://www.capcut.com/pricing",
         free_web_tier=True,
         notes="Free plan includes basic manual editing; advanced AI features/credits and Pro features are paid. No public official editing/render API was verified. Do not automate the website or use private endpoints.",
+    ),
+    MediaProvider(
+        id="gdelt_news", name="GDELT DOC 2.0",
+        capabilities=frozenset({Capability.NEWS_RESEARCH}),
+        access_mode=AccessMode.OFFICIAL_API, official_url="https://www.gdeltproject.org/",
+        free_web_tier=True, api_zero_price_model="public-doc-api-no-key",
+        api_zero_cost_verified=True, no_payment_method_verified=True, hard_stop_verified=True,
+        notes="Integrated in SuperIA through the public DOC 2.0 article-list endpoint. No account or API key. Conservative server-side limits apply; results are article metadata and links, not full article text. Attribution to GDELT Project is included. Not an AI model and not eligible for automatic model routing.",
+    ),
+    MediaProvider(
+        id="tomtom_traffic", name="TomTom Traffic API",
+        capabilities=frozenset({Capability.TRAFFIC_INFORMATION}),
+        access_mode=AccessMode.OFFICIAL_API, official_url="https://docs.tomtom.com/pricing",
+        free_web_tier=True, api_zero_price_model="traffic-incidents-and-flow-free-monthly-quota",
+        api_zero_cost_verified=True, no_payment_method_verified=True,
+        notes="Official pricing lists a no-card free monthly quota (Traffic Incidents 2,500/month; Traffic Flow segment data 20,000/month). Requires TomTom developer account and API key; no project key supplied, so not connected or called. Usage must be capped server-side before enabling. Do not silently use paid overages.",
     ),
     MediaProvider(
         id="pollar_news", name="Pollar",
