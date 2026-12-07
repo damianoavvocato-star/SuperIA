@@ -25,6 +25,26 @@ class ChatDocxDocumentExportTest {
         assertTrue(document.contains("Testo &amp; dettagli"))
     }
 
+    @Test fun exportsMarkdownTablesAsNativeWordTablesAndKeepsQuotes() {
+        val bytes = ChatDocxDocumentExport.createBytes(
+            "Confronto",
+            "| Servizio | Costo |\\n| --- | --- |\\n| Base | Gratuito |\\n\\n> Nota importante"
+        )
+        var document = ""
+        ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                if (entry.name == "word/document.xml") {
+                    document = zip.readBytes().toString(Charsets.UTF_8)
+                }
+            }
+        }
+        assertTrue(document.contains("<w:tbl>"))
+        assertTrue(document.contains("Servizio"))
+        assertTrue(document.contains("Gratuito"))
+        assertTrue(document.contains("Quote"))
+    }
+
     @Test fun rejectsEmptyContent() {
         assertTrue(runCatching { ChatDocxDocumentExport.createBytes("Titolo", " ") }.exceptionOrNull() is IllegalArgumentException)
     }
