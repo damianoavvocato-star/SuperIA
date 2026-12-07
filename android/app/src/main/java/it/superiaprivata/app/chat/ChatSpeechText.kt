@@ -8,6 +8,21 @@ package it.superiaprivata.app.chat
 internal object ChatSpeechText {
     const val MAX_UTTERANCE_CHARS = 3_500
 
+    fun isReadAloudRequest(request: String): Boolean {
+        val normalized = request.lowercase(java.util.Locale.ROOT)
+        return listOf(
+            "leggi ad alta voce",
+            "leggilo ad alta voce",
+            "leggimi ad alta voce",
+            "leggi questo testo",
+            "leggimi",
+            "pronuncia ad alta voce",
+            "read aloud",
+            "read this aloud",
+            "speak this aloud"
+        ).any(normalized::contains)
+    }
+
     fun chunks(markdown: String, maxChars: Int = MAX_UTTERANCE_CHARS): List<String> {
         require(maxChars > 0) { "Il limite della frase deve essere positivo." }
         val clean = markdown
