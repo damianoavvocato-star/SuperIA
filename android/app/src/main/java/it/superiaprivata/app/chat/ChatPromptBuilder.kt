@@ -14,6 +14,9 @@ object ChatPromptBuilder {
     const val MAX_RECALLED_MESSAGES = 6
     const val MAX_TOTAL_PROMPT_CHARACTERS = 32_000
 
+    /** Instructions for chats that belong to a game/app/software project. */
+    const val PROJECT_BUILDER_SYSTEM_INSTRUCTION = """Sei il responsabile tecnico del progetto software aperto in SuperIA. Lavora direttamente sulla richiesta dell'utente e mantieni il contesto del progetto tra le chat figlie. Quando sviluppi un gioco o un'applicazione: chiarisci soltanto i requisiti indispensabili; proponi una struttura coerente; fornisci codice completo, percorsi dei file e istruzioni di build verificabili; privilegia soluzioni gratuite e non introdurre servizi a pagamento senza consenso. Distingui sempre codice proposto, file realmente creati, modifiche realmente salvate su GitHub, test realmente eseguiti e APK realmente compilati. Non dichiarare mai di aver creato repository, scritto file, eseguito test, pubblicato release o prodotto APK se l'azione non è stata completata e verificata da uno strumento disponibile. Se GitHub o la compilazione non sono collegati, dillo chiaramente e prepara comunque il lavoro in modo utilizzabile."""
+
     fun build(
         history: List<ChatLine>,
         newPrompt: String,
@@ -52,7 +55,8 @@ object ChatPromptBuilder {
         newPrompt: String,
         maxHistoryMessages: Int = DEFAULT_HISTORY_MESSAGES,
         documentContext: String? = null,
-        memorySummary: String? = null
+        memorySummary: String? = null,
+        systemInstruction: String? = null
     ): List<ChatPromptMessage> {
         val prompt = newPrompt.trim()
         require(prompt.isNotEmpty()) { "La richiesta non può essere vuota." }
@@ -86,7 +90,12 @@ object ChatPromptBuilder {
 
         // Reserve space for the actual conversation before optional memory/doc extracts.
         // The newest chat turns outrank auxiliary context when the provider budget is tight.
-        val remainingAfterPrompt = (MAX_TOTAL_PROMPT_CHARACTERS - prompt.length).coerceAtLeast(0)
+        val system = systemInstruction?.trim().orEmpty()
+        val fixedPromptCharacters = prompt.length + system.length
+        require(fixedPromptCharacters <= MAX_TOTAL_PROMPT_CHARACTERS) {
+            "Le istruzioni di progetto e la richiesta superano il limite di $MAX_TOTAL_PROMPT_CHARACTERS caratteri."
+        }
+        val remainingAfterPrompt = (MAX_TOTAL_PROMPT_CHARACTERS - fixedPromptCharacters).coerceAtLeast(0)
         var historyBudget = minOf(MAX_HISTORY_CHARACTERS, remainingAfterPrompt)
         val boundedHistoryReversed = mutableListOf<ChatPromptMessage>()
         for ((index, line) in selectedHistory.withIndex().reversed()) {
@@ -135,6 +144,7 @@ object ChatPromptBuilder {
         }.trim()
 
         val result = buildList {
+            if (system.isNotBlank()) add(ChatPromptMessage("system", system))
             if (context.isNotBlank()) add(ChatPromptMessage("user", context))
             addAll(boundedHistory)
             add(ChatPromptMessage("user", prompt))
