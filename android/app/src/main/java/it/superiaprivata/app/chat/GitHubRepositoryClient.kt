@@ -141,7 +141,7 @@ object GitHubRepositoryClient {
     ) = withContext(Dispatchers.IO) {
         val repo = validateRepositoryFullName(repositoryFullName)
         validateBranchName(branch)
-        require(workflowFile.matches(Regex("^[A-Za-z0-9._-]{1,120}\\\\.(yml|yaml)$", RegexOption.IGNORE_CASE))) {
+        require(workflowFile.matches(Regex("^[A-Za-z0-9._-]{1,120}\\.(yml|yaml)$", RegexOption.IGNORE_CASE))) {
             "Nome workflow non valido."
         }
         val body = JSONObject().put("ref", branch)
@@ -156,7 +156,7 @@ object GitHubRepositoryClient {
     ): GitHubWorkflowRun? = withContext(Dispatchers.IO) {
         val repo = validateRepositoryFullName(repositoryFullName)
         validateBranchName(branch)
-        require(workflowFile.matches(Regex("^[A-Za-z0-9._-]{1,120}\\\\.(yml|yaml)$", RegexOption.IGNORE_CASE)))
+        require(workflowFile.matches(Regex("^[A-Za-z0-9._-]{1,120}\\.(yml|yaml)$", RegexOption.IGNORE_CASE))) {
         val result = JSONObject(
             request(
                 "GET",
@@ -200,7 +200,7 @@ object GitHubRepositoryClient {
     fun validateFilePath(value: String) {
         require(
             value.isNotBlank() && value.length <= 240 &&
-                !value.startsWith("/") && !value.contains("\\\\") &&
+                !value.startsWith("/") && !value.contains("\\") &&
                 value.split("/").none { it.isBlank() || it == "." || it == ".." }
         ) { "Percorso file non valido." }
     }
