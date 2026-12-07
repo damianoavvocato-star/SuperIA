@@ -20,7 +20,7 @@ internal object ChatSpeechText {
             "read aloud",
             "read this aloud",
             "speak this aloud"
-        ).any(normalized::contains)
+        ).any { phrase -> normalized.contains(phrase) }
     }
 
     fun chunks(markdown: String, maxChars: Int = MAX_UTTERANCE_CHARS): List<String> {
@@ -28,7 +28,7 @@ internal object ChatSpeechText {
         val clean = markdown
             .replace(Regex("(?s)```.*?```"), " blocco di codice ")
             .replace(Regex("`([^`]+)`"), "$1")
-            .replace(Regex("\\[([^]]+)]\\((?:https?://)[^)]+\\)"), "$1")
+            .replace(Regex("\\[([^\\]]+)]\\((?:https?://)[^)]+\\)"), "$1")
             .replace(Regex("https?://\\S+"), " link ")
             .replace(Regex("(?m)^\\s{0,3}[-*+]\\s+"), "")
             .replace(Regex("[*_>#~|]"), " ")
@@ -44,7 +44,7 @@ internal object ChatSpeechText {
                     result += current.toString()
                     current.setLength(0)
                 }
-                word.chunked(maxChars).forEach(result::add)
+                word.chunked(maxChars).forEach { result.add(it) }
             } else if (current.isEmpty()) {
                 current.append(word)
             } else if (current.length + 1 + word.length <= maxChars) {
