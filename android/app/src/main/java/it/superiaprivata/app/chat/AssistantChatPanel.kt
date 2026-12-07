@@ -303,6 +303,7 @@ fun AssistantChatPanel(
     var readResearchContent by remember { mutableStateOf<String?>(null) }
     var attachedDocumentContext by remember { mutableStateOf<String?>(null) }
     var attachmentStatus by remember { mutableStateOf<String?>(null) }
+    var weatherForecast by remember(selectedWorkspaceId) { mutableStateOf<WeatherForecastCardData?>(null) }
     var importingDocument by remember { mutableStateOf(false) }
     var selectingDocument by remember { mutableStateOf(false) }
     var pendingDocumentWorkspaceId by remember { mutableStateOf<String?>(null) }
@@ -1401,6 +1402,9 @@ fun AssistantChatPanel(
                 }
             }
 
+            weatherForecast?.let { forecast ->
+                WeatherForecastCard(data = forecast, modifier = Modifier.padding(bottom = 8.dp))
+            }
             if (messages.isNotEmpty()) {
                 LazyColumn(
                     state = messageListState,
@@ -1753,17 +1757,20 @@ fun AssistantChatPanel(
                                             val location = ChatResearchIntent.weatherLocation(request).orEmpty()
                                             if (onlineConfigured) {
                                                 try {
-                                                    val weatherContext = OnlineResearchClient.fetchWeather(
+                                                    weatherForecast = null
+                                                    val weatherResult = OnlineResearchClient.fetchWeather(
                                                         OnlineConnectionConfig(pairedEndpoint, backendToken),
                                                         location
                                                     )
                                                     messagesWithHistory = ChatResearchIntent.appendFormattedResearchContext(
                                                         messagesWithHistory,
-                                                        weatherContext
+                                                        weatherResult.first
                                                     )
+                                                    weatherForecast = weatherResult.second
                                                     attachmentStatus = "Meteo aggiornato per $location: condizioni attuali e previsioni orarie e dei prossimi 7 giorni aggiunte alla chat."
                                                 } catch (weatherFailure: Exception) {
                                                     if (weatherFailure is CancellationException) throw weatherFailure
+                                                    weatherForecast = null
                                                     messagesWithHistory = ChatResearchIntent.appendFormattedResearchContext(
                                                         messagesWithHistory,
                                                         "",
