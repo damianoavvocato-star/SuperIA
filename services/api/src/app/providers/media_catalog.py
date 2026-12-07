@@ -114,6 +114,14 @@ _PROVIDERS = (
         notes="Integrated in SuperIA through the public DOC 2.0 article-list endpoint. No account or API key. Conservative server-side limits apply; results are article metadata and links, not full article text. Attribution to GDELT Project is included. Not an AI model and not eligible for automatic model routing.",
     ),
     MediaProvider(
+        id="cciss_traffic", name="CCISS Traffic RSS",
+        capabilities=frozenset({Capability.TRAFFIC_INFORMATION}),
+        access_mode=AccessMode.OFFICIAL_API, official_url="https://www.cciss.it/web/cciss/rss-feed",
+        free_web_tier=True, api_zero_price_model="public-official-rss-no-key",
+        api_zero_cost_verified=True, no_payment_method_verified=True, hard_stop_verified=True,
+        notes="Integrated in SuperIA via the official CCISS RSS feed. No account or API key. Returns a rolling selection of published alerts, not a complete list of active events; may include planned notices. Empty results never mean the road is clear. Attribution and official source links are preserved.",
+    ),
+    MediaProvider(
         id="tomtom_traffic", name="TomTom Traffic API",
         capabilities=frozenset({Capability.TRAFFIC_INFORMATION}),
         access_mode=AccessMode.OFFICIAL_API, official_url="https://docs.tomtom.com/pricing",
