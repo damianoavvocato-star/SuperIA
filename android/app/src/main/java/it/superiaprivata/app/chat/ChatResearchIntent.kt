@@ -44,7 +44,7 @@ object ChatResearchIntent {
         if (messages.isEmpty()) return messages
         val available = (ChatPromptBuilder.MAX_TOTAL_PROMPT_CHARACTERS - messages.last().content.length).coerceAtLeast(0)
         val limit = minOf(maxContextCharacters, available)
-        if (limit == 0) return messages
+        if (limit < maxContextCharacters) return messages
         val context = buildString {
             if (formattedContext.isNotBlank()) append(formattedContext.take(limit))
             if (failure != null) {
