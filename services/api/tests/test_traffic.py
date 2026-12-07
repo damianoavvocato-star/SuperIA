@@ -53,6 +53,29 @@ def test_cciss_search_filters_feed_by_road_and_returns_official_attribution():
     assert "non significa" in result["coverage_note"]
 
 
+def test_cciss_parses_namespaced_atom_feed():
+    atom = """<?xml version="1.0"?>
+    <feed xmlns="http://www.w3.org/2005/Atom">
+      <entry>
+        <title>A12: traffico rallentato a Sestri Levante</title>
+        <summary>Rallentamenti segnalati.</summary>
+        <link href="https://www.cciss.it/web/cciss/evento-atom" rel="alternate"/>
+        <updated>2026-12-07T14:35:00+01:00</updated>
+        <id>cciss-atom-1</id>
+      </entry>
+    </feed>"""
+
+    def handler(request):
+        return httpx.Response(200, headers={"content-type": "application/atom+xml"}, text=atom)
+
+    factory = lambda **kwargs: httpx.AsyncClient(transport=httpx.MockTransport(handler), **kwargs)
+    result = asyncio.run(CcissTrafficClient(client_factory=factory).search("A12"))
+    assert len(result["results"]) == 1
+    assert result["results"][0]["description"] == "Rallentamenti segnalati."
+    assert result["results"][0]["url"] == "https://www.cciss.it/web/cciss/evento-atom"
+    assert result["results"][0]["published_at"].startswith("2026-12-07")
+
+
 def test_cciss_search_returns_empty_without_claiming_road_is_clear():
     def handler(request):
         return httpx.Response(200, headers={"content-type": "application/rss+xml"}, text=RSS)
