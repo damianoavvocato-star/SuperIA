@@ -8,26 +8,26 @@ data class ChatProjectBuildIntent(
 
 object ChatProjectIntentRouter {
     private val targetPattern = Regex(
-        """\\b(gioco|videogioco|game|app|applicazione|software|programma|programmino|sito web|website)\\b""",
+        """\b(gioco|videogioco|game|app|applicazione|software|programma|programmino|sito web|website)\b""",
         RegexOption.IGNORE_CASE
     )
     private val creationPattern = Regex(
-        """\\b(crea|creare|creami|realizza|realizzare|sviluppa|sviluppare|costruisci|costruire|progetta|progettare|prepara|avvia|inizia|facciamo|voglio|vorrei|fammi|genera)\\b""",
+        """\b(crea|creare|creami|realizza|realizzare|sviluppa|sviluppare|costruisci|costruire|progetta|progettare|prepara|avvia|inizia|facciamo|voglio|vorrei|fammi|genera)\b""",
         RegexOption.IGNORE_CASE
     )
     private val explanatoryQuestionPattern = Regex(
-        """^\\s*(come posso|come si fa|spiegami come|vorrei sapere come)\\b""",
+        """^\s*(come posso|come si fa|spiegami come|vorrei sapere come)\b""",
         RegexOption.IGNORE_CASE
     )
 
     fun detect(request: String): ChatProjectBuildIntent? {
-        val normalized = request.trim().replace(Regex("""\\s+"""), " ")
+        val normalized = request.trim().replace(Regex("""\s+"""), " ")
         if (normalized.isBlank() || explanatoryQuestionPattern.containsMatchIn(normalized)) return null
         if (!creationPattern.containsMatchIn(normalized) || !targetPattern.containsMatchIn(normalized)) return null
 
-        val isGame = Regex("""\\b(gioco|videogioco|game)\\b""", RegexOption.IGNORE_CASE)
+        val isGame = Regex("""\b(gioco|videogioco|game)\b""", RegexOption.IGNORE_CASE)
             .containsMatchIn(normalized)
-        val isApp = Regex("""\\b(app|applicazione)\\b""", RegexOption.IGNORE_CASE)
+        val isApp = Regex("""\b(app|applicazione)\b""", RegexOption.IGNORE_CASE)
             .containsMatchIn(normalized)
         val projectType = when {
             isGame && isApp -> "Gioco e app"
@@ -39,19 +39,19 @@ object ChatProjectIntentRouter {
         val subject = normalized
             .replace(
                 Regex(
-                    """^(per favore\\s+)?(voglio|vorrei)\\s+(che tu\\s+)?(crei|realizzi|sviluppi|costruisca)\\s+""",
+                    """^(per favore\s+)?(voglio|vorrei)\s+(che tu\s+)?(crei|creare|realizzi|realizzare|sviluppi|sviluppare|costruisca|costruire)\s+""",
                     RegexOption.IGNORE_CASE
                 ),
                 ""
             )
             .replace(
                 Regex(
-                    """^(per favore\\s+)?(crea|creami|realizza|sviluppa|costruisci|progetta|prepara|avvia|genera|facciamo)\\s+""",
+                    """^(per favore\s+)?(crea|creami|realizza|sviluppa|costruisci|progetta|prepara|avvia|genera|facciamo)\s+""",
                     RegexOption.IGNORE_CASE
                 ),
                 ""
             )
-            .replace(Regex("""^(un|uno|una|il|lo|la)\\s+""", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("""^(un|uno|una|il|lo|la)\s+""", RegexOption.IGNORE_CASE), "")
             .trim()
             .trimEnd('.', '?', '!', ':', ';')
             .ifBlank { normalized }
