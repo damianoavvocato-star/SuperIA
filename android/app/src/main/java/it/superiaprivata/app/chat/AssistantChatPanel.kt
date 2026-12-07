@@ -188,6 +188,7 @@ fun AssistantChatPanel(
     LaunchedEffect(selectedWorkspaceId) {
         speechEngine.stop()
         speakingMessageId = null
+        pendingSpeech = null
         workspaceSelection.edit().putString("active_workspace_id", selectedWorkspaceId).apply()
         onWorkspaceChanged(selectedWorkspaceId)
     }
