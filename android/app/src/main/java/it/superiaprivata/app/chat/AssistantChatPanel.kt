@@ -392,11 +392,16 @@ fun AssistantChatPanel(
         val retrievedContext = withContext(Dispatchers.Default) {
             LocalDocumentContextBuilder.build(request, storedDocuments, combinedContext.ifBlank { null })
         }
+        val isProjectChat = activeWorkspace?.kind == ChatWorkspace.Kind.PROJECT ||
+            validParentProjectId(selectedWorkspaceId) != null
         return ChatPromptBuilder.buildMessages(
             history,
             request,
             documentContext = retrievedContext,
-            memorySummary = projectMemory
+            memorySummary = projectMemory,
+            systemInstruction = if (isProjectChat) {
+                ChatPromptBuilder.PROJECT_BUILDER_SYSTEM_INSTRUCTION
+            } else null
         )
     }
     val documentPicker = rememberLauncherForActivityResult(
@@ -1812,10 +1817,35 @@ fun AssistantChatPanel(
                         val request = draft.trim()
                         if (request.isNotEmpty()) {
                             val currentWorkspace = activeWorkspace
+                            val projectBuildIntent = ChatProjectIntentRouter.detect(request)
+                            if (projectBuildIntent != null &&
+                                messages.isEmpty() &&
+                                currentWorkspace?.kind == ChatWorkspace.Kind.CHAT &&
+                                validParentProjectId(selectedWorkspaceId) == null
+                            ) {
+                                runCatching {
+                                    val project = workspaceStore.create(
+                                        projectBuildIntent.suggestedTitle,
+                                        ChatWorkspace.Kind.PROJECT
+                                    )
+                                    projectHierarchy.edit()
+                                        .putString("parent_$selectedWorkspaceId", project.id)
+                                        .apply()
+                                    workspaces = workspaceStore.list(includeArchived = true)
+                                }.onFailure {
+                                    storageError = it.message ?: "Creazione del progetto non riuscita."
+                                }
+                            }
                             if (currentWorkspace != null && currentWorkspace.title in setOf("Nuovo progetto", "Nuova chat")) {
-                                val suggestedTitle = request.replace(Regex("\\s+"), " ").trim()
-                                    .trimEnd('.', '?', '!', ':', ';')
-                                    .let { title -> if (title.length > 48) title.take(45).trimEnd() + "…" else title }
+                                val suggestedTitle = when {
+                                    projectBuildIntent != null &&
+                                        currentWorkspace.kind == ChatWorkspace.Kind.CHAT &&
+                                        validParentProjectId(selectedWorkspaceId) != null -> "Chat principale"
+                                    projectBuildIntent != null -> projectBuildIntent.suggestedTitle
+                                    else -> request.replace(Regex("\\s+"), " ").trim()
+                                        .trimEnd('.', '?', '!', ':', ';')
+                                        .let { title -> if (title.length > 48) title.take(45).trimEnd() + "…" else title }
+                                }
                                 runCatching {
                                     workspaceStore.rename(selectedWorkspaceId, suggestedTitle)
                                     workspaces = workspaceStore.list(includeArchived = true)
