@@ -10,11 +10,13 @@ Implementato nel ramo `integration/magiciaedit-audit` il collegamento al feed RS
 - Portale CCISS con sezione «Ultimissime sul traffico in tempo reale»: https://www.cciss.it/web/cciss/homepage
 - Informazioni sul ruolo del CCISS come National Access Point: https://www.cciss.it/web/cciss/-/bozza
 
-Il feed RSS è stato individuato come collegamento «Feed RSS ufficiale CCISS» dalla pagina che documenta le fonti di traffico; il portale ufficiale CCISS pubblica direttamente avvisi di viabilità con data e ora. La disponibilità del collegamento è verificata; non è stato possibile verificare una risposta live del feed dal runner di sviluppo, quindi il test automatico usa risposte RSS simulate. La prima verifica end-to-end con il feed reale resta da fare in ambiente backend.
+Il feed RSS è stato individuato come collegamento «Feed RSS ufficiale CCISS» dalla pagina che documenta le fonti di traffico; il portale ufficiale CCISS pubblica direttamente avvisi di viabilità con data e ora. La homepage CCISS è stata verificata e pubblica effettivamente segnalazioni aggiornate con orari e descrizioni. L'endpoint RSS diretto non ha potuto essere verificato con una risposta live dal runner di sviluppo; il collegamento è documentato anche da una fonte terza che identifica il feed come RSS ufficiale. I test automatici usano risposte RSS/Atom simulate. La prima verifica end-to-end con il feed reale resta da fare in ambiente backend.
 
 ## Funzionamento
 
 - Il backend interroga il feed una volta per richiesta e filtra gli item sul nome della strada/località indicata.
+- Il parser supporta RSS 2.0 e Atom con namespace XML, con titolo, descrizione/contenuto, link e data pubblicata.
+- I test automatici usano feed RSS e Atom simulati; non effettuano chiamate live al provider.
 - Nessuna API key, account o carta di credito.
 - Massimo 30 segnalazioni per risposta; payload RSS limitato a 512 KiB; timeout e redirect disabilitati.
 - Solo link HTTPS appartenenti al dominio ufficiale CCISS vengono restituiti.
