@@ -285,6 +285,18 @@ fun AssistantChatPanel(
         )
     }
     var checkingBackend by remember { mutableStateOf(false) }
+    val githubTokenStore = remember(context) { GitHubTokenStore(context) }
+    val githubPreferences = remember(context) {
+        context.getSharedPreferences("superia_github_connection", android.content.Context.MODE_PRIVATE)
+    }
+    var githubClientId by rememberSaveable {
+        mutableStateOf(githubPreferences.getString("oauth_client_id", "").orEmpty())
+    }
+    var githubDeviceCode by remember { mutableStateOf<GitHubDeviceCode?>(null) }
+    var githubAccount by remember { mutableStateOf<String?>(null) }
+    var githubConnected by remember { mutableStateOf(false) }
+    var githubAuthBusy by remember { mutableStateOf(false) }
+    var githubStatus by remember { mutableStateOf("GitHub non collegato. Il collegamento è facoltativo.") }
     var exitDiagnostic by remember(context) { mutableStateOf(RuntimeExitDiagnostics.read(context)) }
     var generating by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
@@ -1447,6 +1459,117 @@ fun AssistantChatPanel(
             }
             if (memorySaved) Text("Memoria salvata cifrata sul dispositivo.", style = MaterialTheme.typography.bodySmall)
             memoryError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+
+            Divider(color = MaterialTheme.colorScheme.outlineVariant)
+            Text("Collega GitHub", style = MaterialTheme.typography.titleSmall)
+            Text(
+                "Autorizza una sola volta l'accesso ai repository pubblici e ai workflow Actions. Il Client ID è pubblico; il token ottenuto viene cifrato con Android Keystore. Non viene richiesto né salvato un client secret.",
+                style = MaterialTheme.typography.bodySmall
+            )
+            OutlinedTextField(
+                value = githubClientId,
+                onValueChange = { githubClientId = it.trim(); githubDeviceCode = null },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("GitHub OAuth App Client ID") },
+                singleLine = true
+            )
+            Text(
+                "Serve un OAuth App GitHub con Device Flow attivo e autorizzazioni public_repo e workflow. La registrazione dell'app OAuth si effettua una sola volta nelle impostazioni sviluppatore GitHub.",
+                style = MaterialTheme.typography.bodySmall
+            )
+            OutlinedButton(
+                enabled = !githubAuthBusy && githubClientId.isNotBlank(),
+                onClick = {
+                    scope.launch {
+                        githubAuthBusy = true
+                        githubStatus = "Richiesta codice di collegamento a GitHub…"
+                        try {
+                            githubPreferences.edit().putString("oauth_client_id", githubClientId).apply()
+                            githubDeviceCode = GitHubDeviceFlow.requestDeviceCode(githubClientId)
+                            githubStatus = "Codice pronto. Apri GitHub, inserisci il codice e poi conferma qui."
+                        } catch (error: Exception) {
+                            githubStatus = error.message ?: "Impossibile avviare il collegamento GitHub."
+                        } finally {
+                            githubAuthBusy = false
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (githubAuthBusy) "Preparazione…" else "Avvia collegamento GitHub") }
+            githubDeviceCode?.let { device ->
+                Card {
+                    Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Codice di autorizzazione", style = MaterialTheme.typography.labelMedium)
+                        SelectionContainer {
+                            Text(device.userCode, style = MaterialTheme.typography.headlineSmall)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                clipboard.setPrimaryClip(ClipData.newPlainText("Codice GitHub", device.userCode))
+                                Toast.makeText(context, "Codice copiato", Toast.LENGTH_SHORT).show()
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Copia codice") }
+                        OutlinedButton(
+                            onClick = {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_VIEW, Uri.parse(device.verificationUri))
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Apri pagina di autorizzazione GitHub") }
+                        OutlinedButton(
+                            enabled = !githubAuthBusy,
+                            onClick = {
+                                scope.launch {
+                                    githubAuthBusy = true
+                                    githubStatus = "Attendo l'autorizzazione GitHub…"
+                                    try {
+                                        val token = GitHubDeviceFlow.pollForAccessToken(githubClientId, device)
+                                        val user = GitHubDeviceFlow.currentUser(token)
+                                        withContext(Dispatchers.IO) { githubTokenStore.save(token) }
+                                        githubAccount = user.login
+                                        githubConnected = true
+                                        githubDeviceCode = null
+                                        githubStatus = "GitHub collegato come @${user.login}. Token cifrato sul dispositivo."
+                                    } catch (error: Exception) {
+                                        githubStatus = error.message ?: "Autorizzazione GitHub non riuscita."
+                                    } finally {
+                                        githubAuthBusy = false
+                                    }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(if (githubAuthBusy) "Verifica autorizzazione…" else "Ho autorizzato: completa collegamento") }
+                        Text("Il codice scade tra circa ${device.expiresInSeconds / 60} minuti.", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            if (githubConnected) {
+                Text("Account collegato: @${githubAccount.orEmpty()}", style = MaterialTheme.typography.bodySmall)
+                TextButton(
+                    enabled = !githubAuthBusy,
+                    onClick = {
+                        scope.launch {
+                            githubAuthBusy = true
+                            try {
+                                withContext(Dispatchers.IO) { githubTokenStore.clear() }
+                                githubConnected = false
+                                githubAccount = null
+                                githubDeviceCode = null
+                                githubStatus = "GitHub disconnesso. Il token locale è stato rimosso."
+                            } catch (error: Exception) {
+                                githubStatus = error.message ?: "Disconnessione GitHub non riuscita."
+                            } finally {
+                                githubAuthBusy = false
+                            }
+                        }
+                    }
+                ) { Text("Disconnetti GitHub") }
+            }
+            Text(githubStatus, style = MaterialTheme.typography.bodySmall)
 
             }
 
