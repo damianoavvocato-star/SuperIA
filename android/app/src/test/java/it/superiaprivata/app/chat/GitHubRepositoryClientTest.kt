@@ -28,7 +28,7 @@ class GitHubRepositoryClientTest {
             GitHubRepositoryClient.validateFilePath("/absolute/file")
         }
         assertThrows(IllegalArgumentException::class.java) {
-            GitHubRepositoryClient.validateFilePath("src\\\\unsafe.kt")
+            GitHubRepositoryClient.validateFilePath("src\\unsafe.kt")
         }
     }
 }
