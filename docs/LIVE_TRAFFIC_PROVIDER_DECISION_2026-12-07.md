@@ -4,6 +4,8 @@
 
 Non attivare un provider live di traffico finché non è disponibile una fonte stabile, con licenza e limiti verificati, e senza una possibilità di addebito automatico. Non mostrare mai una strada come libera soltanto perché una ricerca non restituisce eventi.
 
+La chat ora riconosce le domande esplicite sul traffico e risponde in modo trasparente: indica che il feed live non è ancora collegato e fornisce il portale ufficiale CCISS. Non inventa incidenti, code, velocità o tempi di percorrenza.
+
 ## Fonti esaminate
 
 ### CCISS — fonte istituzionale italiana
