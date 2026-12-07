@@ -44,6 +44,7 @@ from app.provider_oauth import (
     create_openrouter_authorization,
     initialize_provider_oauth_store,
 )
+from app.weather import OpenMeteoWeatherClient, WeatherLocationNotFound, WeatherUnavailable
 from app.provider_probe_state import (
     has_fresh_provider_probe,
     initialize_provider_probe_store,
@@ -141,6 +142,10 @@ class ResearchArxivRequest(BaseModel):
     max_results: int = Field(default=5, ge=1, le=5)
 
 
+class WeatherRequest(BaseModel):
+    location: str = Field(min_length=2, max_length=120)
+
+
 app = FastAPI(
     title="SuperIA API",
     version="0.4.0",
@@ -182,6 +187,11 @@ def get_wikipedia_client() -> WikipediaResearchClient:
 def get_arxiv_client() -> ArxivResearchClient:
     """Return the public arXiv Atom metadata client."""
     return ArxivResearchClient()
+
+
+def get_weather_client() -> OpenMeteoWeatherClient:
+    """Return the keyless Open-Meteo weather client."""
+    return OpenMeteoWeatherClient()
 
 
 @lru_cache(maxsize=1)
@@ -833,6 +843,37 @@ async def research_search(
         raise HTTPException(status_code=502, detail="Il servizio di ricerca non è disponibile al momento.") from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail="Parametri di ricerca non validi.") from exc
+
+
+@app.post("/api/v1/weather", tags=["weather"])
+async def weather_forecast(
+    request: WeatherRequest,
+    device_id: str = Depends(require_api_token),
+    weather: OpenMeteoWeatherClient = Depends(get_weather_client),
+) -> dict[str, object]:
+    """Fetch current conditions and a seven-day forecast from Open-Meteo."""
+    database_url = _auth_database_path()
+    try:
+        device_allowed, device_retry, _ = consume_rate_limit(
+            database_url, f"weather-device:{device_id}", limit=4, window_seconds=60
+        )
+        global_allowed, global_retry, _ = consume_rate_limit(
+            database_url, "weather-global", limit=60, window_seconds=60
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Protezione meteo temporaneamente non disponibile.") from exc
+    if not device_allowed or not global_allowed:
+        retry_after = max(device_retry if not device_allowed else 1, global_retry if not global_allowed else 1)
+        raise HTTPException(status_code=429, detail="Limite temporaneo delle richieste meteo raggiunto.",
+                            headers={"Retry-After": str(retry_after)})
+    try:
+        return await weather.forecast(request.location)
+    except WeatherLocationNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except WeatherUnavailable as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.post("/api/v1/media/tts/fish-audio", tags=["media"])
