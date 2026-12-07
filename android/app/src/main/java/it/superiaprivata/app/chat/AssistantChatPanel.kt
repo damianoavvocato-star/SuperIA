@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -807,14 +808,25 @@ fun AssistantChatPanel(
                 }
             }
             if (showProjects) {
-                val allProjects = workspaces.filter { it.kind == ChatWorkspace.Kind.PROJECT && it.archived == showArchivedWorkspaces }
+                val allProjects = workspaces.filter {
+                    it.kind == ChatWorkspace.Kind.PROJECT && it.archived == showArchivedWorkspaces
+                }
                 val matchingProjects = allProjects.filter { project ->
                     project.title.contains(projectSearch.trim(), ignoreCase = true) ||
                         workspaces.any { child ->
-                            !child.archived.equals(showArchivedWorkspaces).not() &&
+                            child.archived == showArchivedWorkspaces &&
                                 validParentProjectId(child.id) == project.id &&
                                 child.title.contains(projectSearch.trim(), ignoreCase = true)
                         }
+                }
+                val projectRows = matchingProjects.flatMap { project ->
+                    listOf(project to true) + workspaces.filter { child ->
+                        child.kind == ChatWorkspace.Kind.CHAT &&
+                            child.archived == showArchivedWorkspaces &&
+                            validParentProjectId(child.id) == project.id &&
+                            (projectSearch.isBlank() || child.title.contains(projectSearch.trim(), ignoreCase = true) ||
+                                project.title.contains(projectSearch.trim(), ignoreCase = true))
+                    }.map { it to false }
                 }
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(
@@ -836,7 +848,7 @@ fun AssistantChatPanel(
                             label = { Text("Cerca un progetto o una chat") },
                             singleLine = true
                         )
-                        if (matchingProjects.isEmpty()) {
+                        if (projectRows.isEmpty()) {
                             Text(
                                 if (allProjects.isEmpty()) "Non hai ancora creato progetti. Usa Menu → Nuovo progetto."
                                 else "Nessun progetto trovato.",
@@ -847,29 +859,11 @@ fun AssistantChatPanel(
                                 modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                items(matchingProjects, key = { "project_${it.id}" }) { project ->
-                                    OutlinedButton(
-                                        onClick = {
-                                            selectedWorkspaceId = project.id
-                                            showProjects = false
-                                            attachedDocumentContext = null
-                                            attachmentStatus = null
-                                            draft = ""
-                                        },
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text("▣  ${project.title}", modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    }
-                                    val childChats = workspaces.filter { child ->
-                                        child.kind == ChatWorkspace.Kind.CHAT &&
-                                            child.archived == showArchivedWorkspaces &&
-                                            validParentProjectId(child.id) == project.id &&
-                                            (projectSearch.isBlank() || child.title.contains(projectSearch.trim(), ignoreCase = true) || project.title.contains(projectSearch.trim(), ignoreCase = true))
-                                    }
-                                    items(childChats, key = { "chat_${it.id}" }) { chat ->
-                                        TextButton(
+                                items(projectRows, key = { it.first.id }) { (workspace, isProject) ->
+                                    if (isProject) {
+                                        OutlinedButton(
                                             onClick = {
-                                                selectedWorkspaceId = chat.id
+                                                selectedWorkspaceId = workspace.id
                                                 showProjects = false
                                                 attachedDocumentContext = null
                                                 attachmentStatus = null
@@ -877,7 +871,20 @@ fun AssistantChatPanel(
                                             },
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
-                                            Text("   ↳  ${chat.title}", modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text("▣  ${workspace.title}", modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                    } else {
+                                        TextButton(
+                                            onClick = {
+                                                selectedWorkspaceId = workspace.id
+                                                showProjects = false
+                                                attachedDocumentContext = null
+                                                attachmentStatus = null
+                                                draft = ""
+                                            },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Text("   ↳  ${workspace.title}", modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         }
                                     }
                                 }
