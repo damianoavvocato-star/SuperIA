@@ -32,8 +32,8 @@ Il flusso attuale è limitato ai repository pubblici. Non richiede accesso ai re
 
 ## Limiti ancora aperti
 
-- Non è ancora presente un selettore UI dei repository né una schermata di revisione diff.
-- L'assistente chat non è ancora collegato a un agente che trasformi automaticamente una richiesta in piano, file, commit e build.
+- La schermata Impostazioni ora può caricare e selezionare repository pubblici e creare un nuovo repository pubblico dopo conferma esplicita. La revisione diff prima della scrittura è ancora da implementare.
+- L'assistente chat non è ancora collegato a un agente che trasformi automaticamente una richiesta in piano, file, commit e build; il selettore repository è per ora nelle Impostazioni.
 - La creazione repo/branch, la scrittura file e il dispatch Actions sono disponibili come client API, ma vanno integrati in un flusso UI confermato.
 - Non è stato eseguito un collegamento OAuth reale con un account di test.
 - Non è stato eseguito un push di prova o un workflow dispatch dall'app.
