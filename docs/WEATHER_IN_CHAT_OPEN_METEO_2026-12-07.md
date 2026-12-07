@@ -2,7 +2,7 @@
 
 ## Stato
 
-Prima integrazione implementata nel ramo `integration/magiciaedit-audit`. Non ancora dichiarata verificata su dispositivo: i workflow CI devono terminare e la funzione va provata con il backend distribuito.
+Prima integrazione implementata nel ramo `integration/magiciaedit-audit`. I cinque workflow CI sul codice meteo/ricerca/traffico risultano superati al commit `17c7bcb7ed4feb76fe6961113cad97bddd7b6bf4`. Non è ancora verificata su dispositivo: il backend di produzione non è provisionato né distribuito. `services/api/wrangler.jsonc` contiene ancora `REPLACE_WITH_HYPERDRIVE_CONFIG_ID` e `workers_dev` è `false`; i test runtime CI usano un Worker locale e PostgreSQL effimero, non il servizio di produzione.
 
 ## Funzionamento
 
@@ -25,6 +25,10 @@ Fonti ufficiali:
 - https://open-meteo.com/en/terms
 - https://open-meteo.com/en/docs
 - https://open-meteo.com/
+
+## Blocco per il test su dispositivo
+
+L'app può chiamare questo endpoint soltanto dopo aver salvato una configurazione online valida (URL HTTPS del backend e token dispositivo). Prima di generare l'APK di prova meteo occorre provisionare un database PostgreSQL persistente, configurare il binding Cloudflare Hyperdrive, impostare i segreti di produzione, distribuire il Worker e verificare `/health`, il pairing e una richiesta meteo autenticata. Non usare l'endpoint locale CI come backend per il telefono.
 
 ## Protezioni implementate
 
