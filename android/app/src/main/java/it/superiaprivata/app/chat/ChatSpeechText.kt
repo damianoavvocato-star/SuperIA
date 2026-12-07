@@ -14,8 +14,6 @@ internal object ChatSpeechText {
             "leggi ad alta voce",
             "leggilo ad alta voce",
             "leggimi ad alta voce",
-            "leggi questo testo",
-            "leggimi",
             "pronuncia ad alta voce",
             "read aloud",
             "read this aloud",
