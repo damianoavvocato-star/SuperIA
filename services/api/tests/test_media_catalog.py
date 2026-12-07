@@ -14,6 +14,9 @@ def test_catalog_contains_the_requested_creative_services():
         "leonardo_ai", "ideogram", "adobe_firefly", "dreamina",
         "pixverse", "kling_ai", "runway", "suno", "artflow",
         "groq_whisper", "deepgram_stt", "assemblyai_stt", "speechmatics_stt",
+        "google_docs", "anytype", "perplexity", "playground_ai", "fotor",
+        "capcut", "pollar_news", "amazon_freevee", "gemini_api",
+        "openrouter_free", "mistral_api", "huggingface_inference", "cerebras_inference",
     } <= ids
 
 
@@ -64,3 +67,61 @@ def test_speech_to_text_api_candidates_are_catalogued_but_fail_closed():
         assert provider is not None
         assert Capability.SPEECH_TO_TEXT in provider.capabilities
         assert provider.eligible_for_automatic_routing is False
+
+
+
+def test_productivity_and_research_integrations_are_catalogued_without_overclaiming():
+    docs = get_media_provider("google_docs")
+    assert docs is not None
+    assert docs.access_mode is AccessMode.OFFICIAL_API
+    assert Capability.DOCUMENT_CREATION in docs.capabilities
+    assert not docs.eligible_for_automatic_routing
+
+    anytype = get_media_provider("anytype")
+    assert anytype is not None
+    assert anytype.access_mode is AccessMode.LOCAL_API
+    assert Capability.KNOWLEDGE_MANAGEMENT in anytype.capabilities
+
+    perplexity = get_media_provider("perplexity")
+    assert perplexity is not None
+    assert perplexity.access_mode is AccessMode.WEB_APP_ONLY
+    assert Capability.WEB_RESEARCH in perplexity.capabilities
+
+    pollar = get_media_provider("pollar_news")
+    assert pollar is not None
+    assert Capability.NEWS_RESEARCH in pollar.capabilities
+
+
+def test_creative_web_plans_are_not_mistaken_for_free_apis():
+    for provider_id in ("playground_ai", "capcut"):
+        provider = get_media_provider(provider_id)
+        assert provider is not None
+        assert provider.access_mode is AccessMode.WEB_APP_ONLY
+        assert not provider.eligible_for_automatic_routing
+
+    fotor = get_media_provider("fotor")
+    assert fotor is not None
+    assert fotor.access_mode is AccessMode.API_PAID_OR_PREPAID
+    assert not fotor.eligible_for_automatic_routing
+
+
+def test_discontinued_freevee_is_not_an_active_integration():
+    freevee = get_media_provider("amazon_freevee")
+    assert freevee is not None
+    assert freevee.access_mode is AccessMode.DISCONTINUED
+    assert not freevee.eligible_for_automatic_routing
+
+
+def test_free_model_api_candidates_keep_their_guards():
+    openrouter = get_media_provider("openrouter_free")
+    assert openrouter is not None
+    assert openrouter.api_zero_cost_verified
+    assert openrouter.no_payment_method_verified
+    assert openrouter.hard_stop_verified
+    assert not openrouter.data_policy_approved
+    assert not openrouter.eligible_for_automatic_routing
+
+    for provider_id in ("gemini_api", "mistral_api", "huggingface_inference", "cerebras_inference"):
+        provider = get_media_provider(provider_id)
+        assert provider is not None
+        assert not provider.eligible_for_automatic_routing
