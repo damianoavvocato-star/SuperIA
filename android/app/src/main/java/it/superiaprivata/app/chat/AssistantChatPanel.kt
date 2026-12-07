@@ -306,6 +306,8 @@ fun AssistantChatPanel(
         if (openRouterCallbackStatus != null) showSettings = true
     }
     var showMainMenu by remember { mutableStateOf(false) }
+    var showProjects by rememberSaveable { mutableStateOf(false) }
+    var projectSearch by rememberSaveable { mutableStateOf("") }
     var showWorkspaceActions by rememberSaveable { mutableStateOf(false) }
     var showResearchTools by rememberSaveable { mutableStateOf(false) }
     var researchQuery by rememberSaveable { mutableStateOf("") }
@@ -342,11 +344,12 @@ fun AssistantChatPanel(
     BackHandler(
         enabled = showTimelineEditor || showSettings || showResearchTools ||
             showArchivedWorkspaces || showWorkspaceActions || renameWorkspace ||
-            showMainMenu || showAttachmentMenu
+            showProjects || showMainMenu || showAttachmentMenu
     ) {
         when {
             showAttachmentMenu -> showAttachmentMenu = false
             showMainMenu -> showMainMenu = false
+            showProjects -> showProjects = false
             showTimelineEditor -> showTimelineEditor = false
             renameWorkspace -> renameWorkspace = false
             showWorkspaceActions -> showWorkspaceActions = false
@@ -709,6 +712,11 @@ fun AssistantChatPanel(
                 Box {
                     OutlinedButton(onClick = { showMainMenu = true }) { Text("Menu") }
                     DropdownMenu(expanded = showMainMenu, onDismissRequest = { showMainMenu = false }) {
+                        DropdownMenuItem(text = { Text("I miei progetti") }, onClick = {
+                            showMainMenu = false
+                            projectSearch = ""
+                            showProjects = true
+                        })
                         DropdownMenuItem(text = { Text("Nuova chat") }, onClick = {
                             showMainMenu = false
                             runCatching {
@@ -795,6 +803,86 @@ fun AssistantChatPanel(
                             showMainMenu = false
                             showWorkspaceActions = !showWorkspaceActions
                         })
+                    }
+                }
+            }
+            if (showProjects) {
+                val allProjects = workspaces.filter { it.kind == ChatWorkspace.Kind.PROJECT && it.archived == showArchivedWorkspaces }
+                val matchingProjects = allProjects.filter { project ->
+                    project.title.contains(projectSearch.trim(), ignoreCase = true) ||
+                        workspaces.any { child ->
+                            !child.archived.equals(showArchivedWorkspaces).not() &&
+                                validParentProjectId(child.id) == project.id &&
+                                child.title.contains(projectSearch.trim(), ignoreCase = true)
+                        }
+                }
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            IconButton(onClick = { showProjects = false }) {
+                                Icon(Icons.Default.ArrowBack, contentDescription = "Torna alla chat")
+                            }
+                            Text("I miei progetti", style = MaterialTheme.typography.titleMedium)
+                            androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                            Text("${allProjects.size}", style = MaterialTheme.typography.labelMedium)
+                        }
+                        OutlinedTextField(
+                            value = projectSearch,
+                            onValueChange = { projectSearch = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Cerca un progetto o una chat") },
+                            singleLine = true
+                        )
+                        if (matchingProjects.isEmpty()) {
+                            Text(
+                                if (allProjects.isEmpty()) "Non hai ancora creato progetti. Usa Menu → Nuovo progetto."
+                                else "Nessun progetto trovato.",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                items(matchingProjects, key = { "project_${it.id}" }) { project ->
+                                    OutlinedButton(
+                                        onClick = {
+                                            selectedWorkspaceId = project.id
+                                            showProjects = false
+                                            attachedDocumentContext = null
+                                            attachmentStatus = null
+                                            draft = ""
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text("▣  ${project.title}", modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    val childChats = workspaces.filter { child ->
+                                        child.kind == ChatWorkspace.Kind.CHAT &&
+                                            child.archived == showArchivedWorkspaces &&
+                                            validParentProjectId(child.id) == project.id &&
+                                            (projectSearch.isBlank() || child.title.contains(projectSearch.trim(), ignoreCase = true) || project.title.contains(projectSearch.trim(), ignoreCase = true))
+                                    }
+                                    items(childChats, key = { "chat_${it.id}" }) { chat ->
+                                        TextButton(
+                                            onClick = {
+                                                selectedWorkspaceId = chat.id
+                                                showProjects = false
+                                                attachedDocumentContext = null
+                                                attachmentStatus = null
+                                                draft = ""
+                                            },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Text("   ↳  ${chat.title}", modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
