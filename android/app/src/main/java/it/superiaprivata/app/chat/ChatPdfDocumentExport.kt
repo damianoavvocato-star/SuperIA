@@ -69,7 +69,7 @@ object ChatPdfDocumentExport {
             var markdownIndex = 0
             while (markdownIndex < markdownLines.size) {
                 val trimmed = markdownLines[markdownIndex].trim()
-                val imageMarker = Regex("""!\\[([^\\]]*)]\\(attachment:([^)]+)\\)""").matchEntire(trimmed)
+                val imageMarker = Regex("""!\[([^\]]*)]\(attachment:([^)]+)\)""").matchEntire(trimmed)
                 if (imageMarker != null) {
                     lines += "$IMAGE_MARKER_PREFIX${imageMarker.groupValues[2]}" to bodyPaint
                     markdownIndex++
