@@ -1788,6 +1788,26 @@ fun AssistantChatPanel(
                                                 )
                                                 attachmentStatus = "Per consultare il meteo in tempo reale, collega prima il backend gratuito nelle Impostazioni."
                                             }
+                                        } else if (ChatResearchIntent.requiresTraffic(request)) {
+                                            val roadOrPlace = ChatResearchIntent.trafficQuery(request).orEmpty()
+                                            val trafficContext = """
+                                                VERIFICA TRAFFICO — LIMITAZIONE IMPORTANTE
+                                                L'utente chiede informazioni sul traffico per: $roadOrPlace.
+                                                SuperIA al momento NON dispone di un feed live di traffico verificato integrato.
+                                                Non inventare code, incidenti, chiusure, velocità o tempi di percorrenza.
+                                                Non interpretare l'assenza di risultati come strada libera.
+                                                Indica chiaramente il limite e fornisci il collegamento alla fonte istituzionale italiana CCISS:
+                                                https://www.cciss.it/web/cciss/homepage
+                                                Per le autostrade, suggerisci anche di controllare il gestore ufficiale del tratto.
+                                                Le notizie di GDELT non sono un sostituto del flusso live degli incidenti.
+                                            """.trimIndent()
+                                            messagesWithHistory = ChatResearchIntent.appendFormattedResearchContext(
+                                                messagesWithHistory,
+                                                trafficContext,
+                                                maxContextCharacters = 2_000,
+                                                failureLabel = "Traffico live non disponibile"
+                                            )
+                                            attachmentStatus = "Il collegamento a un flusso di traffico live non è ancora attivo. SuperIA indica la fonte ufficiale CCISS senza inventare condizioni stradali."
                                         } else if (ChatResearchIntent.requiresNews(request)) {
                                             val topic = ChatResearchIntent.newsQuery(request).orEmpty()
                                             if (onlineConfigured) {
