@@ -24,9 +24,18 @@ class TrafficFeedInvalid(RuntimeError):
     """The official traffic feed returned invalid data."""
 
 
-def _tag_text(element: ET.Element, name: str) -> str:
-    child = element.find(name)
-    return (child.text or "").strip() if child is not None else ""
+def _local_name(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1].lower()
+
+
+def _tag_text(element: ET.Element, *names: str) -> str:
+    wanted = {name.lower() for name in names}
+    for child in element:
+        if _local_name(child.tag) in wanted:
+            value = "".join(child.itertext()).strip()
+            if value:
+                return value
+    return ""
 
 
 def _safe_date(value: str) -> str:
@@ -89,21 +98,25 @@ class CcissTrafficClient:
         except ET.ParseError as exc:
             raise TrafficFeedInvalid("Il feed CCISS ha restituito XML non valido.") from exc
 
-        items = root.findall("./channel/item")
-        if not items:
-            items = root.findall(".//{*}entry")
+        items = [
+            element for element in root.iter()
+            if _local_name(element.tag) in {"item", "entry"}
+        ]
         needle = query.casefold()
         results: list[dict[str, str]] = []
         for item in items:
             title = _tag_text(item, "title")
-            description = _tag_text(item, "description")
+            description = _tag_text(item, "description", "summary", "content")
             link = _tag_text(item, "link")
             if not link:
-                link_element = item.find("link")
+                link_element = next(
+                    (child for child in item if _local_name(child.tag) == "link"),
+                    None,
+                )
                 if link_element is not None:
                     link = (link_element.attrib.get("href") or "").strip()
-            guid = _tag_text(item, "guid")
-            published = _tag_text(item, "pubDate") or _tag_text(item, "published") or _tag_text(item, "updated")
+            guid = _tag_text(item, "guid", "id")
+            published = _tag_text(item, "pubDate", "published", "updated")
             if not title or not link.startswith("https://www.cciss.it/"):
                 continue
             if needle not in f"{title} {description}".casefold():
