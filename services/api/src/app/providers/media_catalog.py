@@ -67,7 +67,7 @@ _PROVIDERS = (
         capabilities=frozenset({Capability.DOCUMENT_CREATION}),
         access_mode=AccessMode.OFFICIAL_API, official_url="https://developers.google.com/workspace/docs/api",
         free_web_tier=True,
-        notes="Official Docs API standard usage is available at no additional cost within quotas. Requires a Google Cloud project and OAuth authorization. Quota exhaustion returns rate-limit errors; do not enable paid Workspace/MCP tiers. This is a document service, not an AI model.",
+        notes="Official Docs API standard usage is available at no additional cost within quotas. Requires a Google Cloud project and OAuth authorization. The current Italian limits page warns that quota increases/excess use may incur Google Cloud billing during 2026; enforce conservative quotas and never enable paid tiers. This is a document service, not an AI model.",
     ),
     MediaProvider(
         id="anytype", name="Anytype",
