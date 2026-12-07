@@ -46,6 +46,7 @@ from app.provider_oauth import (
 )
 from app.weather import OpenMeteoWeatherClient, WeatherLocationNotFound, WeatherUnavailable
 from app.news import GdeltNewsClient, NewsUnavailable, NewsUpstreamError
+from app.traffic import CcissTrafficClient, TrafficFeedInvalid, TrafficUnavailable
 from app.provider_probe_state import (
     has_fresh_provider_probe,
     initialize_provider_probe_store,
@@ -153,6 +154,11 @@ class NewsSearchRequest(BaseModel):
     timespan: str = Field(default="1day", pattern="^(1day|3days|1week)$")
 
 
+class TrafficSearchRequest(BaseModel):
+    query: str = Field(min_length=2, max_length=150)
+    max_results: int = Field(default=20, ge=1, le=30)
+
+
 app = FastAPI(
     title="SuperIA API",
     version="0.4.0",
@@ -204,6 +210,11 @@ def get_weather_client() -> OpenMeteoWeatherClient:
 def get_gdelt_news_client() -> GdeltNewsClient:
     """Return the public GDELT news client; no API key or account required."""
     return GdeltNewsClient()
+
+
+def get_cciss_traffic_client() -> CcissTrafficClient:
+    """Return the official public CCISS traffic RSS client; no API key required."""
+    return CcissTrafficClient()
 
 
 @lru_cache(maxsize=1)
@@ -578,6 +589,7 @@ async def capabilities(
             "research": "partially-implemented",
             "weather": "open-meteo-keyless-private-use",
             "news": "gdelt-keyless-public-api",
+            "traffic": "cciss-official-public-rss",
             "agents": "planned",
         },
         "research_modules": {
@@ -586,6 +598,7 @@ async def capabilities(
             "scholarly_search": "keyless-free",
             "weather_forecast": "keyless-free-noncommercial",
             "news_search": "keyless-free-with-attribution",
+            "traffic_alerts": "cciss-public-rss-with-attribution",
         },
         "external_providers_enabled_by_default": False,
         "paid_fallback": False,
@@ -936,6 +949,47 @@ async def news_search(
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except NewsUpstreamError as exc:
         raise HTTPException(status_code=502, detail="Il servizio notizie ha restituito una risposta non valida.") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/traffic/cciss", tags=["traffic"])
+async def cciss_traffic_search(
+    request: TrafficSearchRequest,
+    device_id: str = Depends(require_api_token),
+    traffic: CcissTrafficClient = Depends(get_cciss_traffic_client),
+) -> dict[str, object]:
+    """Search the latest published traffic alerts from the official CCISS RSS feed."""
+    database_url = _auth_database_path()
+    try:
+        device_allowed, device_retry, _ = consume_rate_limit(
+            database_url, f"traffic-device:{device_id}", limit=3, window_seconds=60
+        )
+        global_allowed, global_retry, _ = consume_rate_limit(
+            database_url, "traffic-global", limit=1, window_seconds=5
+        )
+        daily_allowed, daily_retry, _ = consume_rate_limit(
+            database_url, "traffic-global-daily", limit=1_000, window_seconds=86_400
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Protezione traffico temporaneamente non disponibile.") from exc
+    if not device_allowed or not global_allowed or not daily_allowed:
+        retry_after = max(
+            device_retry if not device_allowed else 1,
+            global_retry if not global_allowed else 1,
+            daily_retry if not daily_allowed else 1,
+        )
+        raise HTTPException(
+            status_code=429,
+            detail="Limite temporaneo della ricerca traffico raggiunto; riprova tra poco.",
+            headers={"Retry-After": str(retry_after)},
+        )
+    try:
+        return await traffic.search(request.query, max_results=request.max_results)
+    except TrafficUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except TrafficFeedInvalid as exc:
+        raise HTTPException(status_code=502, detail="Il feed ufficiale CCISS ha restituito dati non validi.") from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
