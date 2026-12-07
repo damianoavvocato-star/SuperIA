@@ -17,6 +17,7 @@ def test_catalog_contains_the_requested_creative_services():
         "google_docs", "anytype", "perplexity", "playground_ai", "fotor",
         "capcut", "pollar_news", "amazon_freevee", "gemini_api",
         "openrouter_free", "mistral_api", "huggingface_inference", "cerebras_inference",
+        "gdelt_news", "tomtom_traffic",
     } <= ids
 
 
@@ -90,6 +91,21 @@ def test_productivity_and_research_integrations_are_catalogued_without_overclaim
     pollar = get_media_provider("pollar_news")
     assert pollar is not None
     assert Capability.NEWS_RESEARCH in pollar.capabilities
+
+    gdelt = get_media_provider("gdelt_news")
+    assert gdelt is not None
+    assert gdelt.access_mode is AccessMode.OFFICIAL_API
+    assert gdelt.no_payment_method_verified
+    assert gdelt.hard_stop_verified
+    assert Capability.NEWS_RESEARCH in gdelt.capabilities
+    assert not gdelt.eligible_for_automatic_routing
+
+    traffic = get_media_provider("tomtom_traffic")
+    assert traffic is not None
+    assert traffic.no_payment_method_verified
+    assert not traffic.hard_stop_verified
+    assert Capability.TRAFFIC_INFORMATION in traffic.capabilities
+    assert not traffic.eligible_for_automatic_routing
 
 
 def test_creative_web_plans_are_not_mistaken_for_free_apis():
