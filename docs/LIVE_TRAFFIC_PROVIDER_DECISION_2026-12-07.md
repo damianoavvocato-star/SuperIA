@@ -2,9 +2,9 @@
 
 ## Decisione attuale
 
-Non attivare un provider live di traffico finché non è disponibile una fonte stabile, con licenza e limiti verificati, e senza una possibilità di addebito automatico. Non mostrare mai una strada come libera soltanto perché una ricerca non restituisce eventi.
+È stato collegato il feed RSS ufficiale CCISS, senza chiave API, account o carta. L'integrazione è documentata in `docs/CHAT_TRAFFIC_CCISS_RSS_2026-12-07.md`. La prima verifica end-to-end con una risposta live del feed dal backend resta da fare.
 
-La chat ora riconosce le domande esplicite sul traffico e risponde in modo trasparente: indica che il feed live non è ancora collegato e fornisce il portale ufficiale CCISS. Non inventa incidenti, code, velocità o tempi di percorrenza.
+La chat riconosce le domande esplicite sul traffico e interroga il feed per strada/località. Mostra le ultime segnalazioni pubblicate, non una mappa completa né una garanzia che la strada sia libera. Non inventa incidenti, code, velocità o tempi di percorrenza.
 
 ## Fonti esaminate
 
@@ -32,11 +32,11 @@ La chat ora riconosce le domande esplicite sul traffico e risponde in modo trasp
 
 ## Comportamento richiesto in SuperIA
 
-Fino all'attivazione di una fonte API verificata:
 - non dichiarare di avere una mappa o un flusso completo di traffico in tempo reale;
 - non stimare velocità o minuti di ritardo da articoli di giornale;
 - indirizzare alle fonti istituzionali CCISS e, per le autostrade, ai portali dei gestori;
-- distinguere sempre tra segnalazioni pubblicate, incidenti ancora attivi e traffico effettivo misurato.
+- distinguere sempre tra segnalazioni pubblicate, incidenti ancora attivi e traffico effettivo misurato;
+- un feed vuoto o non raggiungibile non significa che la strada sia libera.
 
 ## Fonti consultate
 
