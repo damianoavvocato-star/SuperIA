@@ -13,6 +13,7 @@ def test_catalog_contains_the_requested_creative_services():
         "google_flow", "google_pomelli", "fish_audio", "elevenlabs",
         "leonardo_ai", "ideogram", "adobe_firefly", "dreamina",
         "pixverse", "kling_ai", "runway", "suno", "artflow",
+        "groq_whisper", "deepgram_stt", "assemblyai_stt", "speechmatics_stt",
     } <= ids
 
 
@@ -47,3 +48,19 @@ def test_paid_api_services_are_explicitly_excluded():
 
 def test_unknown_provider_returns_none():
     assert get_media_provider("made_up_provider") is None
+
+
+def test_speech_to_text_api_candidates_are_catalogued_but_fail_closed():
+    groq = get_media_provider("groq_whisper")
+    assert groq is not None
+    assert Capability.SPEECH_TO_TEXT in groq.capabilities
+    assert groq.api_zero_price_model == "whisper-large-v3-turbo"
+    assert groq.api_zero_cost_verified is True
+    assert groq.no_payment_method_verified is False
+    assert groq.eligible_for_automatic_routing is False
+
+    for provider_id in ("deepgram_stt", "assemblyai_stt", "speechmatics_stt"):
+        provider = get_media_provider(provider_id)
+        assert provider is not None
+        assert Capability.SPEECH_TO_TEXT in provider.capabilities
+        assert provider.eligible_for_automatic_routing is False
