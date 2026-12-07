@@ -11,6 +11,7 @@ Implementata nel ramo `integration/magiciaedit-audit`. Il backend espone `POST /
 - Ricerca in modalità ArtList, JSON, massimo 5 articoli, ordinati per data, intervallo predefinito ultime 24 ore.
 - I risultati contengono titolo, URL originale, dominio, data di rilevamento, lingua e paese della fonte quando disponibili.
 - L'app non copia l'articolo completo e non inventa un riassunto: l'assistente riceve i metadati e il link e può chiedere di aprire/leggere la fonte.
+- Le richieste esplicite come `Ultime notizie su ...` vengono riconosciute automaticamente nella chat. Le domande generiche non attivano una ricerca.
 - Attribuzione GDELT Project e link sono inclusi nei risultati e nel contesto chat.
 
 ## Limiti e sicurezza
