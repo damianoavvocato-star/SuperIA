@@ -1790,24 +1790,43 @@ fun AssistantChatPanel(
                                             }
                                         } else if (ChatResearchIntent.requiresTraffic(request)) {
                                             val roadOrPlace = ChatResearchIntent.trafficQuery(request).orEmpty()
-                                            val trafficContext = """
-                                                VERIFICA TRAFFICO — LIMITAZIONE IMPORTANTE
-                                                L'utente chiede informazioni sul traffico per: $roadOrPlace.
-                                                SuperIA al momento NON dispone di un feed live di traffico verificato integrato.
-                                                Non inventare code, incidenti, chiusure, velocità o tempi di percorrenza.
-                                                Non interpretare l'assenza di risultati come strada libera.
-                                                Indica chiaramente il limite e fornisci il collegamento alla fonte istituzionale italiana CCISS:
-                                                https://www.cciss.it/web/cciss/homepage
-                                                Per le autostrade, suggerisci anche di controllare il gestore ufficiale del tratto.
-                                                Le notizie di GDELT non sono un sostituto del flusso live degli incidenti.
-                                            """.trimIndent()
-                                            messagesWithHistory = ChatResearchIntent.appendFormattedResearchContext(
-                                                messagesWithHistory,
-                                                trafficContext,
-                                                maxContextCharacters = 2_000,
-                                                failureLabel = "Traffico live non disponibile"
-                                            )
-                                            attachmentStatus = "Il collegamento a un flusso di traffico live non è ancora attivo. SuperIA indica la fonte ufficiale CCISS senza inventare condizioni stradali."
+                                            if (onlineConfigured) {
+                                                try {
+                                                    val alerts = OnlineResearchClient.searchTraffic(
+                                                        OnlineConnectionConfig(pairedEndpoint, backendToken),
+                                                        roadOrPlace
+                                                    )
+                                                    messagesWithHistory = ChatResearchIntent.appendResearchContext(
+                                                        messagesWithHistory,
+                                                        alerts,
+                                                        failure = if (alerts.isEmpty()) {
+                                                            "Il feed CCISS non ha restituito segnalazioni per questa ricerca; questo NON significa che la strada sia libera."
+                                                        } else null
+                                                    )
+                                                    attachmentStatus = if (alerts.isEmpty()) {
+                                                        "Nessuna segnalazione CCISS trovata per $roadOrPlace. L'assenza di risultati non indica strada libera."
+                                                    } else {
+                                                        "Segnalazioni CCISS trovate per $roadOrPlace: ${alerts.size}. Sono avvisi pubblicati, non una garanzia di copertura completa."
+                                                    }
+                                                } catch (trafficFailure: Exception) {
+                                                    if (trafficFailure is CancellationException) throw trafficFailure
+                                                    messagesWithHistory = ChatResearchIntent.appendFormattedResearchContext(
+                                                        messagesWithHistory,
+                                                        "Non è stato possibile verificare il feed CCISS per $roadOrPlace. Non inventare incidenti, code, chiusure, velocità o tempi di percorrenza. Indica che il servizio è temporaneamente non disponibile e rimanda alla fonte ufficiale https://www.cciss.it/web/cciss/homepage.",
+                                                        maxContextCharacters = 2_000,
+                                                        failureLabel = "Traffico CCISS non disponibile"
+                                                    )
+                                                    attachmentStatus = "Feed CCISS temporaneamente non disponibile; nessuna condizione stradale è stata inventata."
+                                                }
+                                            } else {
+                                                messagesWithHistory = ChatResearchIntent.appendFormattedResearchContext(
+                                                    messagesWithHistory,
+                                                    "L'utente chiede informazioni sul traffico per $roadOrPlace. Il backend SuperIA non è collegato: non inventare incidenti, code, chiusure o tempi. Indica la fonte ufficiale CCISS https://www.cciss.it/web/cciss/homepage.",
+                                                    maxContextCharacters = 2_000,
+                                                    failureLabel = "Traffico live non disponibile"
+                                                )
+                                                attachmentStatus = "Collega il backend SuperIA per consultare le ultime segnalazioni CCISS."
+                                            }
                                         } else if (ChatResearchIntent.requiresNews(request)) {
                                             val topic = ChatResearchIntent.newsQuery(request).orEmpty()
                                             if (onlineConfigured) {
