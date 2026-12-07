@@ -300,6 +300,13 @@ fun AssistantChatPanel(
     }
     var githubAuthBusy by remember { mutableStateOf(false) }
     var githubStatus by remember { mutableStateOf("GitHub non collegato. Il collegamento è facoltativo.") }
+    var githubRepositories by remember { mutableStateOf<List<GitHubRepository>>(emptyList()) }
+    var githubRepoLoading by remember { mutableStateOf(false) }
+    var githubRepoStatus by remember { mutableStateOf<String?>(null) }
+    var selectedGithubRepository by rememberSaveable { mutableStateOf("") }
+    var newGithubRepositoryName by rememberSaveable { mutableStateOf("") }
+    var newGithubRepositoryDescription by rememberSaveable { mutableStateOf("") }
+    var showCreateGithubRepositoryDialog by rememberSaveable { mutableStateOf(false) }
     var exitDiagnostic by remember(context) { mutableStateOf(RuntimeExitDiagnostics.read(context)) }
     var generating by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
@@ -1598,6 +1605,123 @@ fun AssistantChatPanel(
                 }
             }
             Text(githubStatus, style = MaterialTheme.typography.bodySmall)
+
+            if (githubConnected) {
+                Divider(color = MaterialTheme.colorScheme.outlineVariant)
+                Text("Repository GitHub", style = MaterialTheme.typography.titleSmall)
+                OutlinedButton(
+                    enabled = !githubRepoLoading && !githubAuthBusy,
+                    onClick = {
+                        scope.launch {
+                            githubRepoLoading = true
+                            githubRepoStatus = "Caricamento repository pubblici autorizzati…"
+                            try {
+                                val token = withContext(Dispatchers.IO) { githubTokenStore.load() }
+                                    ?: throw IllegalStateException("Collega nuovamente GitHub.")
+                                githubRepositories = GitHubRepositoryClient.listRepositories(token)
+                                githubRepoStatus = "${githubRepositories.size} repository caricati."
+                            } catch (error: Exception) {
+                                githubRepoStatus = error.message ?: "Impossibile caricare i repository."
+                            } finally {
+                                githubRepoLoading = false
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (githubRepoLoading) "Caricamento…" else "Carica i miei repository") }
+                OutlinedButton(
+                    enabled = !githubRepoLoading && !githubAuthBusy,
+                    onClick = { showCreateGithubRepositoryDialog = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Crea nuovo repository pubblico") }
+                githubRepoStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                if (githubRepositories.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        githubRepositories.forEach { repository ->
+                            OutlinedButton(
+                                onClick = { selectedGithubRepository = repository.fullName },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    (if (selectedGithubRepository == repository.fullName) "✓ " else "") +
+                                        repository.fullName + " · " + repository.defaultBranch,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+                githubRepositories.firstOrNull { it.fullName == selectedGithubRepository }?.let { selected ->
+                    Text("Repository selezionato: ${selected.fullName}", style = MaterialTheme.typography.bodySmall)
+                    OutlinedButton(
+                        onClick = {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse(selected.htmlUrl))
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Apri repository su GitHub") }
+                }
+            }
+
+            if (showCreateGithubRepositoryDialog) {
+                AlertDialog(
+                    onDismissRequest = { showCreateGithubRepositoryDialog = false },
+                    title = { Text("Crea repository pubblico") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Il repository sarà visibile pubblicamente su GitHub. Non caricare dati personali o segreti.", style = MaterialTheme.typography.bodySmall)
+                            OutlinedTextField(
+                                value = newGithubRepositoryName,
+                                onValueChange = { newGithubRepositoryName = it },
+                                label = { Text("Nome repository") },
+                                singleLine = true
+                            )
+                            OutlinedTextField(
+                                value = newGithubRepositoryDescription,
+                                onValueChange = { newGithubRepositoryDescription = it },
+                                label = { Text("Descrizione (facoltativa)") },
+                                minLines = 2,
+                                maxLines = 3
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(
+                            enabled = !githubRepoLoading && newGithubRepositoryName.isNotBlank(),
+                            onClick = {
+                                scope.launch {
+                                    githubRepoLoading = true
+                                    try {
+                                        val token = withContext(Dispatchers.IO) { githubTokenStore.load() }
+                                            ?: throw IllegalStateException("Collega nuovamente GitHub.")
+                                        val created = GitHubRepositoryClient.createPublicRepository(
+                                            token,
+                                            newGithubRepositoryName.trim(),
+                                            newGithubRepositoryDescription.trim()
+                                        )
+                                        githubRepositories = listOf(created) + githubRepositories.filterNot { it.fullName == created.fullName }
+                                        selectedGithubRepository = created.fullName
+                                        newGithubRepositoryName = ""
+                                        newGithubRepositoryDescription = ""
+                                        githubRepoStatus = "Repository pubblico creato: ${created.fullName}."
+                                        showCreateGithubRepositoryDialog = false
+                                    } catch (error: Exception) {
+                                        githubRepoStatus = error.message ?: "Creazione repository non riuscita."
+                                    } finally {
+                                        githubRepoLoading = false
+                                    }
+                                }
+                            }
+                        ) { Text(if (githubRepoLoading) "Creazione…" else "Conferma e crea") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showCreateGithubRepositoryDialog = false }) { Text("Annulla") }
+                    }
+                )
+            }
 
             }
 
