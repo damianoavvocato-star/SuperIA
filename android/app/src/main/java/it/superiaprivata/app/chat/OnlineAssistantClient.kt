@@ -1120,6 +1120,34 @@ object OnlineResearchClient {
             )
         }
 
+    suspend fun searchNews(config: OnlineConnectionConfig, query: String): List<WebResearchHit> =
+        withContext(Dispatchers.IO) {
+            require(query.trim().length in 3..300) { "La ricerca notizie deve contenere da 3 a 300 caratteri." }
+            val response = post(
+                config,
+                "/api/v1/news/search",
+                JSONObject().put("query", query.trim()).put("max_results", 5).put("timespan", "1day")
+            )
+            val results = response.optJSONArray("results") ?: JSONArray()
+            buildList {
+                for (index in 0 until results.length()) {
+                    val item = results.optJSONObject(index) ?: continue
+                    val url = item.optString("url")
+                    if (!url.startsWith("https://")) continue
+                    val title = item.optString("title").take(300)
+                    val source = item.optString("source").take(180)
+                    val published = item.optString("published_at").take(40)
+                    val excerpt = buildString {
+                        append("Fonte: GDELT Project")
+                        if (source.isNotBlank()) append(" · $source")
+                        if (published.isNotBlank()) append(" · rilevato: $published")
+                        append(". Apri il link per leggere l'articolo originale.")
+                    }
+                    if (title.isNotBlank()) add(WebResearchHit(title, url.take(2048), excerpt, 0.0))
+                }
+            }
+        }
+
     suspend fun searchWeb(config: OnlineConnectionConfig, query: String): List<WebResearchHit> =
         withContext(Dispatchers.IO) {
             require(query.trim().length in 3..400) { "La ricerca deve contenere da 3 a 400 caratteri." }
