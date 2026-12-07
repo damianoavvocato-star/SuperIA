@@ -1749,7 +1749,37 @@ fun AssistantChatPanel(
                                             messagesWithHistory,
                                             availableImageNames
                                         )
-                                        if (ChatResearchIntent.requiresScholarlyResearch(request)) {
+                                        if (ChatResearchIntent.requiresWeather(request)) {
+                                            val location = ChatResearchIntent.weatherLocation(request).orEmpty()
+                                            if (onlineConfigured) {
+                                                try {
+                                                    val weatherContext = OnlineResearchClient.fetchWeather(
+                                                        OnlineConnectionConfig(pairedEndpoint, backendToken),
+                                                        location
+                                                    )
+                                                    messagesWithHistory = ChatResearchIntent.appendFormattedResearchContext(
+                                                        messagesWithHistory,
+                                                        weatherContext
+                                                    )
+                                                    attachmentStatus = "Meteo aggiornato per $location: condizioni attuali e previsioni orarie e dei prossimi 7 giorni aggiunte alla chat."
+                                                } catch (weatherFailure: Exception) {
+                                                    if (weatherFailure is CancellationException) throw weatherFailure
+                                                    messagesWithHistory = ChatResearchIntent.appendFormattedResearchContext(
+                                                        messagesWithHistory,
+                                                        "",
+                                                        "consultazione meteo non riuscita: ${weatherFailure.message ?: "servizio non disponibile"}. Non dichiarare di aver verificato dati aggiornati."
+                                                    )
+                                                    attachmentStatus = "Meteo non disponibile: SuperIA segnalerà che non ha potuto consultare dati aggiornati."
+                                                }
+                                            } else {
+                                                messagesWithHistory = ChatResearchIntent.appendFormattedResearchContext(
+                                                    messagesWithHistory,
+                                                    "",
+                                                    "collega il dispositivo al backend gratuito SuperIA per consultare il meteo aggiornato"
+                                                )
+                                                attachmentStatus = "Per consultare il meteo in tempo reale, collega prima il backend gratuito nelle Impostazioni."
+                                            }
+                                        } else if (ChatResearchIntent.requiresScholarlyResearch(request)) {
                                             if (onlineConfigured) {
                                                 try {
                                                     val scholarly = OnlineResearchClient.searchScholarly(
