@@ -506,6 +506,26 @@ fun AssistantChatPanel(
         }
     }
 
+    var pendingPdfExport by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val exportPdfPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        val pending = pendingPdfExport
+        pendingPdfExport = null
+        if (uri != null && pending != null) {
+            scope.launch {
+                try {
+                    ChatPdfDocumentExport.write(context.contentResolver, uri, pending.first, pending.second)
+                    exportStatus = "Documento PDF impaginato salvato nella posizione scelta."
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    exportStatus = error.message ?: "Esportazione PDF non riuscita."
+                }
+            }
+        }
+    }
+
     var pendingMarkdownExport by remember { mutableStateOf<String?>(null) }
     val exportMarkdownPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/markdown")
@@ -1376,6 +1396,17 @@ fun AssistantChatPanel(
                                                 exportMarkdownPicker.launch(title)
                                             }
                                         ) { Text("Salva .md") }
+                                        TextButton(
+                                            enabled = line.text.isNotBlank() && !generating,
+                                            onClick = {
+                                                val title = activeWorkspace?.title ?: "Documento creato con SuperIA"
+                                                val markdown = ChatDocumentExport.toMarkdown(title, line.text)
+                                                pendingPdfExport = title to markdown
+                                                exportPdfPicker.launch(
+                                                    ChatDocumentExport.suggestedFileName(title).removeSuffix(".md") + ".pdf"
+                                                )
+                                            }
+                                        ) { Text("Salva PDF") }
                                         TextButton(
                                             enabled = line.text.isNotBlank(),
                                             onClick = {
