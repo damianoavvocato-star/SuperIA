@@ -67,14 +67,14 @@ _PROVIDERS = (
         capabilities=frozenset({Capability.DOCUMENT_CREATION}),
         access_mode=AccessMode.OFFICIAL_API, official_url="https://developers.google.com/workspace/docs/api",
         free_web_tier=True,
-        notes="Official Docs API standard usage is available at no additional cost within quotas. Requires a Google Cloud project and OAuth authorization. The current Italian limits page warns that quota increases/excess use may incur Google Cloud billing during 2026; enforce conservative quotas and never enable paid tiers. This is a document service, not an AI model.",
+        notes="Official Docs API standard usage is available at no additional cost within quotas. Android currently supports an explicit ACTION_SEND handoff from chat replies and imported document text; this does not create a cloud document directly. Direct Docs API OAuth is blocked until an Android OAuth client, package signing fingerprints, consent configuration and API enablement are supplied. The Italian limits page warns quota increases/excess use may incur Google Cloud billing; enforce conservative quotas and never enable paid tiers. This is a document service, not an AI model.",
     ),
     MediaProvider(
         id="anytype", name="Anytype",
         capabilities=frozenset({Capability.KNOWLEDGE_MANAGEMENT, Capability.DOCUMENT_CREATION}),
         access_mode=AccessMode.LOCAL_API, official_url="https://developers.anytype.io/",
         free_web_tier=True,
-        notes="Official local API runs alongside Anytype (default localhost:31009) and supports objects, chats and files. Pairing/API version support must be verified on the target Android device; not a hosted cloud API and not automatically available to SuperIA remotely.",
+        notes="Official API runs only with Anytype Desktop on that same computer at loopback localhost:31009; pairing approval occurs inside Desktop. An Android phone cannot reach a PC loopback endpoint, and the Anytype Android app does not expose this Desktop API. Direct phone integration is therefore blocked without a separately designed, explicitly enabled secure desktop companion/tunnel. API v2 is pre-release; do not claim a working Android connector or expose the bearer key over an untrusted LAN.",
     ),
     MediaProvider(
         id="perplexity", name="Perplexity",
