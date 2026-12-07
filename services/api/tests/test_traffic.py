@@ -5,6 +5,7 @@ import pytest
 
 from app.traffic import (
     CcissTrafficClient,
+    MAX_RESPONSE_BYTES,
     TrafficFeedInvalid,
     TrafficUnavailable,
 )
@@ -92,7 +93,7 @@ def test_cciss_maps_rate_limit_to_unavailable():
 def test_cciss_caps_feed_size():
     def handler(request):
         return httpx.Response(200, headers={"content-type": "application/rss+xml"},
-                              content=b"x" * (CcissTrafficClient.__module__ and 512 * 1024 + 1))
+                              content=b"x" * (MAX_RESPONSE_BYTES + 1))
 
     factory = lambda **kwargs: httpx.AsyncClient(transport=httpx.MockTransport(handler), **kwargs)
     with pytest.raises(TrafficFeedInvalid):
