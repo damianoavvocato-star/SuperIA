@@ -245,6 +245,10 @@ fun AssistantChatPanel(
     val historyStore = remember(context, selectedWorkspaceId) {
         ChatHistoryStore(context, selectedWorkspaceId)
     }
+    val memoryWorkspaceId = parentProjectId(selectedWorkspaceId) ?: selectedWorkspaceId
+    val projectMemoryStore = remember(context, memoryWorkspaceId) {
+        ChatHistoryStore(context, memoryWorkspaceId)
+    }
     val initialHistory = remember(historyStore, migrationResult) {
         migrationResult.fold(
             onSuccess = { runCatching { historyStore.load() } },
@@ -278,10 +282,10 @@ fun AssistantChatPanel(
     var exitDiagnostic by remember(context) { mutableStateOf(RuntimeExitDiagnostics.read(context)) }
     var generating by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
-    val initialProjectMemory = remember(historyStore) {
-        runCatching { historyStore.loadProjectMemory() }
+    val initialProjectMemory = remember(projectMemoryStore) {
+        runCatching { projectMemoryStore.loadProjectMemory() }
     }
-    var projectMemory by remember(historyStore, initialProjectMemory) {
+    var projectMemory by remember(projectMemoryStore, initialProjectMemory) {
         mutableStateOf(initialProjectMemory.getOrDefault(""))
     }
     var memorySaved by remember { mutableStateOf(false) }
@@ -1302,7 +1306,7 @@ fun AssistantChatPanel(
                             savingMemory = true
                             memoryError = null
                             try {
-                                withContext(Dispatchers.IO) { historyStore.saveProjectMemory(projectMemory) }
+                                withContext(Dispatchers.IO) { projectMemoryStore.saveProjectMemory(projectMemory) }
                                 memorySaved = true
                             } catch (error: Exception) {
                                 memoryError = error.message ?: "Salvataggio memoria non riuscito."
@@ -1318,7 +1322,7 @@ fun AssistantChatPanel(
                         scope.launch {
                             savingMemory = true
                             try {
-                                withContext(Dispatchers.IO) { historyStore.clearProjectMemory() }
+                                withContext(Dispatchers.IO) { projectMemoryStore.clearProjectMemory() }
                                 projectMemory = ""
                                 memorySaved = false
                                 memoryError = null
