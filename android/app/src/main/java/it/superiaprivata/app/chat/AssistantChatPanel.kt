@@ -92,7 +92,7 @@ fun AssistantChatPanel(
     var speakingMessageId by remember { mutableStateOf<String?>(null) }
     var speechError by remember { mutableStateOf<String?>(null) }
     val speechEngine = remember(context) {
-        TextToSpeech(context) { status ->
+        TextToSpeech(context.applicationContext) { status ->
             speechReady = status == TextToSpeech.SUCCESS
             if (status != TextToSpeech.SUCCESS) {
                 speechError = "Lettura vocale non disponibile: controlla il motore vocale Android."
