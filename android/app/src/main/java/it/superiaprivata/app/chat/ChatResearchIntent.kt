@@ -52,6 +52,22 @@ object ChatResearchIntent {
 
     fun requiresNews(request: String): Boolean = newsQuery(request) != null
 
+    private val trafficPrefixes = listOf(
+        "traffico su ", "traffico sulla ", "situazione traffico su ",
+        "situazione del traffico su ", "viabilità su ", "incidenti su ",
+        "traffico a ", "traffic on ", "road traffic on "
+    )
+
+    fun trafficQuery(request: String): String? {
+        val normalized = request.lowercase().replace(Regex("\\s+"), " ").trim()
+        val prefix = trafficPrefixes.firstOrNull(normalized::startsWith) ?: return null
+        val original = request.trim().replace(Regex("\\s+"), " ")
+        val query = original.drop(prefix.length).trim().trimEnd('?', '!', '.', ',')
+        return query.takeIf { it.length in 2..200 }
+    }
+
+    fun requiresTraffic(request: String): Boolean = trafficQuery(request) != null
+
     private val scholarlyPhrases = listOf(
         "cerca studi scientifici", "ricerca scientifica", "ricerca studi",
         "articoli scientifici", "pubblicazioni scientifiche", "studi peer reviewed",
