@@ -233,6 +233,7 @@ fun AssistantChatPanel(
     var renameWorkspace by rememberSaveable { mutableStateOf(false) }
     var showArchivedWorkspaces by rememberSaveable { mutableStateOf(false) }
     var confirmWorkspaceDeletion by rememberSaveable { mutableStateOf(false) }
+    var pendingDeletionWorkspaceId by rememberSaveable { mutableStateOf<String?>(null) }
     var deletingWorkspace by remember { mutableStateOf(false) }
     LaunchedEffect(selectedWorkspaceId) {
         speechEngine.stop()
@@ -941,7 +942,7 @@ fun AssistantChatPanel(
                                                     TextButton(
                                                         enabled = !generating && !deletingWorkspace,
                                                         onClick = {
-                                                            selectedWorkspaceId = chat.id
+                                                            pendingDeletionWorkspaceId = chat.id
                                                             confirmWorkspaceDeletion = true
                                                         }
                                                     ) {
@@ -1107,12 +1108,15 @@ fun AssistantChatPanel(
             if (confirmWorkspaceDeletion) {
                 AlertDialog(
                     onDismissRequest = {
-                        if (!deletingWorkspace) confirmWorkspaceDeletion = false
+                        if (!deletingWorkspace) {
+                            confirmWorkspaceDeletion = false
+                            pendingDeletionWorkspaceId = null
+                        }
                     },
                     title = { Text("Eliminare definitivamente?") },
                     text = {
                         Text(
-                            "Verranno eliminati cronologia, memoria, documenti, media importati e progetto editor cifrati di «${activeWorkspace?.title ?: "questa chat"}». " +
+                            "Verranno eliminati cronologia, memoria, documenti, media importati e progetto editor cifrati di «${workspaces.firstOrNull { it.id == pendingDeletionWorkspaceId }?.title ?: "questa chat"}». " +
                                 "L'operazione non si può annullare. File esportati in altre app e contenuti esterni non verranno toccati."
                         )
                         if (generating) {
@@ -1127,7 +1131,8 @@ fun AssistantChatPanel(
                         TextButton(
                             enabled = !deletingWorkspace && !generating,
                             onClick = {
-                                val deletingId = selectedWorkspaceId
+                                val deletingId = pendingDeletionWorkspaceId ?: return@TextButton
+                                val previouslySelectedId = selectedWorkspaceId
                                 deletingWorkspace = true
                                 scope.launch {
                                     try {
@@ -1135,8 +1140,13 @@ fun AssistantChatPanel(
                                             ChatWorkspaceDeletion.delete(context, deletingId)
                                         }
                                         onWorkspaceDeleted(deletingId)
-                                        selectedWorkspaceId = result.activeWorkspaceId
                                         workspaces = workspaceStore.list(includeArchived = true)
+                                        selectedWorkspaceId = if (previouslySelectedId == deletingId) {
+                                            result.activeWorkspaceId
+                                        } else {
+                                            previouslySelectedId.takeIf { id -> workspaces.any { it.id == id } }
+                                                ?: result.activeWorkspaceId
+                                        }
                                         attachedDocumentContext = null
                                         attachmentStatus = null
                                         generationError = null
@@ -1146,6 +1156,7 @@ fun AssistantChatPanel(
                                         renameWorkspace = false
                                         showArchivedWorkspaces = false
                                         confirmWorkspaceDeletion = false
+                                        pendingDeletionWorkspaceId = null
                                     } catch (error: Exception) {
                                         // A failed cleanup may already have created the fallback workspace.
                                         // Refresh the index so the user can see it and retry safely.
@@ -1163,7 +1174,10 @@ fun AssistantChatPanel(
                     dismissButton = {
                         TextButton(
                             enabled = !deletingWorkspace,
-                            onClick = { confirmWorkspaceDeletion = false }
+                            onClick = {
+                                confirmWorkspaceDeletion = false
+                                pendingDeletionWorkspaceId = null
+                            }
                         ) { Text("Annulla") }
                     }
                 )
