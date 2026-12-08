@@ -2291,9 +2291,14 @@ fun AssistantChatPanel(
                         val request = draft.trim()
                         if (request.isNotEmpty()) {
                             val currentWorkspace = activeWorkspace
-                            if (currentWorkspace != null && currentWorkspace.title in setOf("Nuovo progetto", "Nuova chat")) {
-                                val suggestedTitle = request.replace(Regex("\\s+"), " ").trim()
-                                    .trimEnd('.', '?', '!', ':', ';')
+                            if (currentWorkspace != null && messages.isEmpty() &&
+                                currentWorkspace.title in setOf("Nuovo progetto", "Nuova chat", "Nuova conversazione")) {
+                                val suggestedTitle = request
+                                    .replace(Regex("\\s+"), " ")
+                                    .trim()
+                                    .trim('"', '“', '”', '‘', '’')
+                                    .trimEnd('.', '?', '!', ':', ';', ',')
+                                    .ifBlank { "Nuova chat" }
                                     .let { title -> if (title.length > 48) title.take(45).trimEnd() + "…" else title }
                                 runCatching {
                                     workspaceStore.rename(selectedWorkspaceId, suggestedTitle)

@@ -55,6 +55,33 @@ class ChatWorkspaceStoreInstrumentedTest {
         assertTrue(chat.id != project.id)
     }
 
+
+    @Test
+    fun switchingBetweenChatsRestoresOnlyEachChatsOwnConversationHistory() {
+        val first = store.create("Prima chat")
+        val second = store.create("Seconda chat")
+        val firstHistory = ChatHistoryStore(context, first.id)
+        val secondHistory = ChatHistoryStore(context, second.id)
+
+        firstHistory.save(listOf(
+            ChatLine(101L, "Messaggio della prima chat", "user"),
+            ChatLine(102L, "Risposta della prima chat", "assistant")
+        ))
+        secondHistory.save(listOf(
+            ChatLine(201L, "Messaggio della seconda chat", "user"),
+            ChatLine(202L, "Risposta della seconda chat", "assistant")
+        ))
+
+        // Recreate both stores, as happens when the user changes the selected chat.
+        val restoredFirst = ChatHistoryStore(context, first.id).load()
+        val restoredSecond = ChatHistoryStore(context, second.id).load()
+
+        assertEquals(listOf("Messaggio della prima chat", "Risposta della prima chat"), restoredFirst.map { it.text })
+        assertEquals(listOf("Messaggio della seconda chat", "Risposta della seconda chat"), restoredSecond.map { it.text })
+        assertTrue(restoredFirst.none { it.text.contains("seconda") })
+        assertTrue(restoredSecond.none { it.text.contains("prima") })
+    }
+
     @Test
     fun renameAndArchiveAffectOnlySelectedWorkspace() {
         val first = store.create("Prima chat")
