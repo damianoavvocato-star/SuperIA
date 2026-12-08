@@ -1810,6 +1810,7 @@ fun AssistantChatPanel(
                             onClick = {
                                 scope.launch {
                                     generating = true
+                                    runCatching { ChatGenerationForegroundService.start(context) }
                                     generationError = null
                                     val streamPersister = StreamHistoryPersister(historyStore, scope)
                                     try {
@@ -1888,6 +1889,7 @@ fun AssistantChatPanel(
                                         generationError = friendlyChatFailure(error)
                                         runCatching { withContext(NonCancellable) { streamPersister.flush(messages) } }
                                     } finally {
+                                        runCatching { ChatGenerationForegroundService.stop(context) }
                                         generating = false
                                     }
                                 }
@@ -2239,6 +2241,7 @@ fun AssistantChatPanel(
                                 draft = ""
                                 scope.launch {
                                     generating = true
+                                    runCatching { ChatGenerationForegroundService.start(context) }
                                     generationError = null
                                     val streamPersister = StreamHistoryPersister(historyStore, scope)
                                     try {
@@ -2491,6 +2494,7 @@ fun AssistantChatPanel(
                                         generationError = friendlyChatFailure(error)
                                         runCatching { withContext(NonCancellable) { streamPersister.flush(messages) } }
                                     } finally {
+                                        runCatching { ChatGenerationForegroundService.stop(context) }
                                         generating = false
                                     }
                                 }
