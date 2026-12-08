@@ -753,54 +753,6 @@ fun AssistantChatPanel(
                 Box {
                     OutlinedButton(onClick = { showMainMenu = true }) { Text("Menu") }
                     DropdownMenu(expanded = showMainMenu, onDismissRequest = { showMainMenu = false }) {
-                        DropdownMenuItem(text = { Text("I miei progetti") }, onClick = {
-                            showMainMenu = false
-                            projectSearch = ""
-                            showProjects = true
-                        })
-                        DropdownMenuItem(text = { Text("Nuova chat") }, onClick = {
-                            showMainMenu = false
-                            runCatching {
-                                val created = workspaceStore.create("Nuova chat", ChatWorkspace.Kind.CHAT)
-                                workspaces = workspaceStore.list(includeArchived = true)
-                                selectedWorkspaceId = created.id
-                                attachedDocumentContext = null
-                                attachmentStatus = null
-                                generationError = null
-                                exportStatus = null
-                                draft = ""
-                            }.onFailure { storageError = it.message ?: "Creazione chat non riuscita." }
-                        })
-                        DropdownMenuItem(text = { Text("Nuovo progetto") }, onClick = {
-                            showMainMenu = false
-                            runCatching {
-                                val created = workspaceStore.create("Nuovo progetto", ChatWorkspace.Kind.PROJECT)
-                                workspaces = workspaceStore.list(includeArchived = true)
-                                selectedWorkspaceId = created.id
-                                attachedDocumentContext = null
-                                attachmentStatus = null
-                                generationError = null
-                                exportStatus = null
-                                draft = ""
-                            }.onFailure { storageError = it.message ?: "Creazione progetto non riuscita." }
-                        })
-                        if (activeWorkspace?.kind == ChatWorkspace.Kind.PROJECT || validParentProjectId(selectedWorkspaceId) != null) {
-                            DropdownMenuItem(text = { Text("Nuova chat nel progetto") }, onClick = {
-                                showMainMenu = false
-                                runCatching {
-                                    val projectId = if (activeWorkspace?.kind == ChatWorkspace.Kind.PROJECT) selectedWorkspaceId else validParentProjectId(selectedWorkspaceId)!!
-                                    val created = workspaceStore.create("Nuova chat", ChatWorkspace.Kind.CHAT)
-                                    projectHierarchy.edit().putString("parent_${created.id}", projectId).apply()
-                                    workspaces = workspaceStore.list(includeArchived = true)
-                                    selectedWorkspaceId = created.id
-                                    attachedDocumentContext = null
-                                    attachmentStatus = null
-                                    generationError = null
-                                    exportStatus = null
-                                    draft = ""
-                                }.onFailure { storageError = it.message ?: "Creazione chat nel progetto non riuscita." }
-                            })
-                        }
                         if (messages.isNotEmpty()) {
                             DropdownMenuItem(
                                 text = { Text("Esporta conversazione") },
@@ -847,7 +799,7 @@ fun AssistantChatPanel(
                     }
                 }
             }
-            // Un solo accesso alla cronologia unificata di chat e progetti.
+            // Cronologia unica: ogni elemento è una chat, senza contenitori Progetto separati.
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
@@ -858,7 +810,7 @@ fun AssistantChatPanel(
                         showProjects = !showProjects
                     }
                 ) {
-                    Text("☰  Chat e progetti")
+                    Text("☰  Chat")
                 }
                 androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                 Text(
@@ -869,47 +821,16 @@ fun AssistantChatPanel(
                 )
             }
             if (showProjects) {
-                val visibleRows = workspaces.filter { it.archived == showArchivedWorkspaces }
-                val matchingProjects = visibleRows.filter { it.kind == ChatWorkspace.Kind.PROJECT }.filter { project ->
-                    project.title.contains(projectSearch.trim(), ignoreCase = true) ||
-                        visibleRows.any { child ->
-                            validParentProjectId(child.id) == project.id &&
-                                child.title.contains(projectSearch.trim(), ignoreCase = true)
-                        }
-                }
-                val projectRows = buildList {
-                    visibleRows.filter { it.kind == ChatWorkspace.Kind.CHAT && validParentProjectId(it.id) == null }
-                        .filter { projectSearch.isBlank() || it.title.contains(projectSearch.trim(), ignoreCase = true) }
-                        .forEach { add(it to false) }
-                    matchingProjects.forEach { project ->
-                        add(project to true)
-                        visibleRows.filter { child ->
-                            child.kind == ChatWorkspace.Kind.CHAT &&
-                                validParentProjectId(child.id) == project.id &&
-                                (projectSearch.isBlank() || child.title.contains(projectSearch.trim(), ignoreCase = true) ||
-                                    project.title.contains(projectSearch.trim(), ignoreCase = true))
-                        }.forEach { add(it to false) }
-                    }
-                }
+                val visibleChats = workspaces.filter { it.archived == showArchivedWorkspaces }
+                    .filter { projectSearch.isBlank() || it.title.contains(projectSearch.trim(), ignoreCase = true) }
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         Modifier.fillMaxWidth().padding(10.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                            Text("Chat e progetti", style = MaterialTheme.typography.titleMedium)
+                            Text("Chat", style = MaterialTheme.typography.titleMedium)
                             androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-                            TextButton(onClick = {
-                                runCatching {
-                                    val created = workspaceStore.create("Nuovo progetto", ChatWorkspace.Kind.PROJECT)
-                                    workspaces = workspaceStore.list(includeArchived = true)
-                                    selectedWorkspaceId = created.id
-                                    showProjects = false
-                                    attachedDocumentContext = null
-                                    attachmentStatus = null
-                                    draft = ""
-                                }.onFailure { storageError = it.message ?: "Creazione non riuscita." }
-                            }) { Icon(Icons.Default.Add, contentDescription = null); Text("Nuovo progetto") }
                             IconButton(onClick = { showProjects = false }) {
                                 Icon(Icons.Default.ArrowBack, contentDescription = "Chiudi elenco")
                             }
@@ -918,7 +839,7 @@ fun AssistantChatPanel(
                             value = projectSearch,
                             onValueChange = { projectSearch = it },
                             modifier = Modifier.fillMaxWidth(),
-                            label = { Text("Cerca chat o progetto") },
+                            label = { Text("Cerca chat") },
                             singleLine = true
                         )
                         TextButton(
@@ -939,18 +860,18 @@ fun AssistantChatPanel(
                             Icon(Icons.Default.Add, contentDescription = null)
                             Text("Nuova chat")
                         }
-                        if (projectRows.isEmpty()) {
-                            Text("Nessuna chat o progetto. Crea un nuovo elemento per iniziare.", style = MaterialTheme.typography.bodySmall)
+                        if (visibleChats.isEmpty()) {
+                            Text("Nessuna chat. Crea una nuova chat per iniziare.", style = MaterialTheme.typography.bodySmall)
                         } else {
                             LazyColumn(
                                 modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
-                                items(projectRows, key = { it.first.id }) { (workspace, isProject) ->
-                                    val selected = workspace.id == selectedWorkspaceId
+                                items(visibleChats, key = { it.id }) { chat ->
+                                    val selected = chat.id == selectedWorkspaceId
                                     TextButton(
                                         onClick = {
-                                            selectedWorkspaceId = workspace.id
+                                            selectedWorkspaceId = chat.id
                                             showProjects = false
                                             attachedDocumentContext = null
                                             attachmentStatus = null
@@ -960,8 +881,7 @@ fun AssistantChatPanel(
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Text(
-                                            (if (isProject) "▣  " else if (validParentProjectId(workspace.id) != null) "    ↳  " else "▤  ") +
-                                                workspace.title + if (selected) "  •" else "",
+                                            "▤  " + chat.title + if (selected) "  •" else "",
                                             modifier = Modifier.weight(1f),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -973,279 +893,7 @@ fun AssistantChatPanel(
                     }
                 }
             }
-            if (showResearchTools) {
-                Card {
-                    Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                            IconButton(onClick = { showResearchTools = false }) {
-                                Icon(Icons.Default.ArrowBack, contentDescription = "Torna alla chat")
-                            }
-                            Text("Ricerca online gratuita", style = MaterialTheme.typography.titleSmall)
-                        }
-                        Text("Ricerca web, lettura di pagine HTTPS e ricerca di pubblicazioni scientifiche. Le funzioni dipendono dall'attivazione gratuita del backend.", style = MaterialTheme.typography.bodySmall)
-                        OutlinedTextField(value = researchQuery, onValueChange = { researchQuery = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Cosa vuoi cercare?") }, singleLine = true)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            OutlinedButton(enabled = onlineConfigured && !researchBusy && !generating && researchQuery.trim().length >= 3, onClick = {
-                                scope.launch {
-                                    researchBusy = true; researchError = null; readResearchContent = null; scholarlyResearchResults = emptyList()
-                                    try { webResearchResults = OnlineResearchClient.searchWeb(OnlineConnectionConfig(pairedEndpoint, backendToken), researchQuery) }
-                                    catch (error: Exception) { researchError = error.message ?: "Ricerca web non riuscita." }
-                                    finally { researchBusy = false }
-                                }
-                            }) { Text("Cerca sul web") }
-                            OutlinedButton(enabled = onlineConfigured && !researchBusy && !generating && researchQuery.trim().length >= 3, onClick = {
-                                scope.launch {
-                                    researchBusy = true; researchError = null; readResearchContent = null; webResearchResults = emptyList()
-                                    try { scholarlyResearchResults = OnlineResearchClient.searchScholarly(OnlineConnectionConfig(pairedEndpoint, backendToken), researchQuery) }
-                                    catch (error: Exception) { researchError = error.message ?: "Ricerca scientifica non riuscita." }
-                                    finally { researchBusy = false }
-                                }
-                            }) { Text("Studi scientifici") }
-                        }
-
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            OutlinedButton(enabled = onlineConfigured && !researchBusy && !generating && researchQuery.trim().length >= 3, onClick = {
-                                scope.launch {
-                                    researchBusy = true; researchError = null; readResearchContent = null
-                                    try { crossrefResearchResults = OnlineResearchClient.searchCrossref(OnlineConnectionConfig(pairedEndpoint, backendToken), researchQuery) }
-                                    catch (error: Exception) { researchError = error.message ?: "Ricerca Crossref non riuscita." }
-                                    finally { researchBusy = false }
-                                }
-                            }) { Text("Crossref") }
-                            OutlinedButton(enabled = onlineConfigured && !researchBusy && !generating && researchQuery.trim().length >= 2, onClick = {
-                                scope.launch {
-                                    researchBusy = true; researchError = null; readResearchContent = null
-                                    try { wikipediaResearchResults = OnlineResearchClient.searchWikipedia(OnlineConnectionConfig(pairedEndpoint, backendToken), researchQuery) }
-                                    catch (error: Exception) { researchError = error.message ?: "Ricerca Wikipedia non riuscita." }
-                                    finally { researchBusy = false }
-                                }
-                            }) { Text("Wikipedia") }
-                            OutlinedButton(enabled = onlineConfigured && !researchBusy && !generating && researchQuery.trim().length >= 3, onClick = {
-                                scope.launch {
-                                    researchBusy = true; researchError = null; readResearchContent = null
-                                    try { arxivResearchResults = OnlineResearchClient.searchArxiv(OnlineConnectionConfig(pairedEndpoint, backendToken), researchQuery) }
-                                    catch (error: Exception) { researchError = error.message ?: "Ricerca arXiv non riuscita." }
-                                    finally { researchBusy = false }
-                                }
-                            }) { Text("arXiv") }
-                        }
-
-                        OutlinedTextField(value = researchUrl, onValueChange = { researchUrl = it }, modifier = Modifier.fillMaxWidth(), label = { Text("URL HTTPS da leggere") }, singleLine = true)
-                        OutlinedButton(enabled = onlineConfigured && !researchBusy && !generating && researchUrl.startsWith("https://"), onClick = {
-                            scope.launch {
-                                researchBusy = true; researchError = null; webResearchResults = emptyList(); scholarlyResearchResults = emptyList()
-                                try { readResearchContent = OnlineResearchClient.readUrl(OnlineConnectionConfig(pairedEndpoint, backendToken), researchUrl.trim()) }
-                                catch (error: Exception) { researchError = error.message ?: "Lettura URL non riuscita." }
-                                finally { researchBusy = false }
-                            }
-                        }) { Text(if (researchBusy) "Ricerca in corso…" else "Leggi pagina") }
-                        researchError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                        webResearchResults.forEach { hit ->
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(hit.title.ifBlank { hit.url }, style = MaterialTheme.typography.titleSmall)
-                                Text(hit.url, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                                Text(hit.excerpt, style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
-                        scholarlyResearchResults.forEach { hit ->
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(hit.title.ifBlank { "Pubblicazione senza titolo" }, style = MaterialTheme.typography.titleSmall)
-                                Text(listOfNotNull(hit.year?.toString(), hit.authors.joinToString(", ").takeIf { it.isNotBlank() }).joinToString(" · "), style = MaterialTheme.typography.labelSmall)
-                                Text(if (hit.openAccess) "Open Access" else "Accesso non verificato", style = MaterialTheme.typography.labelSmall)
-                                hit.pdfUrl?.let { Text("PDF: $it", style = MaterialTheme.typography.bodySmall) }
-                                hit.landingPageUrl?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
-                            }
-                        }
-
-                        crossrefResearchResults.forEach { hit ->
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(hit.title.ifBlank { "Pubblicazione senza titolo" }, style = MaterialTheme.typography.titleSmall)
-                                Text(listOfNotNull(hit.year?.toString(), hit.authors.joinToString(", ").takeIf { it.isNotBlank() }, hit.detail.takeIf { it.isNotBlank() }).joinToString(" · "), style = MaterialTheme.typography.labelSmall)
-                                Text("Citazioni: ${hit.citedByCount}", style = MaterialTheme.typography.labelSmall)
-                                hit.url?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
-                            }
-                        }
-
-                        arxivResearchResults.forEach { hit ->
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(hit.title.ifBlank { "Preprint senza titolo" }, style = MaterialTheme.typography.titleSmall)
-                                Text(listOfNotNull(hit.published.takeIf { it.isNotBlank() }, hit.authors.joinToString(", ").takeIf { it.isNotBlank() }, hit.arxivId.takeIf { it.isNotBlank() }).joinToString(" · "), style = MaterialTheme.typography.labelSmall)
-                                Text(hit.summary, style = MaterialTheme.typography.bodySmall)
-                                hit.url?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
-                            }
-                        }
-                        wikipediaResearchResults.forEach { hit ->
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(hit.title.ifBlank { "Voce senza titolo" }, style = MaterialTheme.typography.titleSmall)
-                                Text(hit.extract, style = MaterialTheme.typography.bodySmall)
-                                hit.url?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
-                            }
-                        }
-
-                        readResearchContent?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-
-                        val hasResearchMaterial = webResearchResults.isNotEmpty() ||
-                            scholarlyResearchResults.isNotEmpty() || crossrefResearchResults.isNotEmpty() ||
-                            wikipediaResearchResults.isNotEmpty() || arxivResearchResults.isNotEmpty() ||
-                            !readResearchContent.isNullOrBlank()
-                        if (hasResearchMaterial) {
-                            OutlinedButton(
-                                enabled = !researchBusy && !generating,
-                                onClick = {
-                                    val formatted = ChatResearchContextFormatter.format(
-                                        web = webResearchResults,
-                                        scholarly = scholarlyResearchResults,
-                                        references = crossrefResearchResults,
-                                        wikipedia = wikipediaResearchResults,
-                                        arxiv = arxivResearchResults,
-                                        pageContent = readResearchContent
-                                    )
-                                    if (formatted.isNotBlank()) {
-                                        attachedDocumentContext = formatted
-                                        attachmentStatus = "Fonti e risultati aggiunti al contesto della chat. Ora puoi chiedere a SuperIA di riassumerli, confrontarli o citarli."
-                                        showResearchTools = false
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text("Usa i risultati nella chat") }
-                        }
-                    }
-                }
-            }
-            if (showArchivedWorkspaces) {
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    IconButton(onClick = { showArchivedWorkspaces = false }) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Torna alle chat")
-                    }
-                    Text("Chat archiviate", style = MaterialTheme.typography.titleSmall)
-                }
-            }
-            if (showWorkspaceActions) {
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    IconButton(onClick = { showWorkspaceActions = false; renameWorkspace = false }) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Torna alla chat")
-                    }
-                    Text("Gestione chat e progetti", style = MaterialTheme.typography.titleSmall)
-                }
-            }
-            if (showWorkspaceActions) Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                TextButton(
-                    enabled = !generating && activeWorkspace != null,
-                    onClick = {
-                        workspaceTitleDraft = activeWorkspace?.title.orEmpty()
-                        renameWorkspace = !renameWorkspace
-                    }
-                ) { Text(if (renameWorkspace) "Annulla" else "Rinomina") }
-                if (activeWorkspace?.archived == true) {
-                    TextButton(
-                        enabled = !generating && !importingDocument && !selectingDocument,
-                        onClick = {
-                            runCatching {
-                                workspaceStore.setArchived(selectedWorkspaceId, false)
-                                workspaces = workspaceStore.list(includeArchived = true)
-                                showArchivedWorkspaces = false
-                            }.onFailure { storageError = it.message ?: "Ripristino chat non riuscito." }
-                        }
-                    ) { Text("Ripristina") }
-                } else {
-                    TextButton(
-                        enabled = !generating && !importingDocument && !selectingDocument &&
-                            activeWorkspace != null && selectedWorkspaceId != LEGACY_WORKSPACE_ID,
-                        onClick = {
-                            runCatching {
-                                workspaceStore.setArchived(selectedWorkspaceId, true)
-                                workspaces = workspaceStore.list(includeArchived = true)
-                                val next = workspaces.firstOrNull { !it.archived }
-                                    ?: workspaceStore.create("Nuova chat", ChatWorkspace.Kind.CHAT)
-                                if (next.id !in workspaces.map { it.id }) {
-                                    workspaces = workspaceStore.list(includeArchived = true)
-                                }
-                                selectedWorkspaceId = next.id
-                                attachedDocumentContext = null
-                                attachmentStatus = null
-                                renameWorkspace = false
-                            }.onFailure { storageError = it.message ?: "Archiviazione non riuscita." }
-                        }
-                    ) { Text("Archivia") }
-                }
-                TextButton(
-                    enabled = !generating && !importingDocument && !selectingDocument && !savingMemory &&
-                        !deletingWorkspace && activeWorkspace != null,
-                    onClick = { confirmWorkspaceDeletion = true }
-                ) { Text("Elimina") }
-            }
-            if (renameWorkspace) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                ) {
-                    OutlinedTextField(
-                        value = workspaceTitleDraft,
-                        onValueChange = { workspaceTitleDraft = it },
-                        modifier = Modifier.weight(1f),
-                        label = { Text("Nome chat/progetto") },
-                        singleLine = true
-                    )
-                    OutlinedButton(
-                        enabled = !generating && workspaceTitleDraft.isNotBlank(),
-                        onClick = {
-                            runCatching {
-                                workspaceStore.rename(selectedWorkspaceId, workspaceTitleDraft)
-                                workspaces = workspaceStore.list(includeArchived = true)
-                                renameWorkspace = false
-                            }.onFailure { storageError = it.message ?: "Rinomina non riuscita." }
-                        }
-                    ) { Text("Salva") }
-                }
-            }
-            if (confirmWorkspaceDeletion) {
-                AlertDialog(
-                    onDismissRequest = {
-                        if (!deletingWorkspace) confirmWorkspaceDeletion = false
-                    },
-                    title = { Text("Eliminare definitivamente?") },
-                    text = {
-                        Text(
-                            "Verranno eliminati cronologia, memoria, documenti, media importati e progetto editor cifrati di «${activeWorkspace?.title ?: "questa chat"}». " +
-                                "L'operazione non si può annullare. File esportati in altre app e contenuti esterni non verranno toccati."
-                        )
-                        if (generating) {
-                            Text(
-                                "Attendi la fine o l'interruzione della risposta online prima di eliminare questa chat.",
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                    },
-                    confirmButton = {
-                        TextButton(
-                            enabled = !deletingWorkspace && !generating,
-                            onClick = {
-                                val deletingId = selectedWorkspaceId
-                                deletingWorkspace = true
-                                scope.launch {
-                                    try {
-                                        val result = withContext(Dispatchers.IO) {
-                                            ChatWorkspaceDeletion.delete(context, deletingId)
-                                        }
-                                        onWorkspaceDeleted(deletingId)
-                                        selectedWorkspaceId = result.activeWorkspaceId
-                                        workspaces = workspaceStore.list(includeArchived = true)
-                                        attachedDocumentContext = null
-                                        attachmentStatus = null
-                                        generationError = null
-                                        storageError = null
-                                        exportStatus = null
-                                        draft = ""
-                                        renameWorkspace = false
-                                        showArchivedWorkspaces = false
-                                        confirmWorkspaceDeletion = false
-                                    } catch (error: Exception) {
-                                        // A failed cleanup may already have created the fallback workspace.
+            // A failed cleanup may already have created the fallback workspace.
                                         // Refresh the index so the user can see it and retry safely.
                                         workspaces = runCatching {
                                             workspaceStore.list(includeArchived = true)
@@ -1285,7 +933,7 @@ fun AssistantChatPanel(
             }
             }
             if (showSettings) {
-            Text("Ogni chat e progetto conserva cronologia, memoria e documenti separati e cifrati sul dispositivo. Per rispondere, la richiesta viene inviata al backend HTTPS configurato.", style = MaterialTheme.typography.bodyMedium)
+            Text("Ogni chat conserva cronologia, memoria e documenti separati e cifrati sul dispositivo. Per rispondere, la richiesta viene inviata al backend HTTPS configurato.", style = MaterialTheme.typography.bodyMedium)
             OutlinedTextField(
                 value = backendEndpoint,
                 onValueChange = { backendEndpoint = it },
@@ -1426,7 +1074,7 @@ fun AssistantChatPanel(
                 style = MaterialTheme.typography.bodySmall
             )
 
-            Text("Memoria di progetto", style = MaterialTheme.typography.titleSmall)
+            Text("Memoria della chat", style = MaterialTheme.typography.titleSmall)
             Text(
                 "Testo modificabile che SuperIA può usare come contesto nelle richieste future. Resta cifrato sul dispositivo e viene inviato solo come parte del contesto della chat.",
                 style = MaterialTheme.typography.bodySmall
@@ -1435,7 +1083,7 @@ fun AssistantChatPanel(
                 value = projectMemory,
                 onValueChange = { projectMemory = it; memorySaved = false },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Istruzioni e memoria del progetto") },
+                label = { Text("Istruzioni e memoria della chat") },
                 minLines = 3,
                 maxLines = 5
             )
@@ -2317,32 +1965,8 @@ fun AssistantChatPanel(
                         val request = draft.trim()
                         if (request.isNotEmpty()) {
                             val currentWorkspace = activeWorkspace
-                            val projectBuildIntent = ChatProjectIntentRouter.detect(request)
-                            if (projectBuildIntent != null &&
-                                messages.isEmpty() &&
-                                currentWorkspace?.kind == ChatWorkspace.Kind.CHAT &&
-                                validParentProjectId(selectedWorkspaceId) == null
-                            ) {
-                                runCatching {
-                                    val project = workspaceStore.create(
-                                        projectBuildIntent.suggestedTitle,
-                                        ChatWorkspace.Kind.PROJECT
-                                    )
-                                    projectHierarchy.edit()
-                                        .putString("parent_$selectedWorkspaceId", project.id)
-                                        .apply()
-                                    workspaces = workspaceStore.list(includeArchived = true)
-                                }.onFailure {
-                                    storageError = it.message ?: "Creazione del progetto non riuscita."
-                                }
-                            }
                             if (currentWorkspace != null && currentWorkspace.title in setOf("Nuovo progetto", "Nuova chat")) {
-                                val suggestedTitle = when {
-                                    projectBuildIntent != null &&
-                                        currentWorkspace.kind == ChatWorkspace.Kind.CHAT &&
-                                        validParentProjectId(selectedWorkspaceId) != null -> "Chat principale"
-                                    projectBuildIntent != null -> projectBuildIntent.suggestedTitle
-                                    else -> request.replace(Regex("\\s+"), " ").trim()
+                                val suggestedTitle = request.replace(Regex("\\s+"), " ").trim()
                                         .trimEnd('.', '?', '!', ':', ';')
                                         .let { title -> if (title.length > 48) title.take(45).trimEnd() + "…" else title }
                                 }
