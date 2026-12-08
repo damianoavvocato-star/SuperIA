@@ -893,6 +893,10 @@ fun AssistantChatPanel(
                     topProjects.forEach { project ->
                         val selected = project.id == currentProjectId
                         OutlinedButton(
+                            colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
+                                containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer
+                                else MaterialTheme.colorScheme.surface
+                            ),
                             onClick = {
                                 selectedWorkspaceId = project.id
                                 showProjects = false
