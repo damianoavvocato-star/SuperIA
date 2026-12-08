@@ -24,6 +24,16 @@ import org.junit.Test
 
 class OnlineAssistantClientTest {
     @Test
+    fun streamRecoveryScheduleAllowsMoreThanFiveMinutesOfTransientNetworkRecovery() {
+        val delays = OnlineAssistantClient.streamRecoveryDelayScheduleMs()
+        assertEquals(18, delays.size)
+        assertTrue(delays.sum() >= 5 * 60 * 1_000L)
+        assertEquals(2_000L, delays.first())
+        assertEquals(20_000L, delays.last())
+    }
+
+
+    @Test
     fun openRouterLinkStartRejectsPlainHttpBeforeOpeningConnection() {
         assertThrows(IllegalArgumentException::class.java) {
             runBlocking {

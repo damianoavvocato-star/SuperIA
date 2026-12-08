@@ -457,6 +457,10 @@ object OnlineAssistantClient {
     )
 
     // Bounded retry window covers transient mobile background/network handoffs.
+    // Keep retries on the same idempotency key and frozen payload for just over five minutes.
+    internal fun streamRecoveryDelayScheduleMs(): LongArray =
+        longArrayOf(2_000, 4_000, 8_000, 15_000) + LongArray(14) { 20_000L }
+
     /**
      * Reconnects an interrupted authenticated stream with the SAME idempotency key.
      * The server can replay its stored result, so retries never create a second chat request.
@@ -468,7 +472,7 @@ object OnlineAssistantClient {
         requestId: String,
         onDelta: suspend (String, Boolean) -> Unit,
     ): String {
-        val delaysMs = longArrayOf(2_000, 4_000, 8_000, 15_000, 20_000, 20_000, 20_000, 20_000, 20_000, 20_000, 20_000)
+        val delaysMs = streamRecoveryDelayScheduleMs()
         var retry = 0
         while (true) {
             var firstChunk = true
