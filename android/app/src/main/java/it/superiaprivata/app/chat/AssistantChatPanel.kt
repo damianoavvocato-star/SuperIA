@@ -1897,10 +1897,20 @@ fun AssistantChatPanel(
                     items(messages, key = { it.id }) { line ->
                         Surface(
                             color = if (line.role == "assistant")
-                                MaterialTheme.colorScheme.secondaryContainer
+                                MaterialTheme.colorScheme.surfaceVariant
                             else MaterialTheme.colorScheme.primaryContainer,
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth()
+                            shape = RoundedCornerShape(
+                                topStart = 20.dp,
+                                topEnd = 20.dp,
+                                bottomEnd = if (line.role == "assistant") 20.dp else 6.dp,
+                                bottomStart = if (line.role == "assistant") 6.dp else 20.dp
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth(0.92f)
+                                .align(
+                                    if (line.role == "assistant") androidx.compose.ui.Alignment.Start
+                                    else androidx.compose.ui.Alignment.End
+                                )
                         ) {
                             Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
                                 var showMessageActions by remember(line.id) { mutableStateOf(false) }
@@ -1909,7 +1919,11 @@ fun AssistantChatPanel(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                                 ) {
-                                    Text(if (line.role == "assistant") "SuperIA" else "Tu", style = MaterialTheme.typography.labelMedium)
+                                    Text(
+                                        if (line.role == "assistant") "SuperIA" else "Tu",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                     Box {
                                         IconButton(onClick = { showMessageActions = true }) {
                                             Icon(Icons.Default.MoreVert, contentDescription = "Azioni messaggio")
