@@ -2022,12 +2022,38 @@ fun AssistantChatPanel(
                 }
             } else {
                 Column(
-                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 22.dp),
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
                 ) {
-                    Text("Ciao, sono SuperIA", style = MaterialTheme.typography.headlineSmall)
-                    Text("Scrivi un messaggio oppure usa + per allegare foto, video, audio o documenti.", style = MaterialTheme.typography.bodyMedium)
+                    Surface(
+                        shape = RoundedCornerShape(28.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Text(
+                            "S",
+                            modifier = Modifier.padding(horizontal = 22.dp, vertical = 14.dp),
+                            style = MaterialTheme.typography.headlineLarge,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                    Text(
+                        "Ciao, sono SuperIA",
+                        modifier = Modifier.padding(top = 18.dp),
+                        style = MaterialTheme.typography.headlineSmall
+                    )
+                    Text(
+                        "Cosa vuoi fare oggi?",
+                        modifier = Modifier.padding(top = 6.dp),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        "Scrivi qui sotto oppure allega foto, video, audio e documenti con il pulsante +.",
+                        modifier = Modifier.padding(top = 10.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
 
@@ -2040,8 +2066,14 @@ fun AssistantChatPanel(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Row(
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                tonalElevation = 1.dp
+            ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 5.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
             ) {
@@ -2165,8 +2197,9 @@ fun AssistantChatPanel(
                     value = draft,
                     onValueChange = { draft = it },
                     modifier = Modifier.weight(1f),
-                    placeholder = { Text("Scrivi a SuperIA…") },
-                    maxLines = 3
+                    placeholder = { Text("Messaggio a SuperIA") },
+                    shape = RoundedCornerShape(22.dp),
+                    maxLines = 4
                 )
                 IconButton(
                     enabled = draft.isNotBlank() && initialHistory.isSuccess && !generating && messages.none { it.pending },
@@ -2486,8 +2519,14 @@ fun AssistantChatPanel(
                         }
                     }
                 ) {
-                    Icon(Icons.Default.Send, contentDescription = "Invia messaggio")
+                    Surface(shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer) {
+                        Icon(Icons.Default.Send, contentDescription = "Invia messaggio",
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(10.dp))
+                    }
                 }
+            }
             }
             exportStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             storageError?.let {
