@@ -120,6 +120,32 @@ class ChatWorkspaceStoreInstrumentedTest {
     }
 
     @Test
+    fun retryReusesRequestIdAndReplacesPartialOutputBeforeAppendingReplayChunks() {
+        val requestId = java.util.UUID.randomUUID().toString()
+
+        assertEquals(requestId, requestIdForRetry(requestId))
+
+        val stalePartial = "Risposta parziale prima dell'interruzione"
+        val replayFirstChunk = "Risposta completa dall'inizio"
+        val replaySecondChunk = " e continua."
+
+        val afterFirstChunk = mergeRetryStreamDelta(
+            stalePartial,
+            replayFirstChunk,
+            hasReceivedNewOutput = false
+        )
+        val afterSecondChunk = mergeRetryStreamDelta(
+            afterFirstChunk,
+            replaySecondChunk,
+            hasReceivedNewOutput = true
+        )
+
+        assertEquals(replayFirstChunk, afterFirstChunk)
+        assertEquals(replayFirstChunk + replaySecondChunk, afterSecondChunk)
+        assertFalse(afterSecondChunk.contains(stalePartial))
+    }
+
+    @Test
     fun renameAndArchiveAffectOnlySelectedWorkspace() {
         val first = store.create("Prima chat")
         val second = store.create("Seconda chat")
