@@ -847,6 +847,123 @@ fun AssistantChatPanel(
                     }
                 }
             }
+            // Barra progetti in alto, scorribile orizzontalmente come nell'esperienza ChatGPT.
+            val topProjects = workspaces.filter {
+                it.kind == ChatWorkspace.Kind.PROJECT && !it.archived
+            }
+            val currentProjectId = if (activeWorkspace?.kind == ChatWorkspace.Kind.PROJECT) {
+                activeWorkspace.id
+            } else {
+                validParentProjectId(selectedWorkspaceId)
+            }
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                ) {
+                    Text("Progetti", style = MaterialTheme.typography.titleSmall)
+                    androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                    TextButton(onClick = {
+                        runCatching {
+                            val created = workspaceStore.create("Nuovo progetto", ChatWorkspace.Kind.PROJECT)
+                            workspaces = workspaceStore.list(includeArchived = true)
+                            selectedWorkspaceId = created.id
+                            showProjects = false
+                            attachedDocumentContext = null
+                            attachmentStatus = null
+                            generationError = null
+                            draft = ""
+                        }.onFailure { storageError = it.message ?: "Creazione progetto non riuscita." }
+                    }) {
+                        Icon(Icons.Default.Add, contentDescription = null)
+                        Text("Nuovo")
+                    }
+                    TextButton(onClick = {
+                        projectSearch = ""
+                        showProjects = true
+                    }) { Text("Vedi tutti") }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    topProjects.forEach { project ->
+                        val selected = project.id == currentProjectId
+                        OutlinedButton(
+                            onClick = {
+                                selectedWorkspaceId = project.id
+                                showProjects = false
+                                attachedDocumentContext = null
+                                attachmentStatus = null
+                                generationError = null
+                                draft = ""
+                            }
+                        ) {
+                            Text(
+                                project.title,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    if (topProjects.isEmpty()) {
+                        Text(
+                            "Crea un progetto per organizzare le tue chat",
+                            modifier = Modifier.padding(vertical = 10.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                if (currentProjectId != null) {
+                    val projectChats = workspaces.filter {
+                        it.kind == ChatWorkspace.Kind.CHAT &&
+                            !it.archived &&
+                            validParentProjectId(it.id) == currentProjectId
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
+                        projectChats.forEach { chat ->
+                            TextButton(
+                                onClick = {
+                                    selectedWorkspaceId = chat.id
+                                    attachedDocumentContext = null
+                                    attachmentStatus = null
+                                    generationError = null
+                                    draft = ""
+                                }
+                            ) {
+                                Text(
+                                    chat.title,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        TextButton(onClick = {
+                            runCatching {
+                                val created = workspaceStore.create("Nuova chat", ChatWorkspace.Kind.CHAT)
+                                projectHierarchy.edit().putString("parent_${created.id}", currentProjectId).apply()
+                                workspaces = workspaceStore.list(includeArchived = true)
+                                selectedWorkspaceId = created.id
+                                attachedDocumentContext = null
+                                attachmentStatus = null
+                                generationError = null
+                                draft = ""
+                            }.onFailure { storageError = it.message ?: "Creazione chat nel progetto non riuscita." }
+                        }) {
+                            Icon(Icons.Default.Add, contentDescription = null)
+                            Text("Nuova chat")
+                        }
+                    }
+                }
+            }
             if (showProjects) {
                 val allProjects = workspaces.filter {
                     it.kind == ChatWorkspace.Kind.PROJECT && it.archived == showArchivedWorkspaces
