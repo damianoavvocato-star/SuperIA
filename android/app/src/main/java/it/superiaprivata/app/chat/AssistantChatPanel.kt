@@ -898,17 +898,16 @@ fun AssistantChatPanel(
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                         }
-                                        IconButton(
+                                        TextButton(
                                             enabled = !generating && !deletingWorkspace,
                                             onClick = {
                                                 selectedWorkspaceId = chat.id
                                                 confirmWorkspaceDeletion = true
                                             }
                                         ) {
-                                            Icon(
-                                                Icons.Default.Delete,
-                                                contentDescription = "Elimina chat",
-                                                tint = MaterialTheme.colorScheme.error
+                                            Text(
+                                                "Elimina",
+                                                color = MaterialTheme.colorScheme.error
                                             )
                                         }
                                     }
