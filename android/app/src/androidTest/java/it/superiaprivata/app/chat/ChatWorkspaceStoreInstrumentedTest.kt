@@ -43,6 +43,14 @@ class ChatWorkspaceStoreInstrumentedTest {
     }
 
     @Test
+    fun generatedTitleUsesFirstMessageAndLimitsLength() {
+        assertEquals("Ciao SuperIA", generatedChatTitle("  \"Ciao   SuperIA!\"  "))
+        assertEquals("Nuova chat", generatedChatTitle("   "))
+        assertEquals(46, generatedChatTitle("a".repeat(80)).length)
+        assertEquals("a".repeat(45) + "…", generatedChatTitle("a".repeat(80)))
+    }
+
+    @Test
     fun createsIndependentChatAndProjectEntriesAndPersistsThem() {
         val chat = store.create("Videogioco")
         val project = store.create("Montaggio video", ChatWorkspace.Kind.PROJECT)

@@ -766,7 +766,7 @@ fun AssistantChatPanel(
                         Icon(Icons.Default.MoreVert, contentDescription = "Menu")
                     }
                     DropdownMenu(expanded = showMainMenu, onDismissRequest = { showMainMenu = false }) {
-                        DropdownMenuItem(text = { Text("Nuova chat") }, onClick = {
+                        DropdownMenuItem(enabled = !generating, text = { Text("Nuova chat") }, onClick = {
                             showMainMenu = false
                             runCatching {
                                 val created = workspaceStore.create("Nuova chat", ChatWorkspace.Kind.CHAT)
@@ -873,6 +873,7 @@ fun AssistantChatPanel(
                                     singleLine = true
                                 )
                                 OutlinedButton(
+                                    enabled = !generating,
                                     onClick = {
                                         runCatching {
                                             val created = workspaceStore.create("Nuova chat", ChatWorkspace.Kind.CHAT)
@@ -920,6 +921,7 @@ fun AssistantChatPanel(
                                                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                                                 ) {
                                                     TextButton(
+                                                        enabled = !generating && !deletingWorkspace,
                                                         onClick = {
                                                             selectedWorkspaceId = chat.id
                                                             showProjects = false
@@ -2293,13 +2295,7 @@ fun AssistantChatPanel(
                             val currentWorkspace = activeWorkspace
                             if (currentWorkspace != null && messages.isEmpty() &&
                                 currentWorkspace.title in setOf("Nuovo progetto", "Nuova chat", "Nuova conversazione")) {
-                                val suggestedTitle = request
-                                    .replace(Regex("\\s+"), " ")
-                                    .trim()
-                                    .trim('"', '“', '”', '‘', '’')
-                                    .trimEnd('.', '?', '!', ':', ';', ',')
-                                    .ifBlank { "Nuova chat" }
-                                    .let { title -> if (title.length > 48) title.take(45).trimEnd() + "…" else title }
+                                val suggestedTitle = generatedChatTitle(request)
                                 runCatching {
                                     workspaceStore.rename(selectedWorkspaceId, suggestedTitle)
                                     workspaces = workspaceStore.list(includeArchived = true)
