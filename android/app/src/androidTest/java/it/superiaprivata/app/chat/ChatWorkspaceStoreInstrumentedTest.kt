@@ -91,6 +91,35 @@ class ChatWorkspaceStoreInstrumentedTest {
     }
 
     @Test
+    fun appRestartRestoresWorkspaceTitlePendingRequestAndFrozenPayload() {
+        val chat = store.create("Nuova chat")
+        val firstMessage = "Crea un piano dettagliato per il mio progetto"
+        store.rename(chat.id, generatedChatTitle(firstMessage))
+
+        val requestId = "restart-safe-request-123"
+        val frozenPayload = listOf(
+            ChatPromptMessage("user", firstMessage),
+            ChatPromptMessage("system", "Contesto già preparato prima dell'interruzione")
+        )
+        val pendingHistory = listOf(
+            ChatLine(301L, firstMessage, "user", pending = true, requestId = requestId, requestMessages = frozenPayload),
+            ChatLine(302L, "Risposta parziale già ricevuta", "assistant")
+        )
+        ChatHistoryStore(context, chat.id).save(pendingHistory)
+
+        // Simulate process recreation: no in-memory store or workspace object is reused.
+        val restoredWorkspace = ChatWorkspaceStore(context).list().single { it.id == chat.id }
+        val restoredHistory = ChatHistoryStore(context, restoredWorkspace.id).load()
+
+        assertEquals(firstMessage, restoredWorkspace.title)
+        assertEquals(pendingHistory, restoredHistory)
+        assertTrue(restoredHistory.first().pending)
+        assertEquals(requestId, restoredHistory.first().requestId)
+        assertEquals(frozenPayload, restoredHistory.first().requestMessages)
+        assertEquals("Risposta parziale già ricevuta", restoredHistory.last().text)
+    }
+
+    @Test
     fun renameAndArchiveAffectOnlySelectedWorkspace() {
         val first = store.create("Prima chat")
         val second = store.create("Seconda chat")
