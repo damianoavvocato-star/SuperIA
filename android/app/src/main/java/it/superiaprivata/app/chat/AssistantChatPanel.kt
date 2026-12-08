@@ -833,7 +833,6 @@ fun AssistantChatPanel(
             }
             if (showProjects) {
                 val visibleChats = workspaces.filter { it.archived == showArchivedWorkspaces }
-                    .filter { it.kind == ChatWorkspace.Kind.CHAT }
                     .filter { projectSearch.isBlank() || it.title.contains(projectSearch.trim(), ignoreCase = true) }
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(
@@ -2250,15 +2249,9 @@ fun AssistantChatPanel(
                         if (request.isNotEmpty()) {
                             val currentWorkspace = activeWorkspace
                             if (currentWorkspace != null && currentWorkspace.title in setOf("Nuovo progetto", "Nuova chat")) {
-                                val suggestedTitle = when {
-                                    projectBuildIntent != null &&
-                                        currentWorkspace.kind == ChatWorkspace.Kind.CHAT &&
-                                        validParentProjectId(selectedWorkspaceId) != null -> "Chat principale"
-                                    projectBuildIntent != null -> projectBuildIntent.suggestedTitle
-                                    else -> request.replace(Regex("\\s+"), " ").trim()
-                                        .trimEnd('.', '?', '!', ':', ';')
-                                        .let { title -> if (title.length > 48) title.take(45).trimEnd() + "…" else title }
-                                }
+                                val suggestedTitle = request.replace(Regex("\\s+"), " ").trim()
+                                    .trimEnd('.', '?', '!', ':', ';')
+                                    .let { title -> if (title.length > 48) title.take(45).trimEnd() + "…" else title }
                                 runCatching {
                                     workspaceStore.rename(selectedWorkspaceId, suggestedTitle)
                                     workspaces = workspaceStore.list(includeArchived = true)
