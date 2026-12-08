@@ -734,24 +734,32 @@ fun AssistantChatPanel(
     ) {
         Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
             ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("SuperIA", style = MaterialTheme.typography.titleLarge)
-                    Text(
-                        activeWorkspace?.let { workspace ->
-                            val parentId = validParentProjectId(workspace.id)
-                            val parentTitle = workspaces.firstOrNull { it.id == parentId }?.title
-                            if (parentTitle != null) "$parentTitle · ${workspace.title}" else workspace.title
-                        } ?: "Conversazione",
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                        Text("S", modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("SuperIA", style = MaterialTheme.typography.titleLarge)
+                        Text(activeWorkspace?.title ?: "La tua assistente",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
                 Box {
-                    OutlinedButton(onClick = { showMainMenu = true }) { Text("Menu") }
+                    IconButton(onClick = { showMainMenu = true }) {
+                        Icon(Icons.Default.MoreVert, contentDescription = "Menu")
+                    }
                     DropdownMenu(expanded = showMainMenu, onDismissRequest = { showMainMenu = false }) {
                         DropdownMenuItem(text = { Text("Nuova chat") }, onClick = {
                             showMainMenu = false
@@ -808,107 +816,83 @@ fun AssistantChatPanel(
                     }
                 }
             }
-            // Cronologia unica: soltanto chat, senza sezioni o contenitori Progetto.
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-            ) {
-                OutlinedButton(
-                    onClick = {
-                        projectSearch = ""
-                        showProjects = !showProjects
-                    }
-                ) { Text("☰  Chat") }
+            // Cronologia unica: elenco delle conversazioni, senza una sezione Progetti.
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                OutlinedButton(onClick = { projectSearch = ""; showProjects = !showProjects },
+                    shape = RoundedCornerShape(22.dp)) { Text("☰  Chat") }
                 androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-                Text(
-                    activeWorkspace?.title ?: "Nuova chat",
-                    style = MaterialTheme.typography.labelMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Text(if (generating) "In risposta…" else "Chat privata",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (showProjects) {
                 val visibleChats = workspaces.filter { it.archived == showArchivedWorkspaces }
                     .filter { projectSearch.isBlank() || it.title.contains(projectSearch.trim(), ignoreCase = true) }
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        Modifier.fillMaxWidth().padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
+                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                            Text("Chat", style = MaterialTheme.typography.titleMedium)
-                            androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("Le tue chat", style = MaterialTheme.typography.titleMedium)
+                                Text(if (showArchivedWorkspaces) "Conversazioni archiviate" else "Conversazioni recenti",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                             IconButton(onClick = { showProjects = false }) {
                                 Icon(Icons.Default.ArrowBack, contentDescription = "Chiudi elenco")
                             }
                         }
-                        OutlinedTextField(
-                            value = projectSearch,
-                            onValueChange = { projectSearch = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text("Cerca chat") },
-                            singleLine = true
-                        )
-                        TextButton(
-                            onClick = {
-                                runCatching {
-                                    val created = workspaceStore.create("Nuova chat", ChatWorkspace.Kind.CHAT)
-                                    workspaces = workspaceStore.list(includeArchived = true)
-                                    selectedWorkspaceId = created.id
-                                    showProjects = false
-                                    attachedDocumentContext = null
-                                    attachmentStatus = null
-                                    generationError = null
-                                    draft = ""
-                                }.onFailure { storageError = it.message ?: "Creazione chat non riuscita." }
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
+                        OutlinedTextField(value = projectSearch, onValueChange = { projectSearch = it },
+                            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
+                            label = { Text("Cerca nelle chat") }, singleLine = true)
+                        OutlinedButton(onClick = {
+                            runCatching {
+                                val created = workspaceStore.create("Nuova chat", ChatWorkspace.Kind.CHAT)
+                                workspaces = workspaceStore.list(includeArchived = true)
+                                selectedWorkspaceId = created.id
+                                showProjects = false
+                                attachedDocumentContext = null
+                                attachmentStatus = null
+                                generationError = null
+                                draft = ""
+                            }.onFailure { storageError = it.message ?: "Creazione chat non riuscita." }
+                        }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
                             Icon(Icons.Default.Add, contentDescription = null)
-                            Text("Nuova chat")
+                            Text("  Nuova chat")
                         }
                         if (visibleChats.isEmpty()) {
-                            Text("Nessuna chat. Tocca Nuova chat per iniziare.", style = MaterialTheme.typography.bodySmall)
+                            Text("Non ci sono conversazioni qui. Inizia con una nuova chat.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(vertical = 12.dp))
                         } else {
-                            LazyColumn(
-                                modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
+                            LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 390.dp),
+                                verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 items(visibleChats, key = { it.id }) { chat ->
                                     val selected = chat.id == selectedWorkspaceId
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                                    ) {
-                                        TextButton(
-                                            onClick = {
+                                    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(15.dp),
+                                        color = if (selected) MaterialTheme.colorScheme.secondaryContainer
+                                            else MaterialTheme.colorScheme.surface) {
+                                        Row(modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp),
+                                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                            TextButton(onClick = {
                                                 selectedWorkspaceId = chat.id
                                                 showProjects = false
                                                 attachedDocumentContext = null
                                                 attachmentStatus = null
                                                 generationError = null
                                                 draft = ""
-                                            },
-                                            modifier = Modifier.weight(1f)
-                                        ) {
-                                            Text(
-                                                "▤  " + chat.title + if (selected) "  •" else "",
-                                                modifier = Modifier.weight(1f),
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                        TextButton(
-                                            enabled = !generating && !deletingWorkspace,
-                                            onClick = {
+                                            }, modifier = Modifier.weight(1f)) {
+                                                Text(chat.title, modifier = Modifier.weight(1f),
+                                                    color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
+                                                        else MaterialTheme.colorScheme.onSurface,
+                                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            }
+                                            TextButton(enabled = !generating && !deletingWorkspace, onClick = {
                                                 selectedWorkspaceId = chat.id
                                                 confirmWorkspaceDeletion = true
-                                            }
-                                        ) {
-                                            Text(
-                                                "Elimina",
-                                                color = MaterialTheme.colorScheme.error
-                                            )
+                                            }) { Text("Elimina", color = MaterialTheme.colorScheme.error) }
                                         }
                                     }
                                 }
