@@ -496,7 +496,8 @@ object OnlineAssistantClient {
         val message = failure.message.orEmpty().lowercase()
         return listOf(
             "già in elaborazione", "gia in elaborazione", "attendi e riprendi",
-            "connessione interrotta", "flusso senza completare", "stream ended",
+            "connessione interrotta", "flusso senza completare", "flusso si è interrotto",
+            "flusso online si è interrotto", "stream ended",
             "unexpected eof", "unexpected end of"
         ).any(message::contains)
     }
