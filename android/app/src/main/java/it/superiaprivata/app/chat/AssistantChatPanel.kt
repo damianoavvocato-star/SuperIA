@@ -868,7 +868,7 @@ fun AssistantChatPanel(
                             Text("Nuova chat")
                         }
                         if (visibleChats.isEmpty()) {
-                            Text("Nessuna chat. Crea una nuova chat per iniziare.", style = MaterialTheme.typography.bodySmall)
+                            Text("Nessuna chat. Tocca Nuova chat per iniziare.", style = MaterialTheme.typography.bodySmall)
                         } else {
                             LazyColumn(
                                 modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
