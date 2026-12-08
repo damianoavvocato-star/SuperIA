@@ -1853,12 +1853,21 @@ fun AssistantChatPanel(
                                             }
                                         }
                                         if (onlineConfigured) {
-                                            OnlineAssistantClient.stream(
+                                            OnlineAssistantClient.streamWithRecovery(
                                                 OnlineConnectionConfig(pairedEndpoint, backendToken),
                                                 retryMessages,
-                                                requestId = retryRequestId,
-                                                onDelta = onRetryDelta
-                                            )
+                                                requestId = retryRequestId
+                                            ) { piece, firstInAttempt ->
+                                                val index = messages.indexOfFirst { it.id == assistantLine.id }
+                                                if (index >= 0) {
+                                                    val previous = messages[index].text
+                                                    messages[index] = messages[index].copy(
+                                                        text = if (firstInAttempt) piece else previous + piece
+                                                    )
+                                                    receivedNewOutput = true
+                                                    streamPersister.onDelta(messages.toList())
+                                                }
+                                            }
                                         } else {
                                             OnlineAssistantClient.streamAnonymousHorde(retryMessages, onRetryDelta)
                                         }
@@ -2448,8 +2457,24 @@ fun AssistantChatPanel(
                                                 streamPersister.onDelta(messages.toList())
                                             }
                                         }
-                                        if (onlineConfigured) OnlineAssistantClient.stream(OnlineConnectionConfig(pairedEndpoint, backendToken), messagesWithHistory, requestId = userLine.requestId ?: java.util.UUID.randomUUID().toString(), onDelta = onChatDelta)
-                                        else OnlineAssistantClient.streamAnonymousHorde(messagesWithHistory, onChatDelta)
+                                        if (onlineConfigured) {
+                                            OnlineAssistantClient.streamWithRecovery(
+                                                OnlineConnectionConfig(pairedEndpoint, backendToken),
+                                                messagesWithHistory,
+                                                requestId = userLine.requestId ?: java.util.UUID.randomUUID().toString()
+                                            ) { piece, firstInAttempt ->
+                                                val index = messages.indexOfFirst { it.id == assistantLine.id }
+                                                if (index >= 0) {
+                                                    val previous = messages[index].text
+                                                    messages[index] = messages[index].copy(
+                                                        text = if (firstInAttempt) piece else previous + piece
+                                                    )
+                                                    streamPersister.onDelta(messages.toList())
+                                                }
+                                            }
+                                        } else {
+                                            OnlineAssistantClient.streamAnonymousHorde(messagesWithHistory, onChatDelta)
+                                        }
                                         if (ChatSpeechText.isReadAloudRequest(request) && assistantLine.text.isNotBlank()) {
                                             pendingSpeech = assistantLine.id to assistantLine.text
                                         }
