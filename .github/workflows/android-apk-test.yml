@@ -2,7 +2,7 @@ name: SuperIA Android validation (no APK)
 
 on:
   push:
-    branches: [main]
+    branches: [main, integration/magiciaedit-audit]
     paths:
       - "android/**"
       - ".github/workflows/android-apk-test.yml"
