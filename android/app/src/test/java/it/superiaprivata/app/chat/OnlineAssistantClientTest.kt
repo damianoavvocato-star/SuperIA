@@ -1238,6 +1238,21 @@ data: {}
     }
 
     @Test
+    fun interruptedAuthenticatedStreamsAreMarkedRecoverable() {
+        assertTrue(OnlineAssistantClient.isRecoverableStreamFailure(java.io.IOException("Connection reset")))
+        assertTrue(OnlineAssistantClient.isRecoverableStreamFailure(IllegalStateException("Questa richiesta è già in elaborazione.")))
+        assertTrue(OnlineAssistantClient.isRecoverableStreamFailure(IllegalStateException("Il flusso si è interrotto. Il testo già ricevuto resta visibile.")))
+        assertTrue(OnlineAssistantClient.isRecoverableStreamFailure(IllegalStateException("Connessione interrotta: il testo parziale è stato conservato.")))
+    }
+
+    @Test
+    fun permanentValidationErrorsAreNotRetried() {
+        assertFalse(OnlineAssistantClient.isRecoverableStreamFailure(IllegalArgumentException("Endpoint HTTPS non valido.")))
+        assertFalse(OnlineAssistantClient.isRecoverableStreamFailure(IllegalStateException("Questo ID richiesta è già associato a un contenuto diverso.")))
+        assertFalse(OnlineAssistantClient.isRecoverableStreamFailure(IllegalStateException("Provider gratuito non disponibile.")))
+    }
+
+    @Test
     fun anonymousHordeRejectsModelFallbackLimitsOutsideSupportedRange() {
         assertThrows(IllegalArgumentException::class.java) {
             selectAvailableHordeChatModels(
