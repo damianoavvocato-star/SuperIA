@@ -456,6 +456,7 @@ object OnlineAssistantClient {
         onDelta
     )
 
+    // Bounded retry window covers transient mobile background/network handoffs.
     /**
      * Reconnects an interrupted authenticated stream with the SAME idempotency key.
      * The server can replay its stored result, so retries never create a second chat request.
