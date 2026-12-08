@@ -753,6 +753,19 @@ fun AssistantChatPanel(
                 Box {
                     OutlinedButton(onClick = { showMainMenu = true }) { Text("Menu") }
                     DropdownMenu(expanded = showMainMenu, onDismissRequest = { showMainMenu = false }) {
+                        DropdownMenuItem(text = { Text("Nuova chat") }, onClick = {
+                            showMainMenu = false
+                            runCatching {
+                                val created = workspaceStore.create("Nuova chat", ChatWorkspace.Kind.CHAT)
+                                workspaces = workspaceStore.list(includeArchived = true)
+                                selectedWorkspaceId = created.id
+                                attachedDocumentContext = null
+                                attachmentStatus = null
+                                generationError = null
+                                exportStatus = null
+                                draft = ""
+                            }.onFailure { storageError = it.message ?: "Creazione chat non riuscita." }
+                        })
                         if (messages.isNotEmpty()) {
                             DropdownMenuItem(
                                 text = { Text("Esporta conversazione") },
