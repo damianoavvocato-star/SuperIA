@@ -805,10 +805,6 @@ fun AssistantChatPanel(
                             showMainMenu = false
                             showArchivedWorkspaces = !showArchivedWorkspaces
                         })
-                        DropdownMenuItem(text = { Text(if (showWorkspaceActions) "Nascondi gestione chat" else "Gestisci chat") }, onClick = {
-                            showMainMenu = false
-                            showWorkspaceActions = !showWorkspaceActions
-                        })
                     }
                 }
             }
@@ -880,23 +876,41 @@ fun AssistantChatPanel(
                             ) {
                                 items(visibleChats, key = { it.id }) { chat ->
                                     val selected = chat.id == selectedWorkspaceId
-                                    TextButton(
-                                        onClick = {
-                                            selectedWorkspaceId = chat.id
-                                            showProjects = false
-                                            attachedDocumentContext = null
-                                            attachmentStatus = null
-                                            generationError = null
-                                            draft = ""
-                                        },
-                                        modifier = Modifier.fillMaxWidth()
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                                     ) {
-                                        Text(
-                                            "▤  " + chat.title + if (selected) "  •" else "",
-                                            modifier = Modifier.weight(1f),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                        TextButton(
+                                            onClick = {
+                                                selectedWorkspaceId = chat.id
+                                                showProjects = false
+                                                attachedDocumentContext = null
+                                                attachmentStatus = null
+                                                generationError = null
+                                                draft = ""
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Text(
+                                                "▤  " + chat.title + if (selected) "  •" else "",
+                                                modifier = Modifier.weight(1f),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        IconButton(
+                                            enabled = !generating && !deletingWorkspace,
+                                            onClick = {
+                                                selectedWorkspaceId = chat.id
+                                                confirmWorkspaceDeletion = true
+                                            }
+                                        ) {
+                                            Icon(
+                                                Icons.Default.Delete,
+                                                contentDescription = "Elimina chat",
+                                                tint = MaterialTheme.colorScheme.error
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -1049,88 +1063,6 @@ fun AssistantChatPanel(
                         Icon(Icons.Default.ArrowBack, contentDescription = "Torna alle chat")
                     }
                     Text("Chat archiviate", style = MaterialTheme.typography.titleSmall)
-                }
-            }
-            if (showWorkspaceActions) {
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    IconButton(onClick = { showWorkspaceActions = false; renameWorkspace = false }) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Torna alla chat")
-                    }
-                    Text("Gestione chat", style = MaterialTheme.typography.titleSmall)
-                }
-            }
-            if (showWorkspaceActions) Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                TextButton(
-                    enabled = !generating && activeWorkspace != null,
-                    onClick = {
-                        workspaceTitleDraft = activeWorkspace?.title.orEmpty()
-                        renameWorkspace = !renameWorkspace
-                    }
-                ) { Text(if (renameWorkspace) "Annulla" else "Rinomina") }
-                if (activeWorkspace?.archived == true) {
-                    TextButton(
-                        enabled = !generating && !importingDocument && !selectingDocument,
-                        onClick = {
-                            runCatching {
-                                workspaceStore.setArchived(selectedWorkspaceId, false)
-                                workspaces = workspaceStore.list(includeArchived = true)
-                                showArchivedWorkspaces = false
-                            }.onFailure { storageError = it.message ?: "Ripristino chat non riuscito." }
-                        }
-                    ) { Text("Ripristina") }
-                } else {
-                    TextButton(
-                        enabled = !generating && !importingDocument && !selectingDocument &&
-                            activeWorkspace != null && selectedWorkspaceId != LEGACY_WORKSPACE_ID,
-                        onClick = {
-                            runCatching {
-                                workspaceStore.setArchived(selectedWorkspaceId, true)
-                                workspaces = workspaceStore.list(includeArchived = true)
-                                val next = workspaces.firstOrNull { !it.archived }
-                                    ?: workspaceStore.create("Nuova chat", ChatWorkspace.Kind.CHAT)
-                                if (next.id !in workspaces.map { it.id }) {
-                                    workspaces = workspaceStore.list(includeArchived = true)
-                                }
-                                selectedWorkspaceId = next.id
-                                attachedDocumentContext = null
-                                attachmentStatus = null
-                                renameWorkspace = false
-                            }.onFailure { storageError = it.message ?: "Archiviazione non riuscita." }
-                        }
-                    ) { Text("Archivia") }
-                }
-                TextButton(
-                    enabled = !generating && !importingDocument && !selectingDocument && !savingMemory &&
-                        !deletingWorkspace && activeWorkspace != null,
-                    onClick = { confirmWorkspaceDeletion = true }
-                ) { Text("Elimina") }
-            }
-            if (renameWorkspace) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                ) {
-                    OutlinedTextField(
-                        value = workspaceTitleDraft,
-                        onValueChange = { workspaceTitleDraft = it },
-                        modifier = Modifier.weight(1f),
-                        label = { Text("Nome chat") },
-                        singleLine = true
-                    )
-                    OutlinedButton(
-                        enabled = !generating && workspaceTitleDraft.isNotBlank(),
-                        onClick = {
-                            runCatching {
-                                workspaceStore.rename(selectedWorkspaceId, workspaceTitleDraft)
-                                workspaces = workspaceStore.list(includeArchived = true)
-                                renameWorkspace = false
-                            }.onFailure { storageError = it.message ?: "Rinomina non riuscita." }
-                        }
-                    ) { Text("Salva") }
                 }
             }
             if (confirmWorkspaceDeletion) {
