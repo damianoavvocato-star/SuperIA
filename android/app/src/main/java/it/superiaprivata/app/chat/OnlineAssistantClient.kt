@@ -22,6 +22,10 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
+import java.io.IOException
+import java.io.EOFException
+import java.net.SocketTimeoutException
 
 data class OnlineConnectionConfig(val endpoint: String, val token: String, val deviceId: String = "") {
     val isConfigured: Boolean get() = endpoint.isNotBlank() && token.isNotBlank()
@@ -451,6 +455,50 @@ object OnlineAssistantClient {
         { url -> url.openConnection() as HttpURLConnection },
         onDelta
     )
+
+    /**
+     * Reconnects an interrupted authenticated stream with the SAME idempotency key.
+     * The server can replay its stored result, so retries never create a second chat request.
+     * The Boolean passed to onDelta is true for the first chunk of each replay attempt.
+     */
+    suspend fun streamWithRecovery(
+        config: OnlineConnectionConfig,
+        messages: List<ChatPromptMessage>,
+        requestId: String,
+        onDelta: suspend (String, Boolean) -> Unit,
+    ): String {
+        val delaysMs = longArrayOf(2_000, 4_000, 8_000, 15_000, 20_000, 20_000, 20_000, 20_000, 20_000, 20_000, 20_000)
+        var retry = 0
+        while (true) {
+            var firstChunk = true
+            try {
+                return stream(config, messages, requestId) { piece ->
+                    onDelta(piece, firstChunk)
+                    firstChunk = false
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                if (!isRecoverableStreamFailure(failure) || retry >= delaysMs.size) throw failure
+                delay(delaysMs[retry])
+                retry += 1
+            }
+        }
+    }
+
+    internal fun isRecoverableStreamFailure(failure: Throwable): Boolean {
+        var current: Throwable? = failure
+        while (current != null) {
+            if (current is IOException || current is EOFException || current is SocketTimeoutException) return true
+            current = current.cause
+        }
+        val message = failure.message.orEmpty().lowercase()
+        return listOf(
+            "già in elaborazione", "gia in elaborazione", "attendi e riprendi",
+            "connessione interrotta", "flusso senza completare", "stream ended",
+            "unexpected eof", "unexpected end of"
+        ).any(message::contains)
+    }
 
     internal suspend fun streamInternal(
         config: OnlineConnectionConfig,
