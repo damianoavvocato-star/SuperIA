@@ -829,7 +829,7 @@ fun AssistantChatPanel(
                 val visibleChats = workspaces.filter { it.archived == showArchivedWorkspaces }
                     .filter { projectSearch.isBlank() || it.title.contains(projectSearch.trim(), ignoreCase = true) }
                 Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                     elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
