@@ -96,10 +96,10 @@ class ChatWorkspaceStoreInstrumentedTest {
         val firstMessage = "Crea un piano dettagliato per il mio progetto"
         store.rename(chat.id, generatedChatTitle(firstMessage))
 
-        val requestId = "restart-safe-request-123"
+        val requestId = "123e4567-e89b-42d3-a456-426614174000"
         val frozenPayload = listOf(
-            ChatPromptMessage("user", firstMessage),
-            ChatPromptMessage("system", "Contesto già preparato prima dell'interruzione")
+            ChatPromptMessage("system", "Contesto già preparato prima dell'interruzione"),
+            ChatPromptMessage("user", firstMessage)
         )
         val pendingHistory = listOf(
             ChatLine(301L, firstMessage, "user", pending = true, requestId = requestId, requestMessages = frozenPayload),
