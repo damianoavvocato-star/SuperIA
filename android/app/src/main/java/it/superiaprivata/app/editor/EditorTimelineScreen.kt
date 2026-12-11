@@ -74,6 +74,8 @@ fun EditorTimelineScreen(
     var exportedFile by remember(initialProject.id) { mutableStateOf<java.io.File?>(null) }
     var editingSubtitleId by remember(initialProject.id) { mutableStateOf<String?>(null) }
     var colorGradeDraft by remember(initialProject.id) { mutableStateOf<EditorColorGrade?>(null) }
+    var keyframeProperty by remember(initialProject.id) { mutableStateOf(EditorKeyframeProperty.SCALE) }
+    var keyframeValue by remember(initialProject.id) { mutableStateOf(1.0) }
     var subtitleText by remember(initialProject.id) { mutableStateOf("") }
     var subtitleStart by remember(initialProject.id) { mutableStateOf("") }
     var subtitleEnd by remember(initialProject.id) { mutableStateOf("") }
@@ -456,7 +458,11 @@ fun EditorTimelineScreen(
                         listOf(
                             Triple("Esposizione", grade.exposure, -5.0..5.0),
                             Triple("Contrasto", grade.contrast, 0.0..2.0),
-                            Triple("Saturazione", grade.saturation, 0.0..2.0)
+                            Triple("Saturazione", grade.saturation, 0.0..2.0),
+                            Triple("Temperatura", grade.temperature, -100.0..100.0),
+                            Triple("Tinta", grade.tint, -100.0..100.0),
+                            Triple("Luci", grade.highlights, -1.0..1.0),
+                            Triple("Ombre", grade.shadows, -1.0..1.0)
                         ).forEach { (label, value, range) ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(label, modifier = Modifier.width(92.dp), style = MaterialTheme.typography.bodySmall)
@@ -466,7 +472,11 @@ fun EditorTimelineScreen(
                                         colorGradeDraft = when (label) {
                                             "Esposizione" -> grade.copy(exposure = next.toDouble())
                                             "Contrasto" -> grade.copy(contrast = next.toDouble())
-                                            else -> grade.copy(saturation = next.toDouble())
+                                            "Saturazione" -> grade.copy(saturation = next.toDouble())
+                                            "Temperatura" -> grade.copy(temperature = next.toDouble())
+                                            "Tinta" -> grade.copy(tint = next.toDouble())
+                                            "Luci" -> grade.copy(highlights = next.toDouble())
+                                            else -> grade.copy(shadows = next.toDouble())
                                         }
                                     },
                                     onValueChangeFinished = {
@@ -479,6 +489,66 @@ fun EditorTimelineScreen(
                                     modifier = Modifier.weight(1f)
                                 )
                                 Text("%.1f".format(value), style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                        val keyframeRange = when (keyframeProperty) {
+                            EditorKeyframeProperty.POSITION_X, EditorKeyframeProperty.POSITION_Y -> -1000.0..1000.0
+                            EditorKeyframeProperty.SCALE -> 0.1..5.0
+                            EditorKeyframeProperty.ROTATION -> -360.0..360.0
+                            EditorKeyframeProperty.OPACITY -> 0.0..1.0
+                        }
+                        Text("Animazione e keyframe", style = MaterialTheme.typography.labelLarge)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(keyframeProperty.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                            OutlinedButton(
+                                enabled = !clipLocked,
+                                onClick = {
+                                    val all = EditorKeyframeProperty.values()
+                                    keyframeProperty = all[(all.indexOf(keyframeProperty) + 1) % all.size]
+                                    keyframeValue = when (keyframeProperty) {
+                                        EditorKeyframeProperty.SCALE, EditorKeyframeProperty.OPACITY -> 1.0
+                                        else -> 0.0
+                                    }
+                                }
+                            ) { Text("Cambia proprietà") }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Slider(
+                                value = keyframeValue.coerceIn(keyframeRange.start, keyframeRange.endInclusive).toFloat(),
+                                onValueChange = { keyframeValue = it.toDouble() },
+                                valueRange = keyframeRange.start.toFloat()..keyframeRange.endInclusive.toFloat(),
+                                enabled = !clipLocked,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text("%.2f".format(keyframeValue), style = MaterialTheme.typography.labelSmall)
+                        }
+                        OutlinedButton(
+                            enabled = !clipLocked && clip.durationMs > 1L,
+                            onClick = {
+                                val time = clip.durationMs / 2L
+                                applyEdit {
+                                    EditorProjectEditor.setClipKeyframe(
+                                        it, clip.id, EditorKeyframe(time, keyframeProperty, keyframeValue)
+                                    )
+                                }
+                            }
+                        ) { Text("Aggiungi / aggiorna al centro clip") }
+                        clip.keyframes.forEach { point ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "${point.property.name} · ${formatDuration(point.timeMs)} · ${"%.2f".format(point.value)}",
+                                    modifier = Modifier.weight(1f),
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                                OutlinedButton(
+                                    enabled = !clipLocked,
+                                    onClick = {
+                                        applyEdit {
+                                            EditorProjectEditor.removeClipKeyframe(it, clip.id, point.timeMs, point.property)
+                                        }
+                                    },
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                                ) { Text("Rimuovi") }
                             }
                         }
                     }
