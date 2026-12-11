@@ -108,4 +108,116 @@ class EditorProjectEditorTest {
         history.apply { EditorProjectEditor.trimClipEnd(it, "clip-1", 4_000L) }
         assertFalse(history.canRedo)
     }
+    @Test
+    fun transitionIsValidatedAndClampedToClipDuration() {
+        val changed = EditorProjectEditor.setTransitionAfter(
+            project(), "clip-1", 20_000L, "unsupported"
+        )
+        val clip = onlyClip(changed)
+        assertEquals(4_000L, clip.transitionAfterMs)
+        assertEquals("fade", clip.transitionAfter)
+    }
+
+    @Test
+    fun duplicatePreservesEditMetadataAndAppliesOffset() {
+        val duplicated = EditorProjectEditor.duplicateClip(
+            project(), "clip-1", "clip-copy", 1_500L
+        )
+        val copy = duplicated.tracks.single().clips.last()
+        assertEquals("clip-copy", copy.id)
+        assertEquals(2_500L, copy.startMs)
+        assertEquals(4_000L, copy.durationMs)
+        assertEquals(500L, copy.sourceStartMs)
+        assertEquals(2.0, copy.speed, 0.0001)
+        assertEquals(3, copy.keyframes.size)
+    }
+
+    @Test
+    fun rippleDeleteMovesOnlyLaterClipsOnSameTrack() {
+        val original = project()
+        val later = EditorClip(
+            id = "clip-later",
+            assetId = "media-2",
+            kind = EditorMediaKind.VIDEO,
+            startMs = 6_000L,
+            durationMs = 1_000L
+        )
+        val withLater = original.copy(
+            tracks = listOf(original.tracks.single().copy(
+                clips = original.tracks.single().clips + later
+            ))
+        )
+        val deleted = EditorProjectEditor.deleteClip(withLater, "clip-1", ripple = true)
+        assertEquals(1, deleted.tracks.single().clips.size)
+        assertEquals(2_000L, deleted.tracks.single().clips.single().startMs)
+    }
+
+    @Test
+    fun addClipInsertsByTimelinePosition() {
+        val added = EditorProjectEditor.addClip(
+            project(), "video",
+            EditorClip(
+                id = "clip-new",
+                assetId = "media-2",
+                kind = EditorMediaKind.IMAGE,
+                startMs = 500L,
+                durationMs = 2_000L
+            )
+        )
+        assertEquals(listOf("clip-new", "clip-1"), added.tracks.single().clips.map { it.id })
+    }
+
+    @Test
+    fun colorGradeAndKeyframesCanBeUpdatedAndRemoved() {
+        val graded = EditorProjectEditor.setClipColorGrade(
+            project(), "clip-1", EditorColorGrade(exposure = 1.5, saturation = 1.4)
+        )
+        assertEquals(1.5, onlyClip(graded).colorGrade.exposure, 0.0001)
+        val keyed = EditorProjectEditor.setClipKeyframe(
+            graded, "clip-1",
+            EditorKeyframe(2_000L, EditorKeyframeProperty.OPACITY, 0.8)
+        )
+        assertEquals(0.8, onlyClip(keyed).keyframes.single { it.timeMs == 2_000L }.value, 0.0001)
+        val removed = EditorProjectEditor.removeClipKeyframe(
+            keyed, "clip-1", 2_000L, EditorKeyframeProperty.OPACITY
+        )
+        assertFalse(onlyClip(removed).keyframes.any { it.timeMs == 2_000L })
+    }
+
+    @Test
+    fun trackMuteAndLockAndClipSpeedAreEditable() {
+        val muted = EditorProjectEditor.setTrackMuted(project(), "video", true)
+        assertTrue(muted.tracks.single().muted)
+        val locked = EditorProjectEditor.setTrackLocked(muted, "video", true)
+        assertTrue(locked.tracks.single().locked)
+        val unmuted = EditorProjectEditor.setTrackMuted(locked, "video", false)
+        assertFalse(unmuted.tracks.single().muted)
+        val faster = EditorProjectEditor.setClipSpeed(project(), "clip-1", 9.0)
+        assertEquals(4.0, onlyClip(faster).speed, 0.0001)
+        val neutral = EditorProjectEditor.setClipSpeed(project(), "clip-1", Double.NaN)
+        assertEquals(1.0, onlyClip(neutral).speed, 0.0001)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun addingDuplicateClipIdIsRejected() {
+        EditorProjectEditor.addClip(
+            project(), "video",
+            EditorClip(
+                id = "clip-1",
+                assetId = "media-2",
+                kind = EditorMediaKind.IMAGE,
+                startMs = 0L,
+                durationMs = 1_000L
+            )
+        )
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun keyframeOutsideClipDurationIsRejected() {
+        EditorProjectEditor.setClipKeyframe(
+            project(), "clip-1",
+            EditorKeyframe(4_001L, EditorKeyframeProperty.OPACITY, 1.0)
+        )
+    }
+
 }
