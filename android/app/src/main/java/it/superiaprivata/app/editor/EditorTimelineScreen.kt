@@ -76,6 +76,7 @@ fun EditorTimelineScreen(
     var colorGradeDraft by remember(initialProject.id) { mutableStateOf<EditorColorGrade?>(null) }
     var keyframeProperty by remember(initialProject.id) { mutableStateOf(EditorKeyframeProperty.SCALE) }
     var keyframeValue by remember(initialProject.id) { mutableStateOf(1.0) }
+    var clipDurationDraft by remember { mutableStateOf<Long?>(null) }
     var subtitleText by remember(initialProject.id) { mutableStateOf("") }
     var subtitleStart by remember(initialProject.id) { mutableStateOf("") }
     var subtitleEnd by remember(initialProject.id) { mutableStateOf("") }
@@ -252,7 +253,7 @@ fun EditorTimelineScreen(
                                         modifier = Modifier
                                             .width(clipWidth.dp)
                                             .height(50.dp)
-                                            .clickable { selectedClipId = clip.id; colorGradeDraft = null },
+                                            .clickable { selectedClipId = clip.id; colorGradeDraft = null; clipDurationDraft = null },
                                         shape = RoundedCornerShape(8.dp),
                                         colors = CardDefaults.cardColors(
                                             containerColor = if (isSelected)
@@ -371,9 +372,30 @@ fun EditorTimelineScreen(
                             "Inizio ${formatDuration(clip.startMs)} · durata ${formatDuration(clip.durationMs)}",
                             style = MaterialTheme.typography.bodySmall
                         )
+                        if (clip.durationMs > 500L) {
+                            val trimDuration = (clipDurationDraft ?: clip.durationMs).coerceIn(500L, clip.durationMs)
+                            Text("Regola durata · ${formatDuration(trimDuration)}", style = MaterialTheme.typography.labelLarge)
+                            Slider(
+                                value = trimDuration.toFloat(),
+                                onValueChange = { clipDurationDraft = it.toLong().coerceIn(500L, clip.durationMs) },
+                                onValueChangeFinished = {
+                                    val duration = clipDurationDraft ?: clip.durationMs
+                                    applyEdit { EditorProjectEditor.trimClipEnd(it, clip.id, clip.startMs + duration) }
+                                    clipDurationDraft = null
+                                },
+                                valueRange = 500f..clip.durationMs.toFloat(),
+                                enabled = !clipLocked
+                            )
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             OutlinedButton(
-                                enabled = project.tracks.none { track -> track.clips.any { it.id == clip.id } && track.locked },
+                                enabled = !clipLocked && clip.startMs >= 1_000L,
+                                onClick = {
+                                    applyEdit { EditorProjectEditor.moveClip(it, clip.id, clip.startMs - 1_000L) }
+                                }
+                            ) { Text("-1 s") }
+                            OutlinedButton(
+                                enabled = !clipLocked,
                                 onClick = {
                                     applyEdit { EditorProjectEditor.moveClip(it, clip.id, clip.startMs + 1_000L) }
                                 }
