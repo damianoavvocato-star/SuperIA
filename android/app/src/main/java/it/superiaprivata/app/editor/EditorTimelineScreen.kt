@@ -29,6 +29,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -72,6 +73,7 @@ fun EditorTimelineScreen(
     var exporting by remember(initialProject.id) { mutableStateOf(false) }
     var exportedFile by remember(initialProject.id) { mutableStateOf<java.io.File?>(null) }
     var editingSubtitleId by remember(initialProject.id) { mutableStateOf<String?>(null) }
+    var colorGradeDraft by remember(initialProject.id) { mutableStateOf<EditorColorGrade?>(null) }
     var subtitleText by remember(initialProject.id) { mutableStateOf("") }
     var subtitleStart by remember(initialProject.id) { mutableStateOf("") }
     var subtitleEnd by remember(initialProject.id) { mutableStateOf("") }
@@ -220,6 +222,20 @@ fun EditorTimelineScreen(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            applyEdit { EditorProjectEditor.setTrackMuted(it, track.id, !track.muted) }
+                                        },
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 5.dp, vertical = 0.dp)
+                                    ) { Text(if (track.muted) "Audio off" else "Audio on", style = MaterialTheme.typography.labelSmall) }
+                                    OutlinedButton(
+                                        onClick = {
+                                            applyEdit { EditorProjectEditor.setTrackLocked(it, track.id, !track.locked) }
+                                        },
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 5.dp, vertical = 0.dp)
+                                    ) { Text(if (track.locked) "Sblocca" else "Blocca", style = MaterialTheme.typography.labelSmall) }
+                                }
                             }
                             Row(
                                 modifier = Modifier.height(58.dp),
@@ -234,7 +250,7 @@ fun EditorTimelineScreen(
                                         modifier = Modifier
                                             .width(clipWidth.dp)
                                             .height(50.dp)
-                                            .clickable { selectedClipId = clip.id },
+                                            .clickable { selectedClipId = clip.id; colorGradeDraft = null },
                                         shape = RoundedCornerShape(8.dp),
                                         colors = CardDefaults.cardColors(
                                             containerColor = if (isSelected)
@@ -380,11 +396,90 @@ fun EditorTimelineScreen(
                                 }
                             ) { Text("Dividi") }
                         }
+                        val selectedTrack = project.tracks.firstOrNull { track -> track.clips.any { it.id == clip.id } }
+                        val clipLocked = selectedTrack?.locked == true
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Button(onClick = {
-                                applyEdit { EditorProjectEditor.removeClip(it, clip.id) }
-                                selectedClipId = null
-                            }) { Text("Elimina clip") }
+                            OutlinedButton(
+                                enabled = !clipLocked,
+                                onClick = {
+                                    applyEdit {
+                                        EditorProjectEditor.duplicateClip(it, clip.id, "clip-${UUID.randomUUID()}", clip.durationMs)
+                                    }
+                                }
+                            ) { Text("Duplica") }
+                            OutlinedButton(
+                                enabled = !clipLocked,
+                                onClick = {
+                                    applyEdit { EditorProjectEditor.deleteClip(it, clip.id, ripple = true) }
+                                    selectedClipId = null
+                                }
+                            ) { Text("Elimina e chiudi spazio") }
+                            Button(
+                                enabled = !clipLocked,
+                                onClick = {
+                                    applyEdit { EditorProjectEditor.removeClip(it, clip.id) }
+                                    selectedClipId = null
+                                }
+                            ) { Text("Elimina clip") }
+                        }
+                        Text("Velocità · ${"%.2f".format(clip.speed)}×", style = MaterialTheme.typography.labelLarge)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(0.5, 1.0, 1.5, 2.0, 4.0).forEach { speed ->
+                                OutlinedButton(
+                                    enabled = !clipLocked && clip.speed != speed,
+                                    onClick = { applyEdit { EditorProjectEditor.setClipSpeed(it, clip.id, speed) } },
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                ) { Text("${speed}×") }
+                            }
+                        }
+                        val transitions = listOf("fade", "wipeleft", "wiperight", "slideleft", "slideright", "dissolve")
+                        val transitionIndex = transitions.indexOf(clip.transitionAfter).coerceAtLeast(0)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Transizione: ${clip.transitionAfter}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                            OutlinedButton(
+                                enabled = !clipLocked,
+                                onClick = {
+                                    val next = transitions[(transitionIndex + 1) % transitions.size]
+                                    applyEdit { EditorProjectEditor.setTransitionAfter(it, clip.id, clip.transitionAfterMs, next) }
+                                }
+                            ) { Text("Cambia") }
+                            OutlinedButton(
+                                enabled = !clipLocked,
+                                onClick = {
+                                    val nextDuration = if (clip.transitionAfterMs == 0L) 500L else (clip.transitionAfterMs + 500L).coerceAtMost(clip.durationMs)
+                                    applyEdit { EditorProjectEditor.setTransitionAfter(it, clip.id, nextDuration, clip.transitionAfter) }
+                                }
+                            ) { Text(if (clip.transitionAfterMs == 0L) "Attiva 0,5 s" else "Durata +0,5 s") }
+                        }
+                        val grade = colorGradeDraft ?: clip.colorGrade
+                        Text("Regolazione colore", style = MaterialTheme.typography.labelLarge)
+                        listOf(
+                            Triple("Esposizione", grade.exposure, -5.0..5.0),
+                            Triple("Contrasto", grade.contrast, 0.0..2.0),
+                            Triple("Saturazione", grade.saturation, 0.0..2.0)
+                        ).forEach { (label, value, range) ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(label, modifier = Modifier.width(92.dp), style = MaterialTheme.typography.bodySmall)
+                                Slider(
+                                    value = value.toFloat(),
+                                    onValueChange = { next ->
+                                        colorGradeDraft = when (label) {
+                                            "Esposizione" -> grade.copy(exposure = next.toDouble())
+                                            "Contrasto" -> grade.copy(contrast = next.toDouble())
+                                            else -> grade.copy(saturation = next.toDouble())
+                                        }
+                                    },
+                                    onValueChangeFinished = {
+                                        val updated = colorGradeDraft ?: grade
+                                        applyEdit { EditorProjectEditor.setClipColorGrade(it, clip.id, updated) }
+                                        colorGradeDraft = null
+                                    },
+                                    valueRange = range.start.toFloat()..range.endInclusive.toFloat(),
+                                    enabled = !clipLocked,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text("%.1f".format(value), style = MaterialTheme.typography.labelSmall)
+                            }
                         }
                     }
                 }
