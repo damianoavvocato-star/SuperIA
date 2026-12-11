@@ -77,6 +77,25 @@ La documentazione e il codice sorgente dichiarano che:
 - I test automatici e strumentali richiesti sono verdi; la prova manuale sul dispositivo è completata.
 - La cronologia e il codice sorgente sono conservati in SuperIA e in un backup verificato prima di qualsiasi eliminazione.
 
+## Aggiornamento verifica 11 dicembre 2026 — commit 159f7e4
+
+- HEAD del branch di migrazione: `159f7e440b5db32435ac1b7e4df208d691ab5220`.
+- PR #1 resta aperta e in bozza; nessun merge su `main`.
+- I cinque workflow associati alla PR sul commit corrente risultano completati con esito `success`: Backend tests, SuperIA Android validation (no APK), Cloudflare SuperIA API runtime tests, Android fast checks e SuperIA Android tests.
+- La CI Android esegue test JVM e compilazione dei test strumentali; non equivale all'esecuzione dei test strumentali su emulatore o dispositivo fisico.
+- Nessun APK è stato generato.
+- Il renderer Media3 attuale supporta sequenze per traccia con compositing/mix delle sequenze, ma il planner rifiuta ancora gap interni alle tracce, transizioni, velocità diverse da 1x, keyframe, grading colore e livelli testo. La presenza delle istruzioni temporali per questi effetti non significa che siano applicate dal renderer.
+- Il test d'importazione MagicIAedit verifica la mappatura di sorgenti legacy verso asset cifrati SuperIA e rifiuta progetti con sorgenti non importate.
+- La branch sorgente di riferimento resta `feature/magiciaedit-cloud-foundation`, HEAD `c76957b96e7558e65113937f0748af0cf0b6605b`. Il repository sorgente non ha una licenza dichiarata nei metadati GitHub e non va cancellato.
+
+## Prossimo blocco tecnico obbligatorio
+
+1. Rendere il rendering realmente coerente con il piano temporale: transizioni tra clip, velocità, keyframe/trasformazioni, color grading e testo devono essere applicati all'output, non soltanto memorizzati.
+2. Gestire gap e sovrapposizioni in una stessa traccia, mantenendo sincronizzazione tra tracce video e audio.
+3. Aggiungere test con media campione che confrontino durata, dimensioni, tracce, sincronizzazione e frame di output.
+4. Verificare su dispositivo Android reale prestazioni, memoria, annullamento, file temporanei e pulizia.
+5. Solo dopo, passare alla parità AI creativa e alla verifica end-to-end importazione → modifica → anteprima → export → condivisione.
+
 ## Stato
 
 **Migrazione NON completata.** L'audit iniziale è avviato; SuperIA possiede già una base nativa di archivio multimediale, timeline e export Media3, ma il renderer non supporta ancora tutte le operazioni del progetto sorgente. Nessun APK è stato creato e il repository sorgente non è stato modificato né cancellato.
