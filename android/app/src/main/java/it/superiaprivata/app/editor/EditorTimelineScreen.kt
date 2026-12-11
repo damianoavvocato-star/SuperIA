@@ -363,6 +363,8 @@ fun EditorTimelineScreen(
 
             selected?.let { clip ->
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                    val selectedTrack = project.tracks.firstOrNull { track -> track.clips.any { it.id == clip.id } }
+                    val clipLocked = selectedTrack?.locked == true
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -401,7 +403,7 @@ fun EditorTimelineScreen(
                                 }
                             ) { Text("+1 s") }
                             OutlinedButton(
-                                enabled = clip.durationMs > 1_000L,
+                                enabled = !clipLocked && clip.durationMs > 1_000L,
                                 onClick = {
                                     applyEdit {
                                         EditorProjectEditor.trimClipEnd(it, clip.id, clip.endMs - 1_000L)
@@ -409,7 +411,7 @@ fun EditorTimelineScreen(
                                 }
                             ) { Text("Taglia 1 s") }
                             OutlinedButton(
-                                enabled = clip.durationMs > 1_000L,
+                                enabled = !clipLocked && clip.durationMs > 1_000L,
                                 onClick = {
                                     applyEdit {
                                         EditorProjectEditor.splitClip(
@@ -420,8 +422,6 @@ fun EditorTimelineScreen(
                                 }
                             ) { Text("Dividi") }
                         }
-                        val selectedTrack = project.tracks.firstOrNull { track -> track.clips.any { it.id == clip.id } }
-                        val clipLocked = selectedTrack?.locked == true
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             OutlinedButton(
                                 enabled = !clipLocked,
