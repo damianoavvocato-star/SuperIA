@@ -110,6 +110,146 @@ object EditorProjectEditor {
         )
     }
 
+    /** Set the transition to the following clip, clamping values to model limits. */
+    fun setTransitionAfter(
+        project: EditorProject,
+        clipId: String,
+        durationMs: Long,
+        type: String = "fade"
+    ): EditorProject {
+        val (trackIndex, clipIndex, track, clip) = locate(project, clipId)
+        require(!track.locked) { "La traccia è bloccata." }
+        val safeType = type.takeIf { it in EditorClip.ALLOWED_TRANSITIONS } ?: "fade"
+        val safeDuration = durationMs.coerceIn(0L, minOf(10_000L, clip.durationMs))
+        return replaceClip(
+            project, trackIndex, clipIndex,
+            clip.copy(transitionAfterMs = safeDuration, transitionAfter = safeType)
+        )
+    }
+
+    /** Duplicate a clip while preserving its edit metadata and using a fresh ID. */
+    fun duplicateClip(
+        project: EditorProject,
+        clipId: String,
+        newClipId: String,
+        offsetMs: Long = 0L
+    ): EditorProject {
+        require(newClipId.isNotBlank()) { "L'ID della copia è obbligatorio." }
+        require(project.tracks.flatMap { it.clips }.none { it.id == newClipId }) {
+            "Esiste già una clip con questo ID."
+        }
+        val (trackIndex, _, track, source) = locate(project, clipId)
+        require(!track.locked) { "La traccia è bloccata." }
+        val requestedStart = try {
+            Math.addExact(source.startMs, offsetMs)
+        } catch (_: ArithmeticException) {
+            if (offsetMs >= 0L) Long.MAX_VALUE else Long.MIN_VALUE
+        }
+        val safeStart = requestedStart.coerceIn(0L, Long.MAX_VALUE - source.durationMs)
+        val duplicate = source.copy(
+            id = newClipId,
+            startMs = safeStart,
+            title = if (source.title.isBlank()) "Copia" else "${source.title} (copia)"
+        )
+        val clips = (track.clips + duplicate).sortedBy { it.startMs }
+        return replaceTrack(project, trackIndex, track.copy(clips = clips))
+    }
+
+    /** Delete a clip; ripple mode shifts later clips left on the same track. */
+    fun deleteClip(
+        project: EditorProject,
+        clipId: String,
+        ripple: Boolean = false
+    ): EditorProject {
+        val (trackIndex, _, track, target) = locate(project, clipId)
+        require(!track.locked) { "La traccia è bloccata." }
+        val clips = track.clips.filterNot { it.id == clipId }.map { clip ->
+            if (ripple && clip.startMs >= target.endMs) {
+                clip.copy(startMs = (clip.startMs - target.durationMs).coerceAtLeast(0L))
+            } else clip
+        }.sortedBy { it.startMs }
+        return replaceTrack(project, trackIndex, track.copy(clips = clips))
+    }
+
+    /** Add a clip to an unlocked track, rejecting duplicate project-wide IDs. */
+    fun addClip(
+        project: EditorProject,
+        trackId: String,
+        clip: EditorClip
+    ): EditorProject {
+        require(project.tracks.flatMap { it.clips }.none { it.id == clip.id }) {
+            "Esiste già una clip con questo ID."
+        }
+        val (trackIndex, track) = locateTrack(project, trackId)
+        require(!track.locked) { "La traccia è bloccata." }
+        return replaceTrack(
+            project, trackIndex,
+            track.copy(clips = (track.clips + clip).sortedBy { it.startMs })
+        )
+    }
+
+    fun setClipColorGrade(
+        project: EditorProject,
+        clipId: String,
+        colorGrade: EditorColorGrade
+    ): EditorProject {
+        val (trackIndex, clipIndex, track, clip) = locate(project, clipId)
+        require(!track.locked) { "La traccia è bloccata." }
+        return replaceClip(project, trackIndex, clipIndex, clip.copy(colorGrade = colorGrade))
+    }
+
+    /** Add or replace the keyframe for the same property and timestamp. */
+    fun setClipKeyframe(
+        project: EditorProject,
+        clipId: String,
+        keyframe: EditorKeyframe
+    ): EditorProject {
+        val (trackIndex, clipIndex, track, clip) = locate(project, clipId)
+        require(!track.locked) { "La traccia è bloccata." }
+        require(keyframe.timeMs <= clip.durationMs) { "Il keyframe supera la durata della clip." }
+        val points = (clip.keyframes.filterNot {
+            it.property == keyframe.property && it.timeMs == keyframe.timeMs
+        } + keyframe).sortedWith(compareBy<EditorKeyframe> { it.timeMs }.thenBy { it.property.name })
+        return replaceClip(project, trackIndex, clipIndex, clip.copy(keyframes = points))
+    }
+
+    fun removeClipKeyframe(
+        project: EditorProject,
+        clipId: String,
+        timeMs: Long,
+        property: EditorKeyframeProperty
+    ): EditorProject {
+        require(timeMs >= 0L)
+        val (trackIndex, clipIndex, track, clip) = locate(project, clipId)
+        require(!track.locked) { "La traccia è bloccata." }
+        val points = clip.keyframes.filterNot { it.timeMs == timeMs && it.property == property }
+        return replaceClip(project, trackIndex, clipIndex, clip.copy(keyframes = points))
+    }
+
+    fun setTrackMuted(project: EditorProject, trackId: String, muted: Boolean): EditorProject {
+        val (trackIndex, track) = locateTrack(project, trackId)
+        return replaceTrack(project, trackIndex, track.copy(muted = muted))
+    }
+
+    fun setTrackLocked(project: EditorProject, trackId: String, locked: Boolean): EditorProject {
+        val (trackIndex, track) = locateTrack(project, trackId)
+        return replaceTrack(project, trackIndex, track.copy(locked = locked))
+    }
+
+    fun setClipSpeed(project: EditorProject, clipId: String, speed: Double): EditorProject {
+        val (trackIndex, clipIndex, track, clip) = locate(project, clipId)
+        require(!track.locked) { "La traccia è bloccata." }
+        val safeSpeed = if (speed.isFinite()) speed.coerceIn(0.25, 4.0) else 1.0
+        return replaceClip(project, trackIndex, clipIndex, clip.copy(speed = safeSpeed))
+    }
+
+    private fun locateTrack(project: EditorProject, trackId: String): Pair<Int, EditorTrack> {
+        require(trackId.isNotBlank())
+        val index = project.tracks.indexOfFirst { it.id == trackId }
+        require(index >= 0) { "Traccia non trovata: $trackId" }
+        return index to project.tracks[index]
+    }
+
     private data class Located(
         val trackIndex: Int,
         val clipIndex: Int,
