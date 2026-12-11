@@ -115,6 +115,64 @@ class EditorMultiTrackCompositionPlanTest {
         assertFalse(mixed.isSupported)
     }
 
+
+    @Test fun rejectsEveryEffectThatMedia3ExporterDoesNotApplyYet() {
+        val transition = EditorMultiTrackCompositionPlan.build(project(
+            EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(
+                clip("transition", EditorMediaKind.VIDEO, 0, 2_000, transition = 500)
+            ))
+        ))
+        assertFalse(transition.isSupported)
+        assertTrue(transition.unsupportedReasons.any { it.contains("transizioni") })
+
+        val keyframedClip = EditorClip(
+            id = "keyframed", assetId = "asset-keyframed", kind = EditorMediaKind.VIDEO,
+            startMs = 0, durationMs = 2_000,
+            keyframes = listOf(EditorKeyframe(0, EditorKeyframeProperty.SCALE, 1.0))
+        )
+        val keyframes = EditorMultiTrackCompositionPlan.build(project(
+            EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(keyframedClip))
+        ))
+        assertFalse(keyframes.isSupported)
+        assertTrue(keyframes.unsupportedReasons.any { it.contains("Keyframe") })
+
+        val gradedClip = EditorClip(
+            id = "graded", assetId = "asset-graded", kind = EditorMediaKind.VIDEO,
+            startMs = 0, durationMs = 2_000,
+            colorGrade = EditorColorGrade(exposure = 0.5, saturation = 1.2)
+        )
+        val grading = EditorMultiTrackCompositionPlan.build(project(
+            EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(gradedClip))
+        ))
+        assertFalse(grading.isSupported)
+        assertTrue(grading.unsupportedReasons.any { it.contains("Keyframe") || it.contains("colore") })
+    }
+
+    @Test fun rejectsSpeedChangesInsteadOfExportingThemAtNormalSpeed() {
+        val plan = EditorMultiTrackCompositionPlan.build(project(
+            EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(
+                clip("slow-motion", EditorMediaKind.VIDEO, 0, 2_000, speed = 0.5)
+            ))
+        ))
+
+        assertFalse(plan.isSupported)
+        assertTrue(plan.unsupportedReasons.any { it.contains("velocità") })
+    }
+
+    @Test fun rejectsTextOverlaysUntilTheExportRendererCanCompositeThem() {
+        val plan = EditorMultiTrackCompositionPlan.build(project(
+            EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(
+                clip("background", EditorMediaKind.VIDEO, 0, 2_000)
+            )),
+            EditorTrack("titles", "Titoli", EditorMediaKind.TEXT, listOf(
+                clip("title", EditorMediaKind.TEXT, 0, 1_000)
+            ))
+        ))
+
+        assertFalse(plan.isSupported)
+        assertTrue(plan.unsupportedReasons.any { it.contains("non combinabili") })
+    }
+
     @Test fun rejectsEffectsAndUnsupportedSourceRanges() {
         val speed = EditorMultiTrackCompositionPlan.build(project(
             EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(
