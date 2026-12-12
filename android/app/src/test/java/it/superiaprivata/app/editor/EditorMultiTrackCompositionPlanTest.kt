@@ -128,13 +128,13 @@ class EditorMultiTrackCompositionPlanTest {
         val keyframedClip = EditorClip(
             id = "keyframed", assetId = "asset-keyframed", kind = EditorMediaKind.VIDEO,
             startMs = 0, durationMs = 2_000,
-            keyframes = listOf(EditorKeyframe(0, EditorKeyframeProperty.SCALE, 1.0))
+            keyframes = listOf(EditorKeyframe(0, EditorKeyframeProperty.OPACITY, 0.5))
         )
         val keyframes = EditorMultiTrackCompositionPlan.build(project(
             EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(keyframedClip))
         ))
         assertFalse(keyframes.isSupported)
-        assertTrue(keyframes.unsupportedReasons.any { it.contains("Keyframe") })
+        assertTrue(keyframes.unsupportedReasons.any { it.contains("opacità") })
 
         val gradedClip = EditorClip(
             id = "graded", assetId = "asset-graded", kind = EditorMediaKind.VIDEO,
@@ -146,6 +146,40 @@ class EditorMultiTrackCompositionPlanTest {
         ))
         assertFalse(grading.isSupported)
         assertTrue(grading.unsupportedReasons.any { it.contains("Keyframe") || it.contains("colore") })
+    }
+
+
+    @Test fun acceptsScaleAndRotationKeyframesForMedia3Export() {
+        val clip = EditorClip(
+            id = "animated-transform", assetId = "asset-animated-transform",
+            kind = EditorMediaKind.VIDEO, startMs = 0, durationMs = 2_000,
+            keyframes = listOf(
+                EditorKeyframe(0, EditorKeyframeProperty.SCALE, 1.0),
+                EditorKeyframe(1_000, EditorKeyframeProperty.SCALE, 1.5),
+                EditorKeyframe(0, EditorKeyframeProperty.ROTATION, 0.0),
+                EditorKeyframe(1_000, EditorKeyframeProperty.ROTATION, 15.0)
+            )
+        )
+        val plan = EditorMultiTrackCompositionPlan.build(project(
+            EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(clip))
+        ))
+        assertTrue(plan.unsupportedReasons.joinToString(), plan.isSupported)
+        assertEquals(2_000L, plan.visualDurationMs)
+    }
+
+    @Test fun rejectsScaleAndRotationKeyframesOutsideSafeRenderBounds() {
+        val clip = EditorClip(
+            id = "unsafe-transform", assetId = "asset-unsafe-transform",
+            kind = EditorMediaKind.VIDEO, startMs = 0, durationMs = 2_000,
+            keyframes = listOf(
+                EditorKeyframe(0, EditorKeyframeProperty.SCALE, 25.0)
+            )
+        )
+        val plan = EditorMultiTrackCompositionPlan.build(project(
+            EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(clip))
+        ))
+        assertFalse(plan.isSupported)
+        assertTrue(plan.unsupportedReasons.any { it.contains("limiti sicuri") })
     }
 
     @Test fun rejectsSpeedChangesInsteadOfExportingThemAtNormalSpeed() {

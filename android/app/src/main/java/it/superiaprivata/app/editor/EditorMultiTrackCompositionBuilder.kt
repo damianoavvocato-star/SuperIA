@@ -1,8 +1,11 @@
 package it.superiaprivata.app.editor
 
+import android.graphics.Matrix
 import android.net.Uri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.transformer.Effects
+import androidx.media3.effect.MatrixTransformation
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
@@ -57,6 +60,7 @@ internal fun buildMultiTrackMedia3Composition(
                     if (track.isVisual) {
                         setRemoveAudio(true)
                         if (clip.kind == EditorMediaKind.IMAGE) setFrameRate(project.fps)
+                        buildClipTransformEffects(clip)?.let(::setEffects)
                     } else {
                         setRemoveVideo(true)
                     }
@@ -67,4 +71,34 @@ internal fun buildMultiTrackMedia3Composition(
     }
 
     return Composition.Builder(sequences).build()
+}
+
+
+/**
+ * Apply the clip-local scale and rotation keyframes during Media3 export.
+ * Position and opacity keyframes remain rejected by the export planner until
+ * their coordinate and compositing semantics are implemented and tested.
+ */
+@OptIn(UnstableApi::class)
+private fun buildClipTransformEffects(clip: EditorClip): Effects? {
+    val hasScaleOrRotation = clip.keyframes.any {
+        it.property == EditorKeyframeProperty.SCALE ||
+            it.property == EditorKeyframeProperty.ROTATION
+    }
+    if (!hasScaleOrRotation) return null
+
+    val transformation = MatrixTransformation { presentationTimeUs ->
+        val localTimeMs = (presentationTimeUs / 1_000L).coerceAtLeast(0L)
+        val scale = EditorKeyframeEvaluator.valueAt(
+            clip.keyframes, EditorKeyframeProperty.SCALE, localTimeMs
+        ) ?: 1.0
+        val rotation = EditorKeyframeEvaluator.valueAt(
+            clip.keyframes, EditorKeyframeProperty.ROTATION, localTimeMs
+        ) ?: 0.0
+        Matrix().apply {
+            postScale(scale.toFloat(), scale.toFloat())
+            postRotate(rotation.toFloat())
+        }
+    }
+    return Effects(emptyList(), listOf(transformation))
 }

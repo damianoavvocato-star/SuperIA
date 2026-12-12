@@ -77,8 +77,21 @@ data class EditorMultiTrackCompositionPlan(
                     if (clip.transitionAfterMs > 0L) {
                         reasons += "Le transizioni non sono ancora applicate nell'esportazione."
                     }
-                    if (clip.keyframes.isNotEmpty() || clip.colorGrade != EditorColorGrade()) {
-                        reasons += "Keyframe e regolazioni colore non sono ancora applicati nell'esportazione."
+                    val unsupportedKeyframes = clip.keyframes.filter { keyframe ->
+                        keyframe.property != EditorKeyframeProperty.SCALE &&
+                            keyframe.property != EditorKeyframeProperty.ROTATION
+                    }
+                    if (unsupportedKeyframes.isNotEmpty()) {
+                        reasons += "I keyframe di posizione e opacità non sono ancora applicati nell'esportazione."
+                    }
+                    if (clip.keyframes.any { keyframe ->
+                            (keyframe.property == EditorKeyframeProperty.SCALE && keyframe.value !in 0.1..10.0) ||
+                                (keyframe.property == EditorKeyframeProperty.ROTATION && keyframe.value !in -3600.0..3600.0)
+                        }) {
+                        reasons += "Un keyframe di scala o rotazione supera i limiti sicuri di esportazione."
+                    }
+                    if (clip.colorGrade != EditorColorGrade()) {
+                        reasons += "Le regolazioni colore non sono ancora applicate nell'esportazione."
                     }
                 }
                 trackPlans += EditorMedia3TrackPlan(
