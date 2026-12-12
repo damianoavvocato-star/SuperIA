@@ -253,3 +253,32 @@ class EditorMultiTrackCompositionPlanTest {
         assertFalse(imageOffset.isSupported)
     }
 }
+
+
+class EditorPositionNdcConversionTest {
+    @Test fun convertsPixelOffsetsToNormalizedDeviceCoordinates() {
+        assertEquals(1.0f, editorPositionToNdcX(540.0, 1080), 0.0001f)
+        assertEquals(-1.0f, editorPositionToNdcX(-540.0, 1080), 0.0001f)
+        assertEquals(-1.0f, editorPositionToNdcY(960.0, 1920), 0.0001f)
+        assertEquals(1.0f, editorPositionToNdcY(-960.0, 1920), 0.0001f)
+    }
+
+    @Test fun keepsCenterAtZeroAndScalesForPortraitAndLandscapeFrames() {
+        assertEquals(0.0f, editorPositionToNdcX(0.0, 1080), 0.0001f)
+        assertEquals(0.0f, editorPositionToNdcY(0.0, 1920), 0.0001f)
+        assertEquals(1.0f, editorPositionToNdcX(960.0, 1920), 0.0001f)
+        assertEquals(-1.0f, editorPositionToNdcY(540.0, 1080), 0.0001f)
+    }
+
+    @Test fun rejectsInvalidFrameDimensionsAndNonFinitePositions() {
+        assertThrows(IllegalArgumentException::class.java) {
+            editorPositionToNdcX(1.0, 0)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            editorPositionToNdcY(1.0, -1)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            editorPositionToNdcX(Double.NaN, 1080)
+        }
+    }
+}

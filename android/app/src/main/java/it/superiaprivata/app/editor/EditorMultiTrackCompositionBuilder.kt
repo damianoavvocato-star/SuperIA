@@ -74,11 +74,7 @@ internal fun buildMultiTrackMedia3Composition(
 }
 
 
-/**
- * Apply the clip-local scale and rotation keyframes during Media3 export.
- * Position and opacity keyframes remain rejected by the export planner until
- * their coordinate and compositing semantics are implemented and tested.
- */
+/** Apply clip-local scale, rotation and pixel-position keyframes during Media3 export. */
 @OptIn(UnstableApi::class)
 private fun buildClipTransformEffects(clip: EditorClip, frameWidth: Int, frameHeight: Int): Effects? {
     val hasScaleOrRotation = clip.keyframes.any {
@@ -115,4 +111,22 @@ private fun buildClipTransformEffects(clip: EditorClip, frameWidth: Int, frameHe
         }
     }
     return Effects(emptyList(), listOf(transformation))
+}
+
+
+/**
+ * Editor keyframe positions are pixel offsets from the project-frame center.
+ * Media3 MatrixTransformation operates in normalized device coordinates:
+ * x/y range from -1 to 1, with positive y pointing up.
+ */
+internal fun editorPositionToNdcX(positionPx: Double, frameWidth: Int): Float {
+    require(positionPx.isFinite()) { "Position X must be finite." }
+    require(frameWidth > 0) { "Frame width must be positive." }
+    return (2.0 * positionPx / frameWidth.toDouble()).toFloat()
+}
+
+internal fun editorPositionToNdcY(positionPx: Double, frameHeight: Int): Float {
+    require(positionPx.isFinite()) { "Position Y must be finite." }
+    require(frameHeight > 0) { "Frame height must be positive." }
+    return (-2.0 * positionPx / frameHeight.toDouble()).toFloat()
 }
