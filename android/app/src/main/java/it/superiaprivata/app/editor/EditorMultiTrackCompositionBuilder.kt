@@ -60,7 +60,7 @@ internal fun buildMultiTrackMedia3Composition(
                     if (track.isVisual) {
                         setRemoveAudio(true)
                         if (clip.kind == EditorMediaKind.IMAGE) setFrameRate(project.fps)
-                        buildClipTransformEffects(clip)?.let(::setEffects)
+                        buildClipTransformEffects(clip, project.width, project.height)?.let(::setEffects)
                     } else {
                         setRemoveVideo(true)
                     }
@@ -80,10 +80,12 @@ internal fun buildMultiTrackMedia3Composition(
  * their coordinate and compositing semantics are implemented and tested.
  */
 @OptIn(UnstableApi::class)
-private fun buildClipTransformEffects(clip: EditorClip): Effects? {
+private fun buildClipTransformEffects(clip: EditorClip, frameWidth: Int, frameHeight: Int): Effects? {
     val hasScaleOrRotation = clip.keyframes.any {
         it.property == EditorKeyframeProperty.SCALE ||
-            it.property == EditorKeyframeProperty.ROTATION
+            it.property == EditorKeyframeProperty.ROTATION ||
+            it.property == EditorKeyframeProperty.POSITION_X ||
+            it.property == EditorKeyframeProperty.POSITION_Y
     }
     if (!hasScaleOrRotation) return null
 
@@ -95,9 +97,21 @@ private fun buildClipTransformEffects(clip: EditorClip): Effects? {
         val rotation = EditorKeyframeEvaluator.valueAt(
             clip.keyframes, EditorKeyframeProperty.ROTATION, localTimeMs
         ) ?: 0.0
+        // Editor position keyframes are pixel offsets from the frame center.
+        // Media3 matrices use normalized device coordinates in [-1, 1].
+        val positionX = EditorKeyframeEvaluator.valueAt(
+            clip.keyframes, EditorKeyframeProperty.POSITION_X, localTimeMs
+        ) ?: 0.0
+        val positionY = EditorKeyframeEvaluator.valueAt(
+            clip.keyframes, EditorKeyframeProperty.POSITION_Y, localTimeMs
+        ) ?: 0.0
         Matrix().apply {
             postScale(scale.toFloat(), scale.toFloat())
             postRotate(rotation.toFloat())
+            postTranslate(
+                editorPositionToNdcX(positionX, frameWidth),
+                editorPositionToNdcY(positionY, frameHeight)
+            )
         }
     }
     return Effects(emptyList(), listOf(transformation))

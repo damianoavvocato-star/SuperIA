@@ -167,6 +167,36 @@ class EditorMultiTrackCompositionPlanTest {
         assertEquals(2_000L, plan.visualDurationMs)
     }
 
+    @Test fun acceptsPixelPositionKeyframesWithinProjectBounds() {
+        val clip = EditorClip(
+            id = "animated-position", assetId = "asset-position",
+            kind = EditorMediaKind.VIDEO, startMs = 0, durationMs = 2_000,
+            keyframes = listOf(
+                EditorKeyframe(0, EditorKeyframeProperty.POSITION_X, -500.0),
+                EditorKeyframe(1_000, EditorKeyframeProperty.POSITION_X, 500.0),
+                EditorKeyframe(0, EditorKeyframeProperty.POSITION_Y, -900.0),
+                EditorKeyframe(1_000, EditorKeyframeProperty.POSITION_Y, 900.0)
+            )
+        )
+        val plan = EditorMultiTrackCompositionPlan.build(project(
+            EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(clip))
+        ))
+        assertTrue(plan.unsupportedReasons.joinToString(), plan.isSupported)
+    }
+
+    @Test fun rejectsPositionKeyframesOutsideProjectBounds() {
+        val clip = EditorClip(
+            id = "unsafe-position", assetId = "asset-position",
+            kind = EditorMediaKind.VIDEO, startMs = 0, durationMs = 2_000,
+            keyframes = listOf(EditorKeyframe(0, EditorKeyframeProperty.POSITION_X, 1_081.0))
+        )
+        val plan = EditorMultiTrackCompositionPlan.build(project(
+            EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(clip))
+        ))
+        assertFalse(plan.isSupported)
+        assertTrue(plan.unsupportedReasons.any { it.contains("posizione") || it.contains("limiti sicuri") })
+    }
+
     @Test fun rejectsScaleAndRotationKeyframesOutsideSafeRenderBounds() {
         val clip = EditorClip(
             id = "unsafe-transform", assetId = "asset-unsafe-transform",

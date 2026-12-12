@@ -79,16 +79,20 @@ data class EditorMultiTrackCompositionPlan(
                     }
                     val unsupportedKeyframes = clip.keyframes.filter { keyframe ->
                         keyframe.property != EditorKeyframeProperty.SCALE &&
-                            keyframe.property != EditorKeyframeProperty.ROTATION
+                            keyframe.property != EditorKeyframeProperty.ROTATION &&
+                            keyframe.property != EditorKeyframeProperty.POSITION_X &&
+                            keyframe.property != EditorKeyframeProperty.POSITION_Y
                     }
                     if (unsupportedKeyframes.isNotEmpty()) {
                         reasons += "I keyframe di posizione e opacità non sono ancora applicati nell'esportazione."
                     }
                     if (clip.keyframes.any { keyframe ->
                             (keyframe.property == EditorKeyframeProperty.SCALE && keyframe.value !in 0.1..10.0) ||
-                                (keyframe.property == EditorKeyframeProperty.ROTATION && keyframe.value !in -3600.0..3600.0)
+                                (keyframe.property == EditorKeyframeProperty.ROTATION && keyframe.value !in -3600.0..3600.0) ||
+                                (keyframe.property == EditorKeyframeProperty.POSITION_X && kotlin.math.abs(keyframe.value) > project.width.toDouble()) ||
+                                (keyframe.property == EditorKeyframeProperty.POSITION_Y && kotlin.math.abs(keyframe.value) > project.height.toDouble())
                         }) {
-                        reasons += "Un keyframe di scala o rotazione supera i limiti sicuri di esportazione."
+                        reasons += "Un keyframe di scala, rotazione o posizione supera i limiti sicuri di esportazione."
                     }
                     if (clip.colorGrade != EditorColorGrade()) {
                         reasons += "Le regolazioni colore non sono ancora applicate nell'esportazione."
