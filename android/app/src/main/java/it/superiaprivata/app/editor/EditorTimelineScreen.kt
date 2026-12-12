@@ -514,14 +514,22 @@ fun EditorTimelineScreen(
                             }
                         }
                         val keyframeRange = when (keyframeProperty) {
-                            EditorKeyframeProperty.POSITION_X, EditorKeyframeProperty.POSITION_Y -> -1000.0..1000.0
+                            EditorKeyframeProperty.POSITION_X -> -project.width.toDouble()..project.width.toDouble()
+                            EditorKeyframeProperty.POSITION_Y -> -project.height.toDouble()..project.height.toDouble()
                             EditorKeyframeProperty.SCALE -> 0.1..5.0
                             EditorKeyframeProperty.ROTATION -> -360.0..360.0
                             EditorKeyframeProperty.OPACITY -> 0.0..1.0
                         }
+                        val keyframeLabel = when (keyframeProperty) {
+                            EditorKeyframeProperty.POSITION_X -> "Spostamento X (px)"
+                            EditorKeyframeProperty.POSITION_Y -> "Spostamento Y (px)"
+                            EditorKeyframeProperty.SCALE -> "Scala"
+                            EditorKeyframeProperty.ROTATION -> "Rotazione (°)"
+                            EditorKeyframeProperty.OPACITY -> "Opacità"
+                        }
                         Text("Animazione e keyframe", style = MaterialTheme.typography.labelLarge)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(keyframeProperty.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                            Text(keyframeLabel, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                             OutlinedButton(
                                 enabled = !clipLocked,
                                 onClick = {
