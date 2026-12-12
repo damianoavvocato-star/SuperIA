@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.device_auth import issue_device_token, validate_device_token
-from app.main import MAX_API_BODY_BYTES, app, get_jina_reader_client, get_openalex_client, get_crossref_client, get_wikipedia_client, get_arxiv_client, get_provider, get_research_client
+from app.main import MAX_API_BODY_BYTES, app, get_jina_reader_client, get_openalex_client, get_crossref_client, get_wikipedia_client, get_arxiv_client, get_provider, get_research_client, get_fish_audio_tts
 from app.database import connect_database
 
 
@@ -1978,3 +1978,81 @@ def test_openrouter_callback_handles_missing_code_or_state(auth_environment):
     )
     assert response.status_code == 303
     assert response.headers["location"] == "superia://oauth/openrouter?status=failed"
+
+
+class FakeFishAudioTTS:
+    def __init__(self, audio=b"fake-mp3", error=None):
+        self.audio = audio
+        self.error = error
+        self.calls = []
+
+    async def synthesize(self, text, voice_id, language="it"):
+        self.calls.append((text, voice_id, language))
+        if self.error:
+            raise self.error
+        return self.audio
+
+
+def test_fish_audio_tts_requires_device_token():
+    response = TestClient(app).post(
+        "/api/v1/media/tts/fish-audio",
+        json={"text": "Ciao", "voice_id": "voice-123"},
+    )
+    assert response.status_code == 401
+
+
+def test_fish_audio_tts_returns_mp3_for_authenticated_device(auth_environment):
+    _, token_data = auth_environment
+    fake = FakeFishAudioTTS()
+    app.dependency_overrides[get_fish_audio_tts] = lambda: fake
+    try:
+        response = TestClient(
+            app,
+            headers={"Authorization": "Bearer " + token_data["access_token"]},
+        ).post(
+            "/api/v1/media/tts/fish-audio",
+            json={"text": "Ciao mondo", "voice_id": "voice-123"},
+        )
+        assert response.status_code == 200
+        assert response.content == b"fake-mp3"
+        assert response.headers["content-type"] == "audio/mpeg"
+        assert fake.calls == [("Ciao mondo", "voice-123", "it")]
+    finally:
+        app.dependency_overrides.pop(get_fish_audio_tts, None)
+
+
+def test_fish_audio_tts_disabled_is_reported_without_paid_fallback(auth_environment):
+    from app.providers.fish_audio import FishAudioDisabled
+    _, token_data = auth_environment
+    fake = FakeFishAudioTTS(error=FishAudioDisabled("TTS disabilitato"))
+    app.dependency_overrides[get_fish_audio_tts] = lambda: fake
+    try:
+        response = TestClient(
+            app,
+            headers={"Authorization": "Bearer " + token_data["access_token"]},
+        ).post(
+            "/api/v1/media/tts/fish-audio",
+            json={"text": "Ciao", "voice_id": "voice-123"},
+        )
+        assert response.status_code == 503
+        assert "disabilitato" in response.json()["detail"]
+    finally:
+        app.dependency_overrides.pop(get_fish_audio_tts, None)
+
+
+def test_fish_audio_tts_rejects_oversized_text(auth_environment):
+    _, token_data = auth_environment
+    fake = FakeFishAudioTTS()
+    app.dependency_overrides[get_fish_audio_tts] = lambda: fake
+    try:
+        response = TestClient(
+            app,
+            headers={"Authorization": "Bearer " + token_data["access_token"]},
+        ).post(
+            "/api/v1/media/tts/fish-audio",
+            json={"text": "x" * 5001, "voice_id": "voice-123"},
+        )
+        assert response.status_code == 422
+        assert fake.calls == []
+    finally:
+        app.dependency_overrides.pop(get_fish_audio_tts, None)

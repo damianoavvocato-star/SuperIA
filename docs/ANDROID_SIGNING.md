@@ -1,14 +1,16 @@
 # Android signing and final APK release — SuperIA
 
-## Stato corrente: rilascio bloccato
+## Stato corrente: APK finale autorizzato in modo condizionato, ma non pronto
 
-Su richiesta dell'utente, non generare, assemblare, firmare o caricare APK intermedi. Il workflow Android corrente deve eseguire esclusivamente i test unitari e non deve contenere passaggi di assemblaggio APK.
+L'utente ha autorizzato la creazione di un APK stabile per provare meteo e nuove funzioni, ma soltanto quando il backend necessario è realmente disponibile e i controlli finali sono superati. Non creare un APK che mostri la funzione meteo senza poter interrogare il backend.
 
-La configurazione della firma descritta in questo documento è documentazione preparatoria per l'eventuale APK definitivo. Non attivare ora segreti di firma, workflow di release o upload di artefatti.
+Al controllo del 7 dicembre 2026, i cinque workflow CI del ramo `integration/magiciaedit-audit` sono verdi. Il backend di produzione, però, non è ancora provisionato: `services/api/wrangler.jsonc` contiene ancora `REPLACE_WITH_HYPERDRIVE_CONFIG_ID`, `workers_dev` è disabilitato e non esiste un workflow di deploy produzione verificato. Il workflow Android presente è di sola validazione e non assembla APK. La disponibilità dei quattro GitHub Actions Secrets di firma non può essere verificata dal repository.
+
+Quindi l'autorizzazione dell'utente non equivale a dichiarare superato il gate tecnico: non assemblare né distribuire APK finché backend HTTPS e firma stabile non sono verificati.
 
 ## Gate obbligatorio prima della firma
 
-Una build definitiva potrà essere autorizzata soltanto dopo che tutte le funzioni necessarie alla chat online saranno implementate e verificate end-to-end: backend HTTPS, database persistente, rate limiting reale, pairing/autenticazione/revoca, provider gratuiti verificati, streaming, failover, hard-stop quote, continuità conversazionale, gestione errori, privacy e collaudo su dispositivi reali.
+Una build definitiva potrà essere assemblata soltanto dopo che tutte le funzioni incluse nel test richiesto sono implementate e verificabili end-to-end: almeno backend HTTPS e database persistente, rate limiting reale, pairing/autenticazione/revoca, meteo Open-Meteo, ricerca online e traffico CCISS, gestione errori, privacy e collaudo su dispositivo reale. Le funzionalità provider e failover non devono essere presentate come attive se non hanno superato i rispettivi gate gratuiti e hard-stop.
 
 ## Identità Android
 

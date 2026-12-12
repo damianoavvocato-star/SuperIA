@@ -2,9 +2,16 @@ package it.superiaprivata.app.chat
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Intent
 import android.net.Uri
 import android.os.SystemClock
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -14,7 +21,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -23,6 +35,9 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Divider
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -30,6 +45,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -37,6 +54,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -53,7 +71,15 @@ import it.superiaprivata.app.documents.DocumentTextExtractor
 import it.superiaprivata.app.documents.LocalDocumentContextBuilder
 import it.superiaprivata.app.documents.LocalDocumentRepository
 import it.superiaprivata.app.multimedia.MediaAssetSource
+import it.superiaprivata.app.multimedia.MediaAsset
+import it.superiaprivata.app.multimedia.MediaAssetState
+import it.superiaprivata.app.multimedia.MediaKind
 import it.superiaprivata.app.multimedia.MediaWorkspaceRepository
+import it.superiaprivata.app.editor.EditorClip
+import it.superiaprivata.app.editor.EditorMediaKind
+import it.superiaprivata.app.editor.EditorProject
+import it.superiaprivata.app.editor.EditorTrack
+import it.superiaprivata.app.editor.EditorTimelineScreen
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Dispatchers
@@ -61,21 +87,139 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.Locale
+
+
+private suspend fun loadChatDocumentImages(
+    context: android.content.Context,
+    workspaceId: String,
+    assets: List<MediaAsset>
+): List<ChatDocumentImage> = withContext(Dispatchers.IO) {
+    val candidates = assets.filter {
+        it.workspaceId == workspaceId &&
+            it.state == MediaAssetState.READY &&
+            it.mimeType in setOf("image/jpeg", "image/png")
+    }.take(10)
+    val repository = MediaWorkspaceRepository(context, workspaceId)
+    var totalBytes = 0L
+    candidates.map { asset ->
+        val bytes = repository.openDecrypted(asset.id).use { input ->
+            val output = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                totalBytes += count
+                require(count <= 12L * 1024L * 1024L && totalBytes <= 32L * 1024L * 1024L) {
+                    "Le immagini superano il limite complessivo di 32 MB per il documento."
+                }
+                output.write(buffer, 0, count)
+            }
+            output.toByteArray()
+        }
+        ChatDocumentImage("immagine-${asset.id}", asset.mimeType, bytes)
+    }
+}
 
 @Composable
 fun AssistantChatPanel(
     documentContext: String? = null,
     documentContextWorkspaceId: String? = null,
     modifier: Modifier = Modifier,
+    openRouterCallbackStatus: String? = null,
     onWorkspaceChanged: (String) -> Unit = {},
     onWorkspaceDeleted: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var speechReady by remember { mutableStateOf(false) }
+    var speakingMessageId by remember { mutableStateOf<Long?>(null) }
+    var pendingSpeech by remember { mutableStateOf<Pair<Long, String>?>(null) }
+    var speechError by remember { mutableStateOf<String?>(null) }
+    val speechEngine = remember(context) {
+        TextToSpeech(context.applicationContext) { status ->
+            speechReady = status == TextToSpeech.SUCCESS
+            if (status != TextToSpeech.SUCCESS) {
+                speechError = "Lettura vocale non disponibile: controlla il motore vocale Android."
+            }
+        }
+    }
+    DisposableEffect(speechEngine) {
+        speechEngine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) = Unit
+
+            override fun onDone(utteranceId: String?) {
+                if (utteranceId?.endsWith("-last") == true) {
+                    Handler(Looper.getMainLooper()).post { speakingMessageId = null }
+                }
+            }
+
+            override fun onError(utteranceId: String?) {
+                Handler(Looper.getMainLooper()).post {
+                    speakingMessageId = null
+                    speechError = "La lettura vocale si è interrotta. Riprova."
+                }
+            }
+        })
+        onDispose {
+            speechEngine.stop()
+            speechEngine.shutdown()
+        }
+    }
+
+    fun speakMessage(messageId: Long, markdown: String) {
+        if (speakingMessageId == messageId) {
+            speechEngine.stop()
+            speakingMessageId = null
+            return
+        }
+        if (!speechReady) {
+            speechError = "Motore vocale Android non ancora pronto."
+            return
+        }
+        speechEngine.stop()
+        speechError = null
+        val languageStatus = speechEngine.setLanguage(Locale.forLanguageTag("it-IT"))
+        if (languageStatus == TextToSpeech.LANG_MISSING_DATA ||
+            languageStatus == TextToSpeech.LANG_NOT_SUPPORTED) {
+            speechError = "Voce italiana non disponibile sul dispositivo. Installa una voce italiana nelle impostazioni Android."
+            return
+        }
+        speechEngine.setSpeechRate(1.0f)
+        val chunks = ChatSpeechText.chunks(markdown)
+        if (chunks.isEmpty()) {
+            speechError = "Questo messaggio non contiene testo leggibile."
+            return
+        }
+        for ((index, chunk) in chunks.withIndex()) {
+            val queueMode = if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+            val utteranceId = "superia-$messageId-${if (index == chunks.lastIndex) "last" else index}"
+            if (speechEngine.speak(chunk, queueMode, Bundle(), utteranceId) == TextToSpeech.ERROR) {
+                speechEngine.stop()
+                speechError = "Il motore vocale non è riuscito a leggere il messaggio."
+                return
+            }
+        }
+        speakingMessageId = messageId
+    }
+
+    LaunchedEffect(speechReady, pendingSpeech) {
+        val queued = pendingSpeech
+        if (speechReady && queued != null) {
+            pendingSpeech = null
+            speakMessage(queued.first, queued.second)
+        }
+    }
+
     val migrationResult = remember(context) {
         runCatching { ChatWorkspaceMigration.migrate(context) }
     }
     val workspaceStore = remember(context) { ChatWorkspaceStore(context) }
+    val projectHierarchy = remember(context) {
+        context.getSharedPreferences("superia_project_hierarchy", android.content.Context.MODE_PRIVATE)
+    }
+    fun parentProjectId(workspaceId: String): String? =
+        projectHierarchy.getString("parent_$workspaceId", null)
     val workspaceSelection = remember(context) {
         context.getSharedPreferences("superia_workspace_selection", android.content.Context.MODE_PRIVATE)
     }
@@ -89,8 +233,12 @@ fun AssistantChatPanel(
     var renameWorkspace by rememberSaveable { mutableStateOf(false) }
     var showArchivedWorkspaces by rememberSaveable { mutableStateOf(false) }
     var confirmWorkspaceDeletion by rememberSaveable { mutableStateOf(false) }
+    var pendingDeletionWorkspaceId by rememberSaveable { mutableStateOf<String?>(null) }
     var deletingWorkspace by remember { mutableStateOf(false) }
     LaunchedEffect(selectedWorkspaceId) {
+        speechEngine.stop()
+        speakingMessageId = null
+        pendingSpeech = null
         workspaceSelection.edit().putString("active_workspace_id", selectedWorkspaceId).apply()
         onWorkspaceChanged(selectedWorkspaceId)
     }
@@ -101,9 +249,18 @@ fun AssistantChatPanel(
         }
     }
     val activeWorkspace = workspaces.firstOrNull { it.id == selectedWorkspaceId }
+    fun validParentProjectId(workspaceId: String): String? =
+        parentProjectId(workspaceId)?.takeIf { parentId ->
+            workspaces.any { it.id == parentId && it.kind == ChatWorkspace.Kind.PROJECT }
+        }
     val historyStore = remember(context, selectedWorkspaceId) {
         ChatHistoryStore(context, selectedWorkspaceId)
     }
+    val memoryWorkspaceId = validParentProjectId(selectedWorkspaceId) ?: selectedWorkspaceId
+    val projectMemoryStore = remember(context, memoryWorkspaceId) {
+        ChatHistoryStore(context, memoryWorkspaceId)
+    }
+    // Child chats resolve the same encrypted project memory store through their parent project.
     val initialHistory = remember(historyStore, migrationResult) {
         migrationResult.fold(
             onSuccess = { runCatching { historyStore.load() } },
@@ -121,6 +278,7 @@ fun AssistantChatPanel(
     var backendEndpoint by remember { mutableStateOf(savedConnection.endpoint) }
     var pairedEndpoint by remember { mutableStateOf(savedConnection.endpoint) }
     var backendToken by remember { mutableStateOf(savedConnection.token) }
+    var pairedDeviceId by remember { mutableStateOf(savedConnection.deviceId) }
     var pairingCode by rememberSaveable { mutableStateOf("") }
     var connectionStatus by remember {
         mutableStateOf(
@@ -133,13 +291,47 @@ fun AssistantChatPanel(
         )
     }
     var checkingBackend by remember { mutableStateOf(false) }
+    val githubTokenStore = remember(context) { GitHubTokenStore(context) }
+    val githubPreferences = remember(context) {
+        context.getSharedPreferences("superia_github_connection", android.content.Context.MODE_PRIVATE)
+    }
+    var githubClientId by rememberSaveable {
+        mutableStateOf(githubPreferences.getString("oauth_client_id", "").orEmpty())
+    }
+    var githubDeviceCode by remember { mutableStateOf<GitHubDeviceCode?>(null) }
+    var githubAccount by remember { mutableStateOf<String?>(null) }
+    var githubConnected by remember(githubTokenStore) {
+        mutableStateOf(runCatching { !githubTokenStore.load().isNullOrBlank() }.getOrDefault(false))
+    }
+    var githubAuthBusy by remember { mutableStateOf(false) }
+    var githubStatus by remember { mutableStateOf("GitHub non collegato. Il collegamento è facoltativo.") }
+    var githubRepositories by remember { mutableStateOf<List<GitHubRepository>>(emptyList()) }
+    var githubRepoLoading by remember { mutableStateOf(false) }
+    var githubRepoStatus by remember { mutableStateOf<String?>(null) }
+    var selectedGithubRepository by rememberSaveable {
+        mutableStateOf(githubPreferences.getString("selected_repository", "").orEmpty())
+    }
+    var newGithubRepositoryName by rememberSaveable { mutableStateOf("") }
+    var newGithubRepositoryDescription by rememberSaveable { mutableStateOf("") }
+    var showCreateGithubRepositoryDialog by rememberSaveable { mutableStateOf(false) }
+    var pendingGithubCodeChanges by remember { mutableStateOf<List<GitHubCodeChange>?>(null) }
+    var githubPreviewRepository by rememberSaveable { mutableStateOf("") }
+    var githubWriteBusy by remember { mutableStateOf(false) }
+    var githubWriteStatus by remember { mutableStateOf<String?>(null) }
+    var githubFilesSaved by remember { mutableStateOf(false) }
+    var githubSavedPaths by remember { mutableStateOf<List<String>>(emptyList()) }
+    var githubWorkingBranch by rememberSaveable { mutableStateOf("") }
+    var githubWorkingRepository by rememberSaveable { mutableStateOf("") }
+    var showGithubBuildConfirm by rememberSaveable { mutableStateOf(false) }
+    var githubBuildBusy by remember { mutableStateOf(false) }
+    var githubBuildStatus by remember { mutableStateOf<String?>(null) }
     var exitDiagnostic by remember(context) { mutableStateOf(RuntimeExitDiagnostics.read(context)) }
     var generating by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
-    val initialProjectMemory = remember(historyStore) {
-        runCatching { historyStore.loadProjectMemory() }
+    val initialProjectMemory = remember(projectMemoryStore) {
+        runCatching { projectMemoryStore.loadProjectMemory() }
     }
-    var projectMemory by remember(historyStore, initialProjectMemory) {
+    var projectMemory by remember(projectMemoryStore, initialProjectMemory) {
         mutableStateOf(initialProjectMemory.getOrDefault(""))
     }
     var memorySaved by remember { mutableStateOf(false) }
@@ -151,7 +343,12 @@ fun AssistantChatPanel(
     var exportStatus by remember { mutableStateOf<String?>(null) }
     var generationError by remember { mutableStateOf<String?>(null) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(openRouterCallbackStatus) {
+        if (openRouterCallbackStatus != null) showSettings = true
+    }
     var showMainMenu by remember { mutableStateOf(false) }
+    var showProjects by rememberSaveable { mutableStateOf(false) }
+    var projectSearch by rememberSaveable { mutableStateOf("") }
     var showWorkspaceActions by rememberSaveable { mutableStateOf(false) }
     var showResearchTools by rememberSaveable { mutableStateOf(false) }
     var researchQuery by rememberSaveable { mutableStateOf("") }
@@ -166,16 +363,57 @@ fun AssistantChatPanel(
     var readResearchContent by remember { mutableStateOf<String?>(null) }
     var attachedDocumentContext by remember { mutableStateOf<String?>(null) }
     var attachmentStatus by remember { mutableStateOf<String?>(null) }
+    var weatherForecast by remember(selectedWorkspaceId) { mutableStateOf<WeatherForecastCardData?>(null) }
     var importingDocument by remember { mutableStateOf(false) }
     var selectingDocument by remember { mutableStateOf(false) }
     var pendingDocumentWorkspaceId by remember { mutableStateOf<String?>(null) }
     var pendingMediaWorkspaceId by remember { mutableStateOf<String?>(null) }
     var showAttachmentMenu by remember { mutableStateOf(false) }
+    var showTimelineEditor by rememberSaveable { mutableStateOf(false) }
+    var mediaAssets by remember(selectedWorkspaceId) { mutableStateOf<List<MediaAsset>>(emptyList()) }
+    var editorProject by remember(selectedWorkspaceId) { mutableStateOf<EditorProject?>(null) }
+    var editorSaveStatus by remember(selectedWorkspaceId) { mutableStateOf<String?>(null) }
+    var editorLoadError by remember(selectedWorkspaceId) { mutableStateOf<String?>(null) }
+    val editorSaveMutex = remember(historyStore) { Mutex() }
     val onlineConfigured = pairedEndpoint.isNotBlank() && backendToken.isNotBlank()
     val workspaceDocumentContext = documentContext.takeIf {
         documentContextWorkspaceId == selectedWorkspaceId
     }
     val messageListState = rememberLazyListState()
+
+    // Handle Android Back inside SuperIA before allowing the activity to close.
+    BackHandler(
+        enabled = showTimelineEditor || showSettings || showResearchTools ||
+            showArchivedWorkspaces || showWorkspaceActions || renameWorkspace ||
+            showProjects || showMainMenu || showAttachmentMenu
+    ) {
+        when {
+            showAttachmentMenu -> showAttachmentMenu = false
+            showMainMenu -> showMainMenu = false
+            showProjects -> showProjects = false
+            showTimelineEditor -> showTimelineEditor = false
+            renameWorkspace -> renameWorkspace = false
+            showWorkspaceActions -> showWorkspaceActions = false
+            showArchivedWorkspaces -> showArchivedWorkspaces = false
+            showResearchTools -> showResearchTools = false
+            showSettings -> showSettings = false
+        }
+    }
+
+    LaunchedEffect(selectedWorkspaceId) {
+        mediaAssets = runCatching {
+            withContext(Dispatchers.IO) {
+                MediaWorkspaceRepository(context, selectedWorkspaceId).list()
+            }
+        }.getOrDefault(emptyList())
+        val savedEditorResult = runCatching {
+            withContext(Dispatchers.IO) { historyStore.loadEditorProject() }
+        }
+        editorProject = savedEditorResult.getOrNull()
+        editorLoadError = savedEditorResult.exceptionOrNull()?.message
+        editorSaveStatus = editorLoadError?.let { "Impossibile leggere il progetto editor: $it" }
+        showTimelineEditor = false
+    }
 
     LaunchedEffect(messages.size, messages.lastOrNull()?.text) {
         if (messages.isNotEmpty()) messageListState.animateScrollToItem(messages.lastIndex)
@@ -194,11 +432,16 @@ fun AssistantChatPanel(
         val retrievedContext = withContext(Dispatchers.Default) {
             LocalDocumentContextBuilder.build(request, storedDocuments, combinedContext.ifBlank { null })
         }
+        val isProjectChat = activeWorkspace?.kind == ChatWorkspace.Kind.PROJECT ||
+            validParentProjectId(selectedWorkspaceId) != null
         return ChatPromptBuilder.buildMessages(
             history,
             request,
             documentContext = retrievedContext,
-            memorySummary = projectMemory
+            memorySummary = projectMemory,
+            systemInstruction = if (isProjectChat) {
+                ChatPromptBuilder.PROJECT_BUILDER_SYSTEM_INSTRUCTION
+            } else null
         )
     }
     val documentPicker = rememberLauncherForActivityResult(
@@ -248,6 +491,7 @@ fun AssistantChatPanel(
                         uris.map { uri -> repository.import(uri, MediaAssetSource.IMPORTED) }
                     }
                     if (selectedWorkspaceId == targetWorkspaceId) {
+                        mediaAssets = withContext(Dispatchers.IO) { repository.list() }
                         attachmentStatus = "${imported.size} contenuto/i multimediale/i salvato/i in modo cifrato in questa chat."
                     }
                 } catch (error: CancellationException) {
@@ -277,6 +521,7 @@ fun AssistantChatPanel(
                         uris.map { uri -> repository.import(uri, MediaAssetSource.PHOTO_PICKER) }
                     }
                     if (selectedWorkspaceId == targetWorkspaceId) {
+                        mediaAssets = withContext(Dispatchers.IO) { repository.list() }
                         attachmentStatus = "${imported.size} file audio salvato/i in modo cifrato in questa chat."
                     }
                 } catch (error: CancellationException) {
@@ -336,6 +581,7 @@ fun AssistantChatPanel(
                         }
                     }
                     if (selectedWorkspaceId == targetWorkspaceId) {
+                        mediaAssets = withContext(Dispatchers.IO) { mediaRepository.list() }
                         if (importedDocuments.isNotEmpty()) {
                             val newContext = "File allegati alla conversazione:\n" +
                                 importedDocuments.joinToString("\n\n")
@@ -355,6 +601,72 @@ fun AssistantChatPanel(
                     attachmentStatus = error.message ?: "Importazione dei file non riuscita."
                 } finally {
                     importingDocument = false
+                }
+            }
+        }
+    }
+
+    var pendingDocxExport by remember { mutableStateOf<Triple<String, String, List<ChatDocumentImage>>?>(null) }
+    val exportDocxPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+    ) { uri ->
+        val pending = pendingDocxExport
+        pendingDocxExport = null
+        if (uri != null && pending != null) {
+            scope.launch {
+                try {
+                    ChatDocxDocumentExport.write(
+                        context.contentResolver, uri, pending.first, pending.second, pending.third
+                    )
+                    exportStatus = "Documento Word DOCX salvato nella posizione scelta."
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    exportStatus = error.message ?: "Esportazione DOCX non riuscita."
+                }
+            }
+        }
+    }
+
+    var pendingPdfExport by remember { mutableStateOf<Triple<String, String, List<ChatDocumentImage>>?>(null) }
+    val exportPdfPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        val pending = pendingPdfExport
+        pendingPdfExport = null
+        if (uri != null && pending != null) {
+            scope.launch {
+                try {
+                    ChatPdfDocumentExport.write(context.contentResolver, uri, pending.first, pending.second, pending.third)
+                    exportStatus = "Documento PDF impaginato salvato nella posizione scelta."
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    exportStatus = error.message ?: "Esportazione PDF non riuscita."
+                }
+            }
+        }
+    }
+
+    var pendingMarkdownExport by remember { mutableStateOf<String?>(null) }
+    val exportMarkdownPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/markdown")
+    ) { uri ->
+        val markdown = pendingMarkdownExport
+        pendingMarkdownExport = null
+        if (uri != null && markdown != null) {
+            scope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        val output = context.contentResolver.openOutputStream(uri)
+                            ?: error("Impossibile aprire il file di destinazione.")
+                        output.bufferedWriter(Charsets.UTF_8).use { it.write(markdown) }
+                    }
+                    exportStatus = "Documento Markdown salvato nella posizione scelta."
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    exportStatus = error.message ?: "Esportazione documento non riuscita."
                 }
             }
         }
@@ -391,28 +703,70 @@ fun AssistantChatPanel(
 
 
 
+    if (showTimelineEditor && editorProject != null) {
+        EditorTimelineScreen(
+            initialProject = editorProject!!,
+            mediaAssets = mediaAssets,
+            modifier = modifier.fillMaxSize(),
+            onProjectChanged = { updatedProject ->
+                editorProject = updatedProject
+                editorSaveStatus = "Salvataggio progetto editor…"
+                scope.launch {
+                    runCatching {
+                        editorSaveMutex.withLock {
+                            withContext(Dispatchers.IO) {
+                                historyStore.saveEditorProject(updatedProject)
+                            }
+                        }
+                    }.onSuccess {
+                        editorSaveStatus = "Progetto editor salvato in modo cifrato."
+                    }.onFailure { error ->
+                        editorSaveStatus = error.message ?: "Salvataggio progetto editor non riuscito."
+                    }
+                }
+            },
+            onClose = { showTimelineEditor = false }
+        )
+        editorSaveStatus?.let { status ->
+            Text(status, modifier = Modifier.padding(8.dp), style = MaterialTheme.typography.bodySmall)
+        }
+        return
+    }
+
     Card(
         modifier = modifier.fillMaxSize(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
             ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("SuperIA", style = MaterialTheme.typography.titleLarge)
-                    Text(
-                        activeWorkspace?.title ?: "Conversazione",
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                        Text("S", modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("SuperIA", style = MaterialTheme.typography.titleLarge)
+                        Text(activeWorkspace?.title ?: "La tua assistente",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
                 Box {
-                    OutlinedButton(onClick = { showMainMenu = true }) { Text("Menu") }
+                    IconButton(onClick = { showMainMenu = true }) {
+                        Icon(Icons.Default.MoreVert, contentDescription = "Menu")
+                    }
                     DropdownMenu(expanded = showMainMenu, onDismissRequest = { showMainMenu = false }) {
-                        DropdownMenuItem(text = { Text("Nuova chat") }, onClick = {
+                        DropdownMenuItem(enabled = !generating, text = { Text("Nuova chat") }, onClick = {
                             showMainMenu = false
                             runCatching {
                                 val created = workspaceStore.create("Nuova chat", ChatWorkspace.Kind.CHAT)
@@ -424,19 +778,6 @@ fun AssistantChatPanel(
                                 exportStatus = null
                                 draft = ""
                             }.onFailure { storageError = it.message ?: "Creazione chat non riuscita." }
-                        })
-                        DropdownMenuItem(text = { Text("Nuovo progetto") }, onClick = {
-                            showMainMenu = false
-                            runCatching {
-                                val created = workspaceStore.create("Nuovo progetto", ChatWorkspace.Kind.PROJECT)
-                                workspaces = workspaceStore.list(includeArchived = true)
-                                selectedWorkspaceId = created.id
-                                attachedDocumentContext = null
-                                attachmentStatus = null
-                                generationError = null
-                                exportStatus = null
-                                draft = ""
-                            }.onFailure { storageError = it.message ?: "Creazione progetto non riuscita." }
                         })
                         if (messages.isNotEmpty()) {
                             DropdownMenuItem(
@@ -477,17 +818,157 @@ fun AssistantChatPanel(
                             showMainMenu = false
                             showArchivedWorkspaces = !showArchivedWorkspaces
                         })
-                        DropdownMenuItem(text = { Text(if (showWorkspaceActions) "Nascondi gestione chat" else "Gestisci chat") }, onClick = {
-                            showMainMenu = false
-                            showWorkspaceActions = !showWorkspaceActions
-                        })
+                    }
+                }
+            }
+            // Cronologia unica: elenco delle conversazioni, senza una sezione Progetti.
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                OutlinedButton(onClick = { projectSearch = ""; showProjects = !showProjects },
+                    shape = RoundedCornerShape(22.dp)) { Text("☰  Chat") }
+                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                Text(if (generating) "In risposta…" else "Chat privata",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (showProjects) {
+                val visibleChats = workspaces.filter { it.archived == showArchivedWorkspaces }
+                    .filter { projectSearch.isBlank() || it.title.contains(projectSearch.trim(), ignoreCase = true) }
+                Dialog(
+                    onDismissRequest = { showProjects = false },
+                    properties = DialogProperties(usePlatformDefaultWidth = false)
+                ) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = androidx.compose.ui.Alignment.CenterStart
+                    ) {
+                        Surface(
+                            modifier = Modifier.fillMaxHeight().fillMaxWidth(0.88f).widthIn(max = 360.dp),
+                            shape = RoundedCornerShape(topEnd = 26.dp, bottomEnd = 26.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            shadowElevation = 12.dp
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text("Le tue chat", style = MaterialTheme.typography.titleLarge)
+                                        Text(
+                                            if (showArchivedWorkspaces) "Conversazioni archiviate" else "Conversazioni recenti",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    IconButton(onClick = { showProjects = false }) {
+                                        Icon(Icons.Default.ArrowBack, contentDescription = "Chiudi elenco")
+                                    }
+                                }
+                                OutlinedTextField(
+                                    value = projectSearch,
+                                    onValueChange = { projectSearch = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(18.dp),
+                                    label = { Text("Cerca nelle chat") },
+                                    singleLine = true
+                                )
+                                OutlinedButton(
+                                    enabled = !generating,
+                                    onClick = {
+                                        runCatching {
+                                            val created = workspaceStore.create("Nuova chat", ChatWorkspace.Kind.CHAT)
+                                            workspaces = workspaceStore.list(includeArchived = true)
+                                            selectedWorkspaceId = created.id
+                                            showProjects = false
+                                            attachedDocumentContext = null
+                                            attachmentStatus = null
+                                            generationError = null
+                                            draft = ""
+                                        }.onFailure { storageError = it.message ?: "Creazione chat non riuscita." }
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(18.dp)
+                                ) {
+                                    Icon(Icons.Default.Add, contentDescription = null)
+                                    Text("  Nuova chat")
+                                }
+                                if (visibleChats.isEmpty()) {
+                                    Box(
+                                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                                        contentAlignment = androidx.compose.ui.Alignment.Center
+                                    ) {
+                                        Text(
+                                            "Non ci sono conversazioni qui. Inizia con una nuova chat.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                } else {
+                                    LazyColumn(
+                                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        items(visibleChats, key = { it.id }) { chat ->
+                                            val selected = chat.id == selectedWorkspaceId
+                                            Surface(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                shape = RoundedCornerShape(15.dp),
+                                                color = if (selected) MaterialTheme.colorScheme.secondaryContainer
+                                                    else MaterialTheme.colorScheme.surfaceVariant
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp),
+                                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                                                ) {
+                                                    TextButton(
+                                                        enabled = !generating && !deletingWorkspace,
+                                                        onClick = {
+                                                            selectedWorkspaceId = chat.id
+                                                            showProjects = false
+                                                            attachedDocumentContext = null
+                                                            attachmentStatus = null
+                                                            generationError = null
+                                                            draft = ""
+                                                        },
+                                                        modifier = Modifier.weight(1f)
+                                                    ) {
+                                                        Text(
+                                                            chat.title,
+                                                            modifier = Modifier.weight(1f),
+                                                            color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
+                                                                else MaterialTheme.colorScheme.onSurface,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    }
+                                                    TextButton(
+                                                        enabled = !generating && !deletingWorkspace,
+                                                        onClick = {
+                                                            pendingDeletionWorkspaceId = chat.id
+                                                            confirmWorkspaceDeletion = true
+                                                        }
+                                                    ) {
+                                                        Text("Elimina", color = MaterialTheme.colorScheme.error)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
             if (showResearchTools) {
                 Card {
                     Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Ricerca online gratuita", style = MaterialTheme.typography.titleSmall)
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            IconButton(onClick = { showResearchTools = false }) {
+                                Icon(Icons.Default.ArrowBack, contentDescription = "Torna alla chat")
+                            }
+                            Text("Ricerca online gratuita", style = MaterialTheme.typography.titleSmall)
+                        }
                         Text("Ricerca web, lettura di pagine HTTPS e ricerca di pubblicazioni scientifiche. Le funzioni dipendono dall'attivazione gratuita del backend.", style = MaterialTheme.typography.bodySmall)
                         OutlinedTextField(value = researchQuery, onValueChange = { researchQuery = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Cosa vuoi cercare?") }, singleLine = true)
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -589,121 +1070,55 @@ fun AssistantChatPanel(
                         }
 
                         readResearchContent?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+
+                        val hasResearchMaterial = webResearchResults.isNotEmpty() ||
+                            scholarlyResearchResults.isNotEmpty() || crossrefResearchResults.isNotEmpty() ||
+                            wikipediaResearchResults.isNotEmpty() || arxivResearchResults.isNotEmpty() ||
+                            !readResearchContent.isNullOrBlank()
+                        if (hasResearchMaterial) {
+                            OutlinedButton(
+                                enabled = !researchBusy && !generating,
+                                onClick = {
+                                    val formatted = ChatResearchContextFormatter.format(
+                                        web = webResearchResults,
+                                        scholarly = scholarlyResearchResults,
+                                        references = crossrefResearchResults,
+                                        wikipedia = wikipediaResearchResults,
+                                        arxiv = arxivResearchResults,
+                                        pageContent = readResearchContent
+                                    )
+                                    if (formatted.isNotBlank()) {
+                                        attachedDocumentContext = formatted
+                                        attachmentStatus = "Fonti e risultati aggiunti al contesto della chat. Ora puoi chiedere a SuperIA di riassumerli, confrontarli o citarli."
+                                        showResearchTools = false
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Usa i risultati nella chat") }
+                        }
                     }
                 }
             }
-            val visibleWorkspaces = workspaces.filter { it.archived == showArchivedWorkspaces }
-            androidx.compose.foundation.lazy.LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                items(visibleWorkspaces, key = { it.id }) { workspace ->
-                    OutlinedButton(
-                        enabled = !generating && !importingDocument && !selectingDocument && workspace.id != selectedWorkspaceId,
-                        onClick = {
-                            selectedWorkspaceId = workspace.id
-                            attachedDocumentContext = null
-                            attachmentStatus = null
-                            generationError = null
-                            exportStatus = null
-                            draft = ""
-                            storageError = null
-                            memorySaved = false
-                            renameWorkspace = false
-                        }
-                    ) {
-                        Text(
-                            (if (workspace.kind == ChatWorkspace.Kind.PROJECT) "▣ " else "▤ ") +
-                                workspace.title,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+            if (showArchivedWorkspaces) {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    IconButton(onClick = { showArchivedWorkspaces = false }) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Torna alle chat")
                     }
-                }
-            }
-            if (showWorkspaceActions) Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                TextButton(
-                    enabled = !generating && activeWorkspace != null,
-                    onClick = {
-                        workspaceTitleDraft = activeWorkspace?.title.orEmpty()
-                        renameWorkspace = !renameWorkspace
-                    }
-                ) { Text(if (renameWorkspace) "Annulla" else "Rinomina") }
-                if (activeWorkspace?.archived == true) {
-                    TextButton(
-                        enabled = !generating && !importingDocument && !selectingDocument,
-                        onClick = {
-                            runCatching {
-                                workspaceStore.setArchived(selectedWorkspaceId, false)
-                                workspaces = workspaceStore.list(includeArchived = true)
-                                showArchivedWorkspaces = false
-                            }.onFailure { storageError = it.message ?: "Ripristino chat non riuscito." }
-                        }
-                    ) { Text("Ripristina") }
-                } else {
-                    TextButton(
-                        enabled = !generating && !importingDocument && !selectingDocument &&
-                            activeWorkspace != null && selectedWorkspaceId != LEGACY_WORKSPACE_ID,
-                        onClick = {
-                            runCatching {
-                                workspaceStore.setArchived(selectedWorkspaceId, true)
-                                workspaces = workspaceStore.list(includeArchived = true)
-                                val next = workspaces.firstOrNull { !it.archived }
-                                    ?: workspaceStore.create("Nuova chat", ChatWorkspace.Kind.CHAT)
-                                if (next.id !in workspaces.map { it.id }) {
-                                    workspaces = workspaceStore.list(includeArchived = true)
-                                }
-                                selectedWorkspaceId = next.id
-                                attachedDocumentContext = null
-                                attachmentStatus = null
-                                renameWorkspace = false
-                            }.onFailure { storageError = it.message ?: "Archiviazione non riuscita." }
-                        }
-                    ) { Text("Archivia") }
-                }
-                TextButton(
-                    enabled = !generating && !importingDocument && !selectingDocument && !savingMemory &&
-                        !deletingWorkspace && activeWorkspace != null,
-                    onClick = { confirmWorkspaceDeletion = true }
-                ) { Text("Elimina") }
-            }
-            if (renameWorkspace) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                ) {
-                    OutlinedTextField(
-                        value = workspaceTitleDraft,
-                        onValueChange = { workspaceTitleDraft = it },
-                        modifier = Modifier.weight(1f),
-                        label = { Text("Nome chat/progetto") },
-                        singleLine = true
-                    )
-                    OutlinedButton(
-                        enabled = !generating && workspaceTitleDraft.isNotBlank(),
-                        onClick = {
-                            runCatching {
-                                workspaceStore.rename(selectedWorkspaceId, workspaceTitleDraft)
-                                workspaces = workspaceStore.list(includeArchived = true)
-                                renameWorkspace = false
-                            }.onFailure { storageError = it.message ?: "Rinomina non riuscita." }
-                        }
-                    ) { Text("Salva") }
+                    Text("Chat archiviate", style = MaterialTheme.typography.titleSmall)
                 }
             }
             if (confirmWorkspaceDeletion) {
                 AlertDialog(
                     onDismissRequest = {
-                        if (!deletingWorkspace) confirmWorkspaceDeletion = false
+                        if (!deletingWorkspace) {
+                            confirmWorkspaceDeletion = false
+                            pendingDeletionWorkspaceId = null
+                        }
                     },
                     title = { Text("Eliminare definitivamente?") },
                     text = {
                         Text(
-                            "Verranno eliminati cronologia, memoria e documenti cifrati di «${activeWorkspace?.title ?: "questa chat"}». " +
+                            "Verranno eliminati cronologia, memoria, documenti, media importati e progetto editor cifrati di «${workspaces.firstOrNull { it.id == pendingDeletionWorkspaceId }?.title ?: "questa chat"}». " +
                                 "L'operazione non si può annullare. File esportati in altre app e contenuti esterni non verranno toccati."
                         )
                         if (generating) {
@@ -718,7 +1133,8 @@ fun AssistantChatPanel(
                         TextButton(
                             enabled = !deletingWorkspace && !generating,
                             onClick = {
-                                val deletingId = selectedWorkspaceId
+                                val deletingId = pendingDeletionWorkspaceId ?: return@TextButton
+                                val previouslySelectedId = selectedWorkspaceId
                                 deletingWorkspace = true
                                 scope.launch {
                                     try {
@@ -726,8 +1142,13 @@ fun AssistantChatPanel(
                                             ChatWorkspaceDeletion.delete(context, deletingId)
                                         }
                                         onWorkspaceDeleted(deletingId)
-                                        selectedWorkspaceId = result.activeWorkspaceId
                                         workspaces = workspaceStore.list(includeArchived = true)
+                                        selectedWorkspaceId = if (previouslySelectedId == deletingId) {
+                                            result.activeWorkspaceId
+                                        } else {
+                                            previouslySelectedId.takeIf { id -> workspaces.any { it.id == id } }
+                                                ?: result.activeWorkspaceId
+                                        }
                                         attachedDocumentContext = null
                                         attachmentStatus = null
                                         generationError = null
@@ -737,6 +1158,7 @@ fun AssistantChatPanel(
                                         renameWorkspace = false
                                         showArchivedWorkspaces = false
                                         confirmWorkspaceDeletion = false
+                                        pendingDeletionWorkspaceId = null
                                     } catch (error: Exception) {
                                         // A failed cleanup may already have created the fallback workspace.
                                         // Refresh the index so the user can see it and retry safely.
@@ -754,12 +1176,21 @@ fun AssistantChatPanel(
                     dismissButton = {
                         TextButton(
                             enabled = !deletingWorkspace,
-                            onClick = { confirmWorkspaceDeletion = false }
+                            onClick = {
+                                confirmWorkspaceDeletion = false
+                                pendingDeletionWorkspaceId = null
+                            }
                         ) { Text("Annulla") }
                     }
                 )
             }
             if (showSettings) {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                IconButton(onClick = { showSettings = false }) {
+                    Icon(Icons.Default.ArrowBack, contentDescription = "Torna alla chat")
+                }
+                Text("Impostazioni", style = MaterialTheme.typography.titleLarge)
+            }
             Card {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Diagnostica ultima chiusura", style = MaterialTheme.typography.titleSmall)
@@ -772,7 +1203,7 @@ fun AssistantChatPanel(
             }
             }
             if (showSettings) {
-            Text("Ogni chat e progetto conserva cronologia, memoria e documenti separati e cifrati sul dispositivo. Per rispondere, la richiesta viene inviata al backend HTTPS configurato.", style = MaterialTheme.typography.bodyMedium)
+            Text("Ogni chat conserva cronologia, memoria e documenti separati e cifrati sul dispositivo. Per rispondere, la richiesta viene inviata al backend HTTPS configurato.", style = MaterialTheme.typography.bodyMedium)
             OutlinedTextField(
                 value = backendEndpoint,
                 onValueChange = { backendEndpoint = it },
@@ -824,6 +1255,7 @@ fun AssistantChatPanel(
                                     connectionStore.save(OnlineConnectionConfig(backendEndpoint.trim(), paired.accessToken, paired.deviceId))
                                     pairedEndpoint = backendEndpoint.trim()
                                     backendToken = paired.accessToken
+                                    pairedDeviceId = paired.deviceId
                                     pairingCode = ""
                                     connectionStatus = "Dispositivo associato (ID ${paired.deviceId}). Token individuale salvato cifrato; scadenza tra 90 giorni."
                                     generationError = null
@@ -863,7 +1295,7 @@ fun AssistantChatPanel(
                                 connectionStatus = "Rinnovo sicuro del token in corso…"
                                 try {
                                     val rotated = OnlineAssistantClient.rotate(
-                                        OnlineConnectionConfig(pairedEndpoint, backendToken, savedConnection.deviceId)
+                                        OnlineConnectionConfig(pairedEndpoint, backendToken, pairedDeviceId)
                                     )
                                     val updated = OnlineConnectionConfig(pairedEndpoint, rotated.accessToken, rotated.deviceId)
                                     connectionStore.save(updated)
@@ -885,11 +1317,12 @@ fun AssistantChatPanel(
                                 connectionStatus = "Revoca del dispositivo sul server in corso…"
                                 try {
                                     OnlineAssistantClient.revoke(
-                                        OnlineConnectionConfig(pairedEndpoint, backendToken, savedConnection.deviceId)
+                                        OnlineConnectionConfig(pairedEndpoint, backendToken, pairedDeviceId)
                                     )
                                     connectionStore.clear()
                                     backendToken = ""
                                     pairedEndpoint = ""
+                                    pairedDeviceId = ""
                                     connectionStatus = "Dispositivo revocato sul server e disconnesso."
                                 } catch (error: Exception) {
                                     connectionStatus = error.message ?: "Revoca non riuscita; credenziali locali conservate."
@@ -902,12 +1335,16 @@ fun AssistantChatPanel(
                 }
             }
             Text(connectionStatus, style = MaterialTheme.typography.bodySmall)
+            OpenRouterConnectionPanel(
+                config = OnlineConnectionConfig(pairedEndpoint, backendToken, pairedDeviceId),
+                callbackStatus = openRouterCallbackStatus
+            )
             Text(
                 "La chiave viene conservata cifrata con Android Keystore. Usa soltanto un backend HTTPS fidato. Non inserire qui le chiavi dei fornitori IA: sono segreti che devono restare sul server.",
                 style = MaterialTheme.typography.bodySmall
             )
 
-            Text("Memoria di progetto", style = MaterialTheme.typography.titleSmall)
+            Text("Memoria della chat", style = MaterialTheme.typography.titleSmall)
             Text(
                 "Testo modificabile che SuperIA può usare come contesto nelle richieste future. Resta cifrato sul dispositivo e viene inviato solo come parte del contesto della chat.",
                 style = MaterialTheme.typography.bodySmall
@@ -916,7 +1353,7 @@ fun AssistantChatPanel(
                 value = projectMemory,
                 onValueChange = { projectMemory = it; memorySaved = false },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Memoria personale di progetto") },
+                label = { Text("Istruzioni e memoria della chat") },
                 minLines = 3,
                 maxLines = 5
             )
@@ -928,7 +1365,7 @@ fun AssistantChatPanel(
                             savingMemory = true
                             memoryError = null
                             try {
-                                withContext(Dispatchers.IO) { historyStore.saveProjectMemory(projectMemory) }
+                                withContext(Dispatchers.IO) { projectMemoryStore.saveProjectMemory(projectMemory) }
                                 memorySaved = true
                             } catch (error: Exception) {
                                 memoryError = error.message ?: "Salvataggio memoria non riuscito."
@@ -944,7 +1381,7 @@ fun AssistantChatPanel(
                         scope.launch {
                             savingMemory = true
                             try {
-                                withContext(Dispatchers.IO) { historyStore.clearProjectMemory() }
+                                withContext(Dispatchers.IO) { projectMemoryStore.clearProjectMemory() }
                                 projectMemory = ""
                                 memorySaved = false
                                 memoryError = null
@@ -960,6 +1397,448 @@ fun AssistantChatPanel(
             if (memorySaved) Text("Memoria salvata cifrata sul dispositivo.", style = MaterialTheme.typography.bodySmall)
             memoryError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
 
+            Divider(color = MaterialTheme.colorScheme.outlineVariant)
+            Text("Collega GitHub", style = MaterialTheme.typography.titleSmall)
+            Text(
+                "Autorizza una sola volta l'accesso ai repository pubblici e ai workflow Actions. Il Client ID è pubblico; il token ottenuto viene cifrato con Android Keystore. Non viene richiesto né salvato un client secret.",
+                style = MaterialTheme.typography.bodySmall
+            )
+            OutlinedTextField(
+                value = githubClientId,
+                onValueChange = { githubClientId = it.trim(); githubDeviceCode = null },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("GitHub OAuth App Client ID") },
+                singleLine = true
+            )
+            Text(
+                "Serve un OAuth App GitHub con Device Flow attivo e autorizzazioni public_repo e workflow. La registrazione dell'app OAuth si effettua una sola volta nelle impostazioni sviluppatore GitHub.",
+                style = MaterialTheme.typography.bodySmall
+            )
+            OutlinedButton(
+                enabled = !githubAuthBusy && githubClientId.isNotBlank(),
+                onClick = {
+                    scope.launch {
+                        githubAuthBusy = true
+                        githubStatus = "Richiesta codice di collegamento a GitHub…"
+                        try {
+                            githubPreferences.edit().putString("oauth_client_id", githubClientId).apply()
+                            githubDeviceCode = GitHubDeviceFlow.requestDeviceCode(githubClientId)
+                            githubStatus = "Codice pronto. Apri GitHub, inserisci il codice e poi conferma qui."
+                        } catch (error: Exception) {
+                            githubStatus = error.message ?: "Impossibile avviare il collegamento GitHub."
+                        } finally {
+                            githubAuthBusy = false
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (githubAuthBusy) "Preparazione…" else "Avvia collegamento GitHub") }
+            githubDeviceCode?.let { device ->
+                Card {
+                    Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Codice di autorizzazione", style = MaterialTheme.typography.labelMedium)
+                        SelectionContainer {
+                            Text(device.userCode, style = MaterialTheme.typography.headlineSmall)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                clipboard.setPrimaryClip(ClipData.newPlainText("Codice GitHub", device.userCode))
+                                Toast.makeText(context, "Codice copiato", Toast.LENGTH_SHORT).show()
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Copia codice") }
+                        OutlinedButton(
+                            onClick = {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_VIEW, Uri.parse(device.verificationUri))
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Apri pagina di autorizzazione GitHub") }
+                        OutlinedButton(
+                            enabled = !githubAuthBusy,
+                            onClick = {
+                                scope.launch {
+                                    githubAuthBusy = true
+                                    githubStatus = "Attendo l'autorizzazione GitHub…"
+                                    try {
+                                        val token = GitHubDeviceFlow.pollForAccessToken(githubClientId, device)
+                                        val user = GitHubDeviceFlow.currentUser(token)
+                                        withContext(Dispatchers.IO) { githubTokenStore.save(token) }
+                                        githubAccount = user.login
+                                        githubConnected = true
+                                        githubDeviceCode = null
+                                        githubStatus = "GitHub collegato come @${user.login}. Token cifrato sul dispositivo."
+                                    } catch (error: Exception) {
+                                        githubStatus = error.message ?: "Autorizzazione GitHub non riuscita."
+                                    } finally {
+                                        githubAuthBusy = false
+                                    }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(if (githubAuthBusy) "Verifica autorizzazione…" else "Ho autorizzato: completa collegamento") }
+                        Text("Il codice scade tra circa ${device.expiresInSeconds / 60} minuti.", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            if (githubConnected) {
+                Text(
+                    githubAccount?.let { "Account collegato: @${it}" }
+                        ?: "Token GitHub presente sul dispositivo. Verifica l'account prima di usarlo.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        enabled = !githubAuthBusy,
+                        onClick = {
+                            scope.launch {
+                                githubAuthBusy = true
+                                try {
+                                    val token = withContext(Dispatchers.IO) { githubTokenStore.load() }
+                                        ?: throw IllegalStateException("Token GitHub non trovato.")
+                                    val user = GitHubDeviceFlow.currentUser(token)
+                                    githubAccount = user.login
+                                    githubStatus = "Account GitHub verificato: @${user.login}."
+                                } catch (error: Exception) {
+                                    githubStatus = error.message ?: "Verifica account GitHub non riuscita."
+                                } finally {
+                                    githubAuthBusy = false
+                                }
+                            }
+                        }
+                    ) { Text("Verifica account") }
+                    TextButton(
+                        enabled = !githubAuthBusy,
+                        onClick = {
+                            scope.launch {
+                                githubAuthBusy = true
+                                try {
+                                    withContext(Dispatchers.IO) { githubTokenStore.clear() }
+                                    githubConnected = false
+                                    githubAccount = null
+                                    githubDeviceCode = null
+                                    githubStatus = "GitHub disconnesso. Il token locale è stato rimosso."
+                                } catch (error: Exception) {
+                                    githubStatus = error.message ?: "Disconnessione GitHub non riuscita."
+                                } finally {
+                                    githubAuthBusy = false
+                                }
+                            }
+                        }
+                    ) { Text("Disconnetti") }
+                }
+            }
+            Text(githubStatus, style = MaterialTheme.typography.bodySmall)
+
+            if (githubConnected) {
+                Divider(color = MaterialTheme.colorScheme.outlineVariant)
+                Text("Repository GitHub", style = MaterialTheme.typography.titleSmall)
+                OutlinedButton(
+                    enabled = !githubRepoLoading && !githubAuthBusy,
+                    onClick = {
+                        scope.launch {
+                            githubRepoLoading = true
+                            githubRepoStatus = "Caricamento repository pubblici autorizzati…"
+                            try {
+                                val token = withContext(Dispatchers.IO) { githubTokenStore.load() }
+                                    ?: throw IllegalStateException("Collega nuovamente GitHub.")
+                                githubRepositories = GitHubRepositoryClient.listRepositories(token)
+                                githubRepoStatus = "${githubRepositories.size} repository caricati."
+                            } catch (error: Exception) {
+                                githubRepoStatus = error.message ?: "Impossibile caricare i repository."
+                            } finally {
+                                githubRepoLoading = false
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (githubRepoLoading) "Caricamento…" else "Carica i miei repository") }
+                OutlinedButton(
+                    enabled = !githubRepoLoading && !githubAuthBusy,
+                    onClick = { showCreateGithubRepositoryDialog = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Crea nuovo repository pubblico") }
+                githubRepoStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                if (githubRepositories.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        githubRepositories.forEach { repository ->
+                            OutlinedButton(
+                                onClick = {
+                                    selectedGithubRepository = repository.fullName
+                                    githubPreferences.edit().putString("selected_repository", repository.fullName).apply()
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    (if (selectedGithubRepository == repository.fullName) "✓ " else "") +
+                                        repository.fullName + " · " + repository.defaultBranch,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+                githubRepositories.firstOrNull { it.fullName == selectedGithubRepository }?.let { selected ->
+                    Text("Repository selezionato: ${selected.fullName}", style = MaterialTheme.typography.bodySmall)
+                    OutlinedButton(
+                        onClick = {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse(selected.htmlUrl))
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Apri repository su GitHub") }
+                }
+            }
+
+            if (showCreateGithubRepositoryDialog) {
+                AlertDialog(
+                    onDismissRequest = { showCreateGithubRepositoryDialog = false },
+                    title = { Text("Crea repository pubblico") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Il repository sarà visibile pubblicamente su GitHub. Non caricare dati personali o segreti.", style = MaterialTheme.typography.bodySmall)
+                            OutlinedTextField(
+                                value = newGithubRepositoryName,
+                                onValueChange = { newGithubRepositoryName = it },
+                                label = { Text("Nome repository") },
+                                singleLine = true
+                            )
+                            OutlinedTextField(
+                                value = newGithubRepositoryDescription,
+                                onValueChange = { newGithubRepositoryDescription = it },
+                                label = { Text("Descrizione (facoltativa)") },
+                                minLines = 2,
+                                maxLines = 3
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(
+                            enabled = !githubRepoLoading && newGithubRepositoryName.isNotBlank(),
+                            onClick = {
+                                scope.launch {
+                                    githubRepoLoading = true
+                                    try {
+                                        val token = withContext(Dispatchers.IO) { githubTokenStore.load() }
+                                            ?: throw IllegalStateException("Collega nuovamente GitHub.")
+                                        val created = GitHubRepositoryClient.createPublicRepository(
+                                            token,
+                                            newGithubRepositoryName.trim(),
+                                            newGithubRepositoryDescription.trim()
+                                        )
+                                        githubRepositories = listOf(created) + githubRepositories.filterNot { it.fullName == created.fullName }
+                                        selectedGithubRepository = created.fullName
+                                        githubPreferences.edit().putString("selected_repository", created.fullName).apply()
+                                        newGithubRepositoryName = ""
+                                        newGithubRepositoryDescription = ""
+                                        githubRepoStatus = "Repository pubblico creato: ${created.fullName}."
+                                        showCreateGithubRepositoryDialog = false
+                                    } catch (error: Exception) {
+                                        githubRepoStatus = error.message ?: "Creazione repository non riuscita."
+                                    } finally {
+                                        githubRepoLoading = false
+                                    }
+                                }
+                            }
+                        ) { Text(if (githubRepoLoading) "Creazione…" else "Conferma e crea") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showCreateGithubRepositoryDialog = false }) { Text("Annulla") }
+                    }
+                )
+            }
+
+            }
+
+            pendingGithubCodeChanges?.let { changes ->
+                AlertDialog(
+                    onDismissRequest = { if (!githubWriteBusy && !githubBuildBusy) pendingGithubCodeChanges = null },
+                    title = { Text(if (githubFilesSaved) "Modifiche salvate su GitHub" else "Anteprima modifiche GitHub") },
+                    text = {
+                        Column(
+                            modifier = Modifier.heightIn(max = 440.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                if (githubFilesSaved) {
+                                    "Repository: $githubWorkingRepository\nBranch: $githubWorkingBranch"
+                                } else {
+                                    "Repository: $githubPreviewRepository\nSaranno creati un branch separato e un commit per ogni file. Il branch principale non verrà modificato."
+                                },
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            Text("${changes.size} file proposti", style = MaterialTheme.typography.titleSmall)
+                            androidx.compose.foundation.lazy.LazyColumn(
+                                modifier = Modifier.heightIn(max = 260.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                items(changes, key = { it.path }) { change ->
+                                    Card(
+                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                                    ) {
+                                        Column(Modifier.fillMaxWidth().padding(8.dp)) {
+                                            Text(change.path, style = MaterialTheme.typography.labelLarge)
+                                            Text(
+                                                change.content.lineSequence().take(5).joinToString("\n").take(260),
+                                                style = MaterialTheme.typography.bodySmall
+                                            )
+                                            Text("${change.content.length} caratteri", style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                }
+                            }
+                            githubWriteStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                            githubBuildStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                            if (!githubBuildStatus.isNullOrBlank() && githubWorkingRepository.isNotBlank()) {
+                                OutlinedButton(
+                                    onClick = {
+                                        context.startActivity(
+                                            Intent(
+                                                Intent.ACTION_VIEW,
+                                                Uri.parse("https://github.com/${githubWorkingRepository}/actions/workflows/android-stable-apk.yml")
+                                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        )
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Apri GitHub Actions") }
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        if (githubFilesSaved) {
+                            TextButton(
+                                enabled = !githubBuildBusy && !githubWriteBusy,
+                                onClick = { showGithubBuildConfirm = true }
+                            ) { Text("Avvia compilazione APK") }
+                        } else {
+                            TextButton(
+                                enabled = !githubWriteBusy && changes.isNotEmpty() && selectedGithubRepository.isNotBlank(),
+                                onClick = {
+                                    scope.launch {
+                                        githubWriteBusy = true
+                                        githubWriteStatus = "Creazione branch e salvataggio file…"
+                                        val completedPaths = mutableListOf<String>()
+                                        try {
+                                            val token = withContext(Dispatchers.IO) { githubTokenStore.load() }
+                                                ?: throw IllegalStateException("Token GitHub non disponibile. Ricollega l'account.")
+                                            val repository = githubRepositories.firstOrNull { it.fullName == githubPreviewRepository }
+                                                ?: throw IllegalStateException("Il repository scelto non è più disponibile. Ricarica l'elenco e prepara nuovamente le modifiche.")
+                                            val slug = (activeWorkspace?.title ?: "progetto")
+                                                .lowercase(Locale.ROOT)
+                                                .replace(Regex("[^a-z0-9]+"), "-")
+                                                .trim('-')
+                                                .take(28)
+                                                .ifBlank { "progetto" }
+                                            val suffix = System.currentTimeMillis().toString().takeLast(7)
+                                            val existingWorkingBranch = githubWorkingBranch.takeIf {
+                                                githubWorkingRepository == repository.fullName && it.isNotBlank()
+                                            }
+                                            val branchName = existingWorkingBranch ?: "feature/superia-${slug}-${suffix}"
+                                            if (existingWorkingBranch == null) {
+                                                withContext(Dispatchers.IO) {
+                                                    GitHubRepositoryClient.createBranch(
+                                                        token,
+                                                        repository.fullName,
+                                                        branchName,
+                                                        repository.defaultBranch
+                                                    )
+                                                }
+                                                githubWorkingRepository = repository.fullName
+                                                githubWorkingBranch = branchName
+                                            }
+                                            changes.forEach { change ->
+                                                val existingSha = withContext(Dispatchers.IO) {
+                                                    GitHubRepositoryClient.getFileSha(
+                                                        token,
+                                                        repository.fullName,
+                                                        change.path,
+                                                        branchName
+                                                    )
+                                                }
+                                                withContext(Dispatchers.IO) {
+                                                    GitHubRepositoryClient.writeFile(
+                                                        token,
+                                                        repository.fullName,
+                                                        branchName,
+                                                        change.path,
+                                                        change.content,
+                                                        "Add/update ${change.path} via SuperIA",
+                                                        existingSha
+                                                    )
+                                                }
+                                                completedPaths += change.path
+                                                githubSavedPaths = completedPaths.toList()
+                                            }
+                                            githubFilesSaved = true
+                                            githubWriteStatus = "${completedPaths.size} file salvati nel branch $branchName. Nessuna modifica è stata fatta al branch principale."
+                                        } catch (error: Exception) {
+                                            githubWriteStatus = "Salvataggio interrotto: ${completedPaths.size}/${changes.size} file salvati. ${error.message ?: "Errore GitHub"}"
+                                        } finally {
+                                            githubWriteBusy = false
+                                        }
+                                    }
+                                }
+                            ) { Text(if (githubWriteBusy) "Salvataggio…" else "Conferma e salva su GitHub") }
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(
+                            enabled = !githubWriteBusy && !githubBuildBusy,
+                            onClick = { pendingGithubCodeChanges = null }
+                        ) { Text("Chiudi") }
+                    }
+                )
+            }
+
+            if (showGithubBuildConfirm) {
+                AlertDialog(
+                    onDismissRequest = { if (!githubBuildBusy) showGithubBuildConfirm = false },
+                    title = { Text("Avvia compilazione APK?") },
+                    text = {
+                        Text(
+                            "GitHub Actions eseguirà il workflow android-stable-apk.yml sul branch $githubWorkingBranch. La build usa i segreti di firma configurati nel repository e può consumare minuti Actions.",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(
+                            enabled = !githubBuildBusy,
+                            onClick = {
+                                scope.launch {
+                                    githubBuildBusy = true
+                                    githubBuildStatus = "Invio richiesta di compilazione a GitHub Actions…"
+                                    try {
+                                        val token = withContext(Dispatchers.IO) { githubTokenStore.load() }
+                                            ?: throw IllegalStateException("Token GitHub non disponibile.")
+                                        withContext(Dispatchers.IO) {
+                                            GitHubRepositoryClient.dispatchWorkflow(
+                                                token,
+                                                githubWorkingRepository,
+                                                "android-stable-apk.yml",
+                                                githubWorkingBranch
+                                            )
+                                        }
+                                        githubBuildStatus = "Richiesta inviata. Verifica stato e artifact nella pagina GitHub Actions del repository."
+                                    } catch (error: Exception) {
+                                        githubBuildStatus = error.message ?: "Avvio compilazione non riuscito. Verifica che il workflow supporti workflow_dispatch sul branch predefinito."
+                                    } finally {
+                                        githubBuildBusy = false
+                                        showGithubBuildConfirm = false
+                                    }
+                                }
+                            }
+                        ) { Text(if (githubBuildBusy) "Avvio…" else "Conferma compilazione") }
+                    },
+                    dismissButton = {
+                        TextButton(enabled = !githubBuildBusy, onClick = { showGithubBuildConfirm = false }) { Text("Annulla") }
+                    }
+                )
             }
 
             messages.lastOrNull { it.pending }?.let { pendingLine ->
@@ -987,6 +1866,7 @@ fun AssistantChatPanel(
                             onClick = {
                                 scope.launch {
                                     generating = true
+                                    runCatching { ChatGenerationForegroundService.start(context) }
                                     generationError = null
                                     val streamPersister = StreamHistoryPersister(historyStore, scope)
                                     try {
@@ -1030,14 +1910,26 @@ fun AssistantChatPanel(
                                             }
                                         }
                                         if (onlineConfigured) {
-                                            OnlineAssistantClient.stream(
+                                            OnlineAssistantClient.streamWithRecovery(
                                                 OnlineConnectionConfig(pairedEndpoint, backendToken),
                                                 retryMessages,
-                                                requestId = retryRequestId,
-                                                onDelta = onRetryDelta
-                                            )
+                                                requestId = retryRequestId
+                                            ) { piece, firstInAttempt ->
+                                                val index = messages.indexOfFirst { it.id == assistantLine.id }
+                                                if (index >= 0) {
+                                                    val previous = messages[index].text
+                                                    messages[index] = messages[index].copy(
+                                                        text = if (firstInAttempt) piece else previous + piece
+                                                    )
+                                                    receivedNewOutput = true
+                                                    streamPersister.onDelta(messages.toList())
+                                                }
+                                            }
                                         } else {
                                             OnlineAssistantClient.streamAnonymousHorde(retryMessages, onRetryDelta)
+                                        }
+                                        if (ChatSpeechText.isReadAloudRequest(pendingLine.text) && assistantLine.text.isNotBlank()) {
+                                            pendingSpeech = assistantLine.id to assistantLine.text
                                         }
                                         val pendingIndex = messages.indexOfFirst { it.id == pendingLine.id }
                                         if (pendingIndex >= 0) messages[pendingIndex] = messages[pendingIndex].copy(pending = false, requestMessages = null)
@@ -1053,6 +1945,7 @@ fun AssistantChatPanel(
                                         generationError = friendlyChatFailure(error)
                                         runCatching { withContext(NonCancellable) { streamPersister.flush(messages) } }
                                     } finally {
+                                        runCatching { ChatGenerationForegroundService.stop(context) }
                                         generating = false
                                     }
                                 }
@@ -1064,6 +1957,9 @@ fun AssistantChatPanel(
                 }
             }
 
+            weatherForecast?.let { forecast ->
+                WeatherForecastCard(data = forecast, modifier = Modifier.padding(bottom = 8.dp))
+            }
             if (messages.isNotEmpty()) {
                 LazyColumn(
                     state = messageListState,
@@ -1073,12 +1969,23 @@ fun AssistantChatPanel(
                     items(messages, key = { it.id }) { line ->
                         Surface(
                             color = if (line.role == "assistant")
-                                MaterialTheme.colorScheme.secondaryContainer
+                                MaterialTheme.colorScheme.surfaceVariant
                             else MaterialTheme.colorScheme.primaryContainer,
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth()
+                            shape = RoundedCornerShape(
+                                topStart = 20.dp,
+                                topEnd = 20.dp,
+                                bottomEnd = if (line.role == "assistant") 20.dp else 6.dp,
+                                bottomStart = if (line.role == "assistant") 6.dp else 20.dp
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth(0.92f)
+                                .align(
+                                    if (line.role == "assistant") androidx.compose.ui.Alignment.Start
+                                    else androidx.compose.ui.Alignment.End
+                                )
                         ) {
                             Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
+                                var showMessageActions by remember(line.id) { mutableStateOf(false) }
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1086,16 +1993,101 @@ fun AssistantChatPanel(
                                 ) {
                                     Text(
                                         if (line.role == "assistant") "SuperIA" else "Tu",
-                                        style = MaterialTheme.typography.labelMedium
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    TextButton(
-                                        enabled = line.text.isNotBlank(),
-                                        onClick = {
-                                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                            clipboard.setPrimaryClip(ClipData.newPlainText("Messaggio SuperIA", line.text))
-                                            Toast.makeText(context, "Messaggio copiato", Toast.LENGTH_SHORT).show()
+                                    Box {
+                                        IconButton(onClick = { showMessageActions = true }) {
+                                            Icon(Icons.Default.MoreVert, contentDescription = "Azioni messaggio")
                                         }
-                                    ) { Text("Copia") }
+                                        DropdownMenu(expanded = showMessageActions, onDismissRequest = { showMessageActions = false }) {
+                                            DropdownMenuItem(text = { Text("Copia") }, enabled = line.text.isNotBlank(), onClick = {
+                                                showMessageActions = false
+                                                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                                clipboard.setPrimaryClip(ClipData.newPlainText("Messaggio SuperIA", line.text))
+                                                Toast.makeText(context, "Messaggio copiato", Toast.LENGTH_SHORT).show()
+                                            })
+                                            if (line.role == "assistant") {
+                                                DropdownMenuItem(
+                                                    text = { Text("Prepara modifiche GitHub") },
+                                                    enabled = line.text.contains("@@@FILE:") && !generating && !githubWriteBusy,
+                                                    onClick = {
+                                                        showMessageActions = false
+                                                        if (!githubConnected) {
+                                                            Toast.makeText(context, "Collega prima GitHub nelle Impostazioni.", Toast.LENGTH_LONG).show()
+                                                        } else if (selectedGithubRepository.isBlank()) {
+                                                            Toast.makeText(context, "Seleziona prima un repository GitHub nelle Impostazioni.", Toast.LENGTH_LONG).show()
+                                                        } else {
+                                                            runCatching { GitHubCodeChangeParser.parse(line.text) }
+                                                                .onSuccess { changes ->
+                                                                    pendingGithubCodeChanges = changes
+                                                                    githubPreviewRepository = selectedGithubRepository
+                                                                    githubWorkingRepository = ""
+                                                                    githubWorkingBranch = ""
+                                                                    githubFilesSaved = false
+                                                                    githubSavedPaths = emptyList()
+                                                                    githubWriteStatus = null
+                                                                    githubBuildStatus = null
+                                                                }
+                                                                .onFailure { error ->
+                                                                    Toast.makeText(context, error.message ?: "Codice GitHub non valido.", Toast.LENGTH_LONG).show()
+                                                                }
+                                                        }
+                                                    }
+                                                )
+                                                DropdownMenuItem(text = { Text(if (speakingMessageId == line.id) "Ferma lettura" else "Ascolta") }, enabled = line.text.isNotBlank() && speechReady, onClick = {
+                                                    showMessageActions = false
+                                                    speakMessage(line.id, line.text)
+                                                })
+                                                DropdownMenuItem(text = { Text("Salva Markdown") }, enabled = line.text.isNotBlank() && !generating, onClick = {
+                                                    showMessageActions = false
+                                                    val title = ChatDocumentExport.suggestedFileName(activeWorkspace?.title ?: "documento-superia")
+                                                    pendingMarkdownExport = ChatDocumentExport.toMarkdown(activeWorkspace?.title ?: "Documento creato con SuperIA", line.text)
+                                                    exportMarkdownPicker.launch(title)
+                                                })
+                                                DropdownMenuItem(text = { Text("Salva PDF") }, enabled = line.text.isNotBlank() && !generating, onClick = {
+                                                    showMessageActions = false
+                                                    val title = activeWorkspace?.title ?: "Documento creato con SuperIA"
+                                                    val markdown = ChatDocumentExport.toMarkdown(title, line.text)
+                                                    scope.launch {
+                                                        try {
+                                                            attachmentStatus = "Preparazione delle immagini allegate per PDF…"
+                                                            val images = loadChatDocumentImages(context, selectedWorkspaceId, mediaAssets)
+                                                            pendingPdfExport = Triple(title, markdown, images)
+                                                            exportPdfPicker.launch(ChatDocumentExport.suggestedFileName(title).removeSuffix(".md") + ".pdf")
+                                                            attachmentStatus = if (images.isEmpty()) "Nessuna immagine PNG/JPEG pronta da inserire nel PDF." else "${images.size} immagini della chat verranno inserite nel PDF."
+                                                        } catch (error: CancellationException) { throw error }
+                                                        catch (error: Exception) { exportStatus = error.message ?: "Preparazione immagini per PDF non riuscita." }
+                                                    }
+                                                })
+                                                DropdownMenuItem(text = { Text("Salva DOCX") }, enabled = line.text.isNotBlank() && !generating, onClick = {
+                                                    showMessageActions = false
+                                                    val title = activeWorkspace?.title ?: "Documento creato con SuperIA"
+                                                    val markdown = ChatDocumentExport.toMarkdown(title, line.text)
+                                                    scope.launch {
+                                                        try {
+                                                            attachmentStatus = "Preparazione delle immagini allegate per Word…"
+                                                            val images = loadChatDocumentImages(context, selectedWorkspaceId, mediaAssets)
+                                                            pendingDocxExport = Triple(title, markdown, images)
+                                                            exportDocxPicker.launch(ChatDocumentExport.suggestedFileName(title).removeSuffix(".md") + ".docx")
+                                                            attachmentStatus = if (images.isEmpty()) "Nessuna immagine PNG/JPEG pronta da inserire nel documento Word." else "${images.size} immagini della chat verranno inserite nel documento Word."
+                                                        } catch (error: CancellationException) { throw error }
+                                                        catch (error: Exception) { exportStatus = error.message ?: "Preparazione immagini per DOCX non riuscita." }
+                                                    }
+                                                })
+                                                DropdownMenuItem(text = { Text("Condividi / Google Docs") }, enabled = line.text.isNotBlank(), onClick = {
+                                                    showMessageActions = false
+                                                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                                        type = "text/plain"
+                                                        putExtra(Intent.EXTRA_SUBJECT, "Documento creato con SuperIA")
+                                                        putExtra(Intent.EXTRA_TEXT, line.text)
+                                                    }
+                                                    runCatching { context.startActivity(Intent.createChooser(shareIntent, "Condividi con")) }
+                                                        .onFailure { Toast.makeText(context, "Nessuna app compatibile per condividere il testo", Toast.LENGTH_SHORT).show() }
+                                                })
+                                            }
+                                        }
+                                    }
                                 }
                                 val expanded = remember(line.id) { mutableStateOf(false) }
                                 SelectionContainer {
@@ -1116,18 +2108,58 @@ fun AssistantChatPanel(
                 }
             } else {
                 Column(
-                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 22.dp),
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
                 ) {
-                    Text("Ciao, sono SuperIA", style = MaterialTheme.typography.headlineSmall)
-                    Text("Scrivi un messaggio oppure usa + per allegare foto, video, audio o documenti.", style = MaterialTheme.typography.bodyMedium)
+                    Surface(
+                        shape = RoundedCornerShape(28.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Text(
+                            "S",
+                            modifier = Modifier.padding(horizontal = 22.dp, vertical = 14.dp),
+                            style = MaterialTheme.typography.headlineLarge,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                    Text(
+                        "Ciao, sono SuperIA",
+                        modifier = Modifier.padding(top = 18.dp),
+                        style = MaterialTheme.typography.headlineSmall
+                    )
+                    Text(
+                        "Cosa vuoi fare oggi?",
+                        modifier = Modifier.padding(top = 6.dp),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        "Scrivi qui sotto oppure allega foto, video, audio e documenti con il pulsante +.",
+                        modifier = Modifier.padding(top = 10.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
 
+            speechError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
             attachmentStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
-            Row(
+            if (mediaAssets.isNotEmpty()) {
+                Text(
+                    "${mediaAssets.count { it.mediaKind != MediaKind.OTHER }} media disponibili per l'editor",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                tonalElevation = 1.dp
+            ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 5.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
             ) {
@@ -1142,6 +2174,81 @@ fun AssistantChatPanel(
                         expanded = showAttachmentMenu,
                         onDismissRequest = { showAttachmentMenu = false }
                     ) {
+                        DropdownMenuItem(
+                            text = { Text("Apri editor media") },
+                            enabled = !importingDocument && mediaAssets.any { it.mediaKind != MediaKind.OTHER },
+                            onClick = {
+                                showAttachmentMenu = false
+                                scope.launch {
+                                    val loaded = withContext(Dispatchers.IO) {
+                                        MediaWorkspaceRepository(context, selectedWorkspaceId).list()
+                                    }
+                                    mediaAssets = loaded
+                                    val visual = loaded.filter { it.mediaKind == MediaKind.VIDEO || it.mediaKind == MediaKind.IMAGE }
+                                    val audio = loaded.filter { it.mediaKind == MediaKind.AUDIO }
+                                    val tracks = buildList {
+                                        if (visual.isNotEmpty()) add(
+                                            EditorTrack(
+                                                id = "visual-track",
+                                                name = "Video e foto",
+                                                kind = EditorMediaKind.VIDEO,
+                                                clips = visual.mapIndexed { index, asset ->
+                                                    EditorClip(
+                                                        id = "asset-${asset.id}",
+                                                        assetId = asset.id,
+                                                        kind = if (asset.mediaKind == MediaKind.VIDEO) EditorMediaKind.VIDEO else EditorMediaKind.IMAGE,
+                                                        startMs = visual.take(index).sumOf { it.durationMs ?: 5_000L },
+                                                        durationMs = asset.durationMs ?: 5_000L,
+                                                        title = when {
+                                                            asset.mediaKind == MediaKind.VIDEO && asset.durationMs == null -> "Video ${index + 1} · durata stimata"
+                                                            asset.mediaKind == MediaKind.IMAGE -> "Foto ${index + 1} · 5 s iniziali"
+                                                            else -> "Video ${index + 1}"
+                                                        }
+                                                    )
+                                                }
+                                            )
+                                        )
+                                        if (audio.isNotEmpty()) add(
+                                            EditorTrack(
+                                                id = "audio-track",
+                                                name = "Audio",
+                                                kind = EditorMediaKind.AUDIO,
+                                                clips = audio.mapIndexed { index, asset ->
+                                                    EditorClip(
+                                                        id = "asset-${asset.id}",
+                                                        assetId = asset.id,
+                                                        kind = EditorMediaKind.AUDIO,
+                                                        startMs = audio.take(index).sumOf { it.durationMs ?: 5_000L },
+                                                        durationMs = asset.durationMs ?: 5_000L,
+                                                        title = if (asset.durationMs == null) "Audio ${index + 1} · durata stimata" else "Audio ${index + 1}"
+                                                    )
+                                                }
+                                            )
+                                        )
+                                    }
+                                    val savedProjectResult = runCatching {
+                                        withContext(Dispatchers.IO) { historyStore.loadEditorProject() }
+                                    }
+                                    val savedProject = savedProjectResult.getOrElse { error ->
+                                        editorLoadError = error.message ?: "Archivio progetto non leggibile."
+                                        editorSaveStatus = "Progetto non caricato: archivio conservato senza sovrascriverlo."
+                                        return@launch
+                                    }
+                                    editorLoadError = null
+                                    editorProject = savedProject ?: EditorProject(
+                                        id = "workspace-${selectedWorkspaceId}",
+                                        name = activeWorkspace?.title ?: "Progetto SuperIA",
+                                        tracks = tracks
+                                    ).also { initialProject ->
+                                        withContext(Dispatchers.IO) {
+                                            historyStore.saveEditorProject(initialProject)
+                                        }
+                                    }
+                                    editorSaveStatus = "Progetto editor salvato in modo cifrato."
+                                    showTimelineEditor = true
+                                }
+                            }
+                        )
                         DropdownMenuItem(text = { Text("Foto e video") }, onClick = {
                             showAttachmentMenu = false
                             pendingMediaWorkspaceId = selectedWorkspaceId
@@ -1176,78 +2283,335 @@ fun AssistantChatPanel(
                     value = draft,
                     onValueChange = { draft = it },
                     modifier = Modifier.weight(1f),
-                    placeholder = { Text("Scrivi a SuperIA…") },
-                    maxLines = 3
+                    placeholder = { Text("Messaggio a SuperIA") },
+                    shape = RoundedCornerShape(22.dp),
+                    maxLines = 4
                 )
                 IconButton(
                     enabled = draft.isNotBlank() && initialHistory.isSuccess && !generating && messages.none { it.pending },
                     onClick = {
                         val request = draft.trim()
                         if (request.isNotEmpty()) {
-                            val contextHistory = messages.toList()
-                            val userLine = ChatLine(
-                                nextChatLineId(messages.map { it.id }, System.nanoTime()), request, "user",
-                                pending = true,
-                                requestId = java.util.UUID.randomUUID().toString()
-                            )
-                            messages.add(userLine)
-                            draft = ""
-                            scope.launch {
-                                generating = true
-                                generationError = null
-                                val streamPersister = StreamHistoryPersister(historyStore, scope)
-                                try {
-                                    persistChatHistory(historyStore, messages)
-                                    storageError = null
-                                    val messagesWithHistory = buildRequestMessages(contextHistory, request, workspaceDocumentContext)
-                                    val payloadPendingIndex = messages.indexOfFirst { it.id == userLine.id }
-                                    if (payloadPendingIndex >= 0) {
-                                        messages[payloadPendingIndex] = userLine.copy(requestMessages = messagesWithHistory)
-                                        // Store the exact encrypted request before any provider/network activity.
-                                        persistChatHistory(historyStore, messages)
-                                    }
-                                    val assistantLine = ChatLine(nextChatLineId(messages.map { it.id }, System.nanoTime()), "", "assistant")
-                                    messages.add(assistantLine)
-                                    // Save the user pending state and assistant placeholder before network I/O.
-                                    persistChatHistory(historyStore, messages)
-                                    val onChatDelta: suspend (String) -> Unit = { piece ->
-                                        val index = messages.indexOfFirst { it.id == assistantLine.id }
-                                        if (index >= 0) {
-                                            messages[index] = messages[index].copy(text = messages[index].text + piece)
-                                            streamPersister.onDelta(messages.toList())
+                            val currentWorkspace = activeWorkspace
+                            if (currentWorkspace != null && messages.isEmpty() &&
+                                currentWorkspace.title in setOf("Nuovo progetto", "Nuova chat", "Nuova conversazione")) {
+                                val suggestedTitle = generatedChatTitle(request)
+                                runCatching {
+                                    workspaceStore.rename(selectedWorkspaceId, suggestedTitle)
+                                    workspaces = workspaceStore.list(includeArchived = true)
+                                }.onFailure { storageError = it.message ?: "Titolo automatico non salvato." }
+                            }
+                            val capability = ChatCapabilityRouter.route(request)
+                            if (capability != ChatCapability.NONE) {
+                                val userLine = ChatLine(nextChatLineId(messages.map { it.id }, System.nanoTime()), request, "user")
+                                val response = when (capability) {
+                                    ChatCapability.VIDEO_MONTAGE -> if (mediaAssets.none { it.mediaKind == MediaKind.IMAGE || it.mediaKind == MediaKind.VIDEO }) {
+                                        "Ho riconosciuto una richiesta di montaggio video. Allega prima foto o video con il pulsante +: li inserirò automaticamente nella timeline della chat."
+                                    } else "Ho riconosciuto la richiesta di montaggio. Sto preparando la timeline con i file allegati a questa chat."
+                                    ChatCapability.VIDEO_GENERATION -> "Ho riconosciuto che vuoi generare un video da un testo. La generazione video tramite IA non è ancora collegata a un provider verificato e gratuito in SuperIA; non ti mostrerò un video finto. Posso invece montare foto e video che alleghi qui."
+                                    ChatCapability.IMAGE_GENERATION -> "Ho riconosciuto che vuoi generare un'immagine. La generazione immagini tramite IA non è ancora collegata a un provider verificato e gratuito in SuperIA; non ti mostrerò un'immagine finta."
+                                    ChatCapability.NONE -> ""
+                                }
+                                val assistantLine = ChatLine(nextChatLineId(listOf(userLine.id), System.nanoTime()), response, "assistant")
+                                messages.add(userLine)
+                                messages.add(assistantLine)
+                                draft = ""
+                                scope.launch {
+                                    generating = true
+                                    try {
+                                        if (capability == ChatCapability.VIDEO_MONTAGE && mediaAssets.any { it.mediaKind == MediaKind.IMAGE || it.mediaKind == MediaKind.VIDEO }) {
+                                            val project = ChatMediaProjectBuilder.addAssets(editorProject, selectedWorkspaceId, activeWorkspace?.title ?: "Progetto SuperIA", mediaAssets)
+                                            withContext(Dispatchers.IO) { historyStore.saveEditorProject(project) }
+                                            editorProject = project
+                                            editorSaveStatus = "Progetto editor salvato in modo cifrato."
+                                            showTimelineEditor = true
+                                            val index = messages.indexOfFirst { it.id == assistantLine.id }
+                                            if (index >= 0) messages[index] = assistantLine.copy(text = "Ho preparato la timeline con ${project.tracks.sumOf { it.clips.size }} clip. Puoi regolare ordine e durata e usare Esporta per creare il file MP4.")
                                         }
+                                        persistChatHistory(historyStore, messages)
+                                        storageError = null
+                                    } catch (error: Exception) {
+                                        generationError = error.message ?: "Impossibile preparare il progetto multimediale."
+                                    } finally {
+                                        generating = false
                                     }
-                                    if (onlineConfigured) {
-                                        OnlineAssistantClient.stream(
-                                            OnlineConnectionConfig(pairedEndpoint, backendToken),
+                                }
+                            } else {
+                                val contextHistory = messages.toList()
+                                val userLine = ChatLine(nextChatLineId(messages.map { it.id }, System.nanoTime()), request, "user", pending = true, requestId = java.util.UUID.randomUUID().toString())
+                                messages.add(userLine)
+                                draft = ""
+                                scope.launch {
+                                    generating = true
+                                    runCatching { ChatGenerationForegroundService.start(context) }
+                                    generationError = null
+                                    val streamPersister = StreamHistoryPersister(historyStore, scope)
+                                    try {
+                                        persistChatHistory(historyStore, messages)
+                                        storageError = null
+                                        var messagesWithHistory = buildRequestMessages(contextHistory, request, workspaceDocumentContext)
+                                        val availableImageNames = mediaAssets.filter {
+                                            it.workspaceId == selectedWorkspaceId &&
+                                                it.state == MediaAssetState.READY &&
+                                                it.mimeType in setOf("image/jpeg", "image/png")
+                                        }.take(10).map { "immagine-${it.id}" }
+                                        messagesWithHistory = ChatDocumentImagePromptContext.appendAvailableImages(
                                             messagesWithHistory,
-                                            requestId = userLine.requestId ?: java.util.UUID.randomUUID().toString(),
-                                            onDelta = onChatDelta
+                                            availableImageNames
                                         )
-                                    } else {
-                                        OnlineAssistantClient.streamAnonymousHorde(messagesWithHistory, onChatDelta)
+                                        if (ChatResearchIntent.requiresWeather(request)) {
+                                            val location = ChatResearchIntent.weatherLocation(request).orEmpty()
+                                            try {
+                                                weatherForecast = null
+                                                val weatherResult = OnlineResearchClient.fetchWeather(location)
+                                                messagesWithHistory = ChatResearchIntent.appendFormattedResearchContext(
+                                                    messagesWithHistory,
+                                                    weatherResult.first
+                                                )
+                                                weatherForecast = weatherResult.second
+                                                attachmentStatus = "Meteo aggiornato per $location direttamente da Open-Meteo: condizioni attuali e previsioni orarie e dei prossimi 7 giorni aggiunte alla chat."
+                                            } catch (weatherFailure: Exception) {
+                                                if (weatherFailure is CancellationException) throw weatherFailure
+                                                weatherForecast = null
+                                                messagesWithHistory = ChatResearchIntent.appendFormattedResearchContext(
+                                                    messagesWithHistory,
+                                                    "",
+                                                    "consultazione meteo non riuscita: ${weatherFailure.message ?: "servizio non disponibile"}",
+                                                    failureLabel = "Consultazione meteo non riuscita"
+                                                )
+                                                attachmentStatus = "Meteo non disponibile: SuperIA segnalerà che non ha potuto consultare dati aggiornati."
+                                            }
+                                        } else if (ChatResearchIntent.requiresTraffic(request)) {
+                                            val roadOrPlace = ChatResearchIntent.trafficQuery(request).orEmpty()
+                                            if (onlineConfigured) {
+                                                try {
+                                                    val alerts = OnlineResearchClient.searchTraffic(
+                                                        OnlineConnectionConfig(pairedEndpoint, backendToken),
+                                                        roadOrPlace
+                                                    )
+                                                    messagesWithHistory = ChatResearchIntent.appendResearchContext(
+                                                        messagesWithHistory,
+                                                        alerts,
+                                                        failure = if (alerts.isEmpty()) {
+                                                            "Il feed CCISS non ha restituito segnalazioni per questa ricerca; questo NON significa che la strada sia libera."
+                                                        } else null
+                                                    )
+                                                    attachmentStatus = if (alerts.isEmpty()) {
+                                                        "Nessuna segnalazione CCISS trovata per $roadOrPlace. L'assenza di risultati non indica strada libera."
+                                                    } else {
+                                                        "Segnalazioni CCISS trovate per $roadOrPlace: ${alerts.size}. Sono avvisi pubblicati, non una garanzia di copertura completa."
+                                                    }
+                                                } catch (trafficFailure: Exception) {
+                                                    if (trafficFailure is CancellationException) throw trafficFailure
+                                                    messagesWithHistory = ChatResearchIntent.appendFormattedResearchContext(
+                                                        messagesWithHistory,
+                                                        "Non è stato possibile verificare il feed CCISS per $roadOrPlace. Non inventare incidenti, code, chiusure, velocità o tempi di percorrenza. Indica che il servizio è temporaneamente non disponibile e rimanda alla fonte ufficiale https://www.cciss.it/web/cciss/homepage.",
+                                                        maxContextCharacters = 2_000,
+                                                        failureLabel = "Traffico CCISS non disponibile"
+                                                    )
+                                                    attachmentStatus = "Feed CCISS temporaneamente non disponibile; nessuna condizione stradale è stata inventata."
+                                                }
+                                            } else {
+                                                messagesWithHistory = ChatResearchIntent.appendFormattedResearchContext(
+                                                    messagesWithHistory,
+                                                    "L'utente chiede informazioni sul traffico per $roadOrPlace. Il backend SuperIA non è collegato: non inventare incidenti, code, chiusure o tempi. Indica la fonte ufficiale CCISS https://www.cciss.it/web/cciss/homepage.",
+                                                    maxContextCharacters = 2_000,
+                                                    failureLabel = "Traffico live non disponibile"
+                                                )
+                                                attachmentStatus = "Collega il backend SuperIA per consultare le ultime segnalazioni CCISS."
+                                            }
+                                        } else if (ChatResearchIntent.requiresNews(request)) {
+                                            val topic = ChatResearchIntent.newsQuery(request).orEmpty()
+                                            if (onlineConfigured) {
+                                                try {
+                                                    val articles = OnlineResearchClient.searchNews(
+                                                        OnlineConnectionConfig(pairedEndpoint, backendToken),
+                                                        topic
+                                                    )
+                                                    messagesWithHistory = ChatResearchIntent.appendResearchContext(
+                                                        messagesWithHistory,
+                                                        articles,
+                                                        failure = if (articles.isEmpty()) "GDELT non ha restituito articoli recenti per questo argomento" else null
+                                                    )
+                                                    attachmentStatus = if (articles.isEmpty()) {
+                                                        "Ricerca notizie completata: nessun articolo recente trovato per $topic."
+                                                    } else {
+                                                        "Notizie recenti su $topic: ${articles.size} articoli aggiunti alla chat. Fonte: GDELT Project."
+                                                    }
+                                                } catch (newsFailure: Exception) {
+                                                    if (newsFailure is CancellationException) throw newsFailure
+                                                    messagesWithHistory = ChatResearchIntent.appendResearchContext(
+                                                        messagesWithHistory,
+                                                        emptyList(),
+                                                        newsFailure.message ?: "servizio notizie non disponibile"
+                                                    )
+                                                    attachmentStatus = "Notizie aggiornate non disponibili; SuperIA segnalerà che non ha potuto verificarle."
+                                                }
+                                            } else {
+                                                messagesWithHistory = ChatResearchIntent.appendResearchContext(
+                                                    messagesWithHistory,
+                                                    emptyList(),
+                                                    "collega il dispositivo al backend gratuito SuperIA per consultare le notizie"
+                                                )
+                                                attachmentStatus = "Per consultare le notizie aggiornate, collega prima il backend gratuito nelle Impostazioni."
+                                            }
+                                        } else if (ChatResearchIntent.requiresScholarlyResearch(request)) {
+                                            if (onlineConfigured) {
+                                                try {
+                                                    val scholarly = OnlineResearchClient.searchScholarly(
+                                                        OnlineConnectionConfig(pairedEndpoint, backendToken),
+                                                        request
+                                                    )
+                                                    val crossref = try {
+                                                        OnlineResearchClient.searchCrossref(
+                                                            OnlineConnectionConfig(pairedEndpoint, backendToken),
+                                                            request
+                                                        )
+                                                    } catch (error: CancellationException) {
+                                                        throw error
+                                                    } catch (_: Exception) {
+                                                        emptyList()
+                                                    }
+                                                    val arxiv = try {
+                                                        OnlineResearchClient.searchArxiv(
+                                                            OnlineConnectionConfig(pairedEndpoint, backendToken),
+                                                            request
+                                                        )
+                                                    } catch (error: CancellationException) {
+                                                        throw error
+                                                    } catch (_: Exception) {
+                                                        emptyList()
+                                                    }
+                                                    val formatted = ChatResearchContextFormatter.format(
+                                                        scholarly = scholarly,
+                                                        references = crossref,
+                                                        arxiv = arxiv
+                                                    )
+                                                    messagesWithHistory = ChatResearchIntent.appendFormattedResearchContext(
+                                                        messagesWithHistory,
+                                                        formatted,
+                                                        if (scholarly.isEmpty() && crossref.isEmpty() && arxiv.isEmpty()) {
+                                                            "nessuna pubblicazione è stata restituita dai cataloghi consultati"
+                                                        } else null
+                                                    )
+                                                    val count = scholarly.size + crossref.size + arxiv.size
+                                                    attachmentStatus = "Ricerca scientifica completata: $count risultati bibliografici aggiunti al contesto della chat."
+                                                } catch (researchFailure: Exception) {
+                                                    if (researchFailure is CancellationException) throw researchFailure
+                                                    messagesWithHistory = ChatResearchIntent.appendFormattedResearchContext(
+                                                        messagesWithHistory,
+                                                        "",
+                                                        researchFailure.message ?: "servizio non disponibile"
+                                                    )
+                                                    attachmentStatus = "Ricerca scientifica non disponibile: SuperIA segnalerà che non ha consultato fonti scientifiche aggiornate."
+                                                }
+                                            } else {
+                                                messagesWithHistory = ChatResearchIntent.appendFormattedResearchContext(
+                                                    messagesWithHistory,
+                                                    "",
+                                                    "collega il dispositivo al backend gratuito SuperIA per consultare le pubblicazioni"
+                                                )
+                                                attachmentStatus = "Per consultare studi e pubblicazioni, collega prima il backend gratuito nelle Impostazioni."
+                                            }
+                                        } else if (ChatResearchIntent.requiresWebResearch(request)) {
+                                            if (onlineConfigured) {
+                                                try {
+                                                    val sources = OnlineResearchClient.searchWeb(
+                                                        OnlineConnectionConfig(pairedEndpoint, backendToken),
+                                                        request
+                                                    )
+                                                    messagesWithHistory = ChatResearchIntent.appendResearchContext(
+                                                        messagesWithHistory,
+                                                        sources
+                                                    )
+                                                    attachmentStatus = if (sources.isEmpty()) {
+                                                        "Ricerca web completata: nessuna fonte utile trovata."
+                                                    } else {
+                                                        "Ricerca web completata: ${sources.size} fonti aggiunte al contesto della chat."
+                                                    }
+                                                } catch (researchFailure: Exception) {
+                                                    if (researchFailure is CancellationException) throw researchFailure
+                                                    messagesWithHistory = ChatResearchIntent.appendResearchContext(
+                                                        messagesWithHistory,
+                                                        emptyList(),
+                                                        researchFailure.message ?: "servizio non disponibile"
+                                                    )
+                                                    attachmentStatus = "Ricerca web non disponibile; SuperIA risponderà segnalando che non ha verificato fonti aggiornate."
+                                                }
+                                            } else {
+                                                messagesWithHistory = ChatResearchIntent.appendResearchContext(
+                                                    messagesWithHistory,
+                                                    emptyList(),
+                                                    "collega il dispositivo al backend gratuito SuperIA per consultare il web"
+                                                )
+                                                attachmentStatus = "Per consultare fonti aggiornate, collega prima il backend gratuito nelle Impostazioni."
+                                            }
+                                        }
+                                        val payloadPendingIndex = messages.indexOfFirst { it.id == userLine.id }
+                                        if (payloadPendingIndex >= 0) {
+                                            messages[payloadPendingIndex] = userLine.copy(requestMessages = messagesWithHistory)
+                                            persistChatHistory(historyStore, messages)
+                                        }
+                                        val assistantLine = ChatLine(nextChatLineId(messages.map { it.id }, System.nanoTime()), "", "assistant")
+                                        messages.add(assistantLine)
+                                        persistChatHistory(historyStore, messages)
+                                        val onChatDelta: suspend (String) -> Unit = { piece ->
+                                            val index = messages.indexOfFirst { it.id == assistantLine.id }
+                                            if (index >= 0) {
+                                                messages[index] = messages[index].copy(text = messages[index].text + piece)
+                                                streamPersister.onDelta(messages.toList())
+                                            }
+                                        }
+                                        if (onlineConfigured) {
+                                            OnlineAssistantClient.streamWithRecovery(
+                                                OnlineConnectionConfig(pairedEndpoint, backendToken),
+                                                messagesWithHistory,
+                                                requestId = userLine.requestId ?: java.util.UUID.randomUUID().toString()
+                                            ) { piece, firstInAttempt ->
+                                                val index = messages.indexOfFirst { it.id == assistantLine.id }
+                                                if (index >= 0) {
+                                                    val previous = messages[index].text
+                                                    messages[index] = messages[index].copy(
+                                                        text = if (firstInAttempt) piece else previous + piece
+                                                    )
+                                                    streamPersister.onDelta(messages.toList())
+                                                }
+                                            }
+                                        } else {
+                                            OnlineAssistantClient.streamAnonymousHorde(messagesWithHistory, onChatDelta)
+                                        }
+                                        if (ChatSpeechText.isReadAloudRequest(request) && assistantLine.text.isNotBlank()) {
+                                            pendingSpeech = assistantLine.id to assistantLine.text
+                                        }
+                                        val pendingIndex = messages.indexOfFirst { it.id == userLine.id }
+                                        if (pendingIndex >= 0) messages[pendingIndex] = userLine.copy(pending = false, requestMessages = null)
+                                        streamPersister.flush(messages.toList())
+                                    } catch (error: CancellationException) {
+                                        runCatching { withContext(NonCancellable) { streamPersister.flush(messages) } }
+                                        throw error
+                                    } catch (error: OutOfMemoryError) {
+                                        generationError = "Memoria insufficiente durante l'inferenza. Chiudi le altre app e riprova."
+                                        runCatching { withContext(NonCancellable) { streamPersister.flush(messages) } }
+                                    } catch (error: Exception) {
+                                        generationError = friendlyChatFailure(error)
+                                        runCatching { withContext(NonCancellable) { streamPersister.flush(messages) } }
+                                    } finally {
+                                        runCatching { ChatGenerationForegroundService.stop(context) }
+                                        generating = false
                                     }
-                                    val pendingIndex = messages.indexOfFirst { it.id == userLine.id }
-                                    if (pendingIndex >= 0) messages[pendingIndex] = userLine.copy(pending = false, requestMessages = null)
-                                    streamPersister.flush(messages.toList())
-                                } catch (error: CancellationException) {
-                                    runCatching { withContext(NonCancellable) { streamPersister.flush(messages) } }
-                                    throw error
-                                } catch (error: OutOfMemoryError) {
-                                    generationError = "Memoria insufficiente durante l'inferenza. Chiudi le altre app e riprova."
-                                    runCatching { withContext(NonCancellable) { streamPersister.flush(messages) } }
-                                } catch (error: Exception) {
-                                    generationError = friendlyChatFailure(error)
-                                    runCatching { withContext(NonCancellable) { streamPersister.flush(messages) } }
-                                } finally {
-                                    generating = false
                                 }
                             }
                         }
                     }
                 ) {
-                    Icon(Icons.Default.Send, contentDescription = "Invia messaggio")
+                    Surface(shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer) {
+                        Icon(Icons.Default.Send, contentDescription = "Invia messaggio",
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(10.dp))
+                    }
                 }
+            }
             }
             exportStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             storageError?.let {

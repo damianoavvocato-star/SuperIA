@@ -5,12 +5,13 @@ import os
 from functools import lru_cache
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
-from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
+from fastapi.responses import JSONResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
 from app.device_auth import device_id_for_token, initialize_auth_store, issue_device_token, revoke_device_token, rotate_device_token
 from app.providers.free_router import FreeOnlyRouter, NoFreeProviderAvailable
+from app.providers.fish_audio import FishAudioDisabled, FishAudioTTS, FishAudioUpstreamError
 from app.providers.openrouter_device import OpenRouterDeviceAdapter
 from app.chat_requests import claim_chat_request, complete_chat_request, fail_chat_request, initialize_chat_request_store, refresh_chat_request_lease, request_payload_hash
 from app.schemas import ChatRequest
@@ -43,6 +44,9 @@ from app.provider_oauth import (
     create_openrouter_authorization,
     initialize_provider_oauth_store,
 )
+from app.weather import OpenMeteoWeatherClient, WeatherLocationNotFound, WeatherUnavailable
+from app.news import GdeltNewsClient, NewsUnavailable, NewsUpstreamError
+from app.traffic import CcissTrafficClient, TrafficFeedInvalid, TrafficUnavailable
 from app.provider_probe_state import (
     has_fresh_provider_probe,
     initialize_provider_probe_store,
@@ -100,6 +104,12 @@ class RequestBodyLimitMiddleware:
             await JSONResponse(status_code=413, content={"detail": "Richiesta troppo grande."})(scope, receive, send)
 
 
+class FishAudioTTSRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=5000)
+    voice_id: str = Field(min_length=1, max_length=160)
+    language: str = Field(default="it", min_length=2, max_length=12, pattern="^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*$")
+
+
 class PairDeviceRequest(BaseModel):
     pairing_code: str = Field(min_length=16, max_length=256)
     device_name: str = Field(min_length=1, max_length=80)
@@ -134,12 +144,32 @@ class ResearchArxivRequest(BaseModel):
     max_results: int = Field(default=5, ge=1, le=5)
 
 
+class WeatherRequest(BaseModel):
+    location: str = Field(min_length=2, max_length=120)
+
+
+class NewsSearchRequest(BaseModel):
+    query: str = Field(min_length=3, max_length=300)
+    max_results: int = Field(default=5, ge=1, le=5)
+    timespan: str = Field(default="1day", pattern="^(1day|3days|1week)$")
+
+
+class TrafficSearchRequest(BaseModel):
+    query: str = Field(min_length=2, max_length=150)
+    max_results: int = Field(default=20, ge=1, le=30)
+
+
 app = FastAPI(
     title="SuperIA API",
     version="0.4.0",
     description="Router online free-only con associazione dispositivi e token revocabili.",
 )
 app.add_middleware(RequestBodyLimitMiddleware, max_body_bytes=MAX_API_BODY_BYTES)
+
+
+def get_fish_audio_tts() -> FishAudioTTS:
+    """Return the opt-in Fish Audio adapter; disabled unless server flags are explicit."""
+    return FishAudioTTS()
 
 
 def get_research_client() -> TavilyResearchClient:
@@ -170,6 +200,21 @@ def get_wikipedia_client() -> WikipediaResearchClient:
 def get_arxiv_client() -> ArxivResearchClient:
     """Return the public arXiv Atom metadata client."""
     return ArxivResearchClient()
+
+
+def get_weather_client() -> OpenMeteoWeatherClient:
+    """Return the keyless Open-Meteo weather client."""
+    return OpenMeteoWeatherClient()
+
+
+def get_gdelt_news_client() -> GdeltNewsClient:
+    """Return the public GDELT news client; no API key or account required."""
+    return GdeltNewsClient()
+
+
+def get_cciss_traffic_client() -> CcissTrafficClient:
+    """Return the official public CCISS traffic RSS client; no API key required."""
+    return CcissTrafficClient()
 
 
 @lru_cache(maxsize=1)
@@ -542,12 +587,18 @@ async def capabilities(
             "audio": "planned",
             "coding": "planned",
             "research": "partially-implemented",
+            "weather": "open-meteo-keyless-private-use",
+            "news": "gdelt-keyless-public-api",
+            "traffic": "cciss-official-public-rss",
             "agents": "planned",
         },
         "research_modules": {
             "web_search": "optional-free-tier",
             "url_reader": "optional-free-tier",
             "scholarly_search": "keyless-free",
+            "weather_forecast": "keyless-free-noncommercial",
+            "news_search": "keyless-free-with-attribution",
+            "traffic_alerts": "cciss-public-rss-with-attribution",
         },
         "external_providers_enabled_by_default": False,
         "paid_fallback": False,
@@ -821,6 +872,175 @@ async def research_search(
         raise HTTPException(status_code=502, detail="Il servizio di ricerca non è disponibile al momento.") from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail="Parametri di ricerca non validi.") from exc
+
+
+@app.post("/api/v1/weather", tags=["weather"])
+async def weather_forecast(
+    request: WeatherRequest,
+    device_id: str = Depends(require_api_token),
+    weather: OpenMeteoWeatherClient = Depends(get_weather_client),
+) -> dict[str, object]:
+    """Fetch current conditions and a seven-day forecast from Open-Meteo."""
+    database_url = _auth_database_path()
+    try:
+        device_allowed, device_retry, _ = consume_rate_limit(
+            database_url, f"weather-device:{device_id}", limit=4, window_seconds=60
+        )
+        global_allowed, global_retry, _ = consume_rate_limit(
+            database_url, "weather-global", limit=60, window_seconds=60
+        )
+        daily_allowed, daily_retry, _ = consume_rate_limit(
+            database_url, "weather-global-daily", limit=4_000, window_seconds=86_400
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Protezione meteo temporaneamente non disponibile.") from exc
+    if not device_allowed or not global_allowed or not daily_allowed:
+        retry_after = max(
+            device_retry if not device_allowed else 1,
+            global_retry if not global_allowed else 1,
+            daily_retry if not daily_allowed else 1,
+        )
+        raise HTTPException(status_code=429, detail="Limite temporaneo delle richieste meteo raggiunto.",
+                            headers={"Retry-After": str(retry_after)})
+    try:
+        return await weather.forecast(request.location)
+    except WeatherLocationNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except WeatherUnavailable as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/news/search", tags=["news"])
+async def news_search(
+    request: NewsSearchRequest,
+    device_id: str = Depends(require_api_token),
+    news: GdeltNewsClient = Depends(get_gdelt_news_client),
+) -> dict[str, object]:
+    """Search recent international news through the public GDELT DOC API."""
+    database_url = _auth_database_path()
+    try:
+        device_allowed, device_retry, _ = consume_rate_limit(
+            database_url, f"news-device:{device_id}", limit=4, window_seconds=60
+        )
+        global_allowed, global_retry, _ = consume_rate_limit(
+            database_url, "news-global", limit=1, window_seconds=5
+        )
+        daily_allowed, daily_retry, _ = consume_rate_limit(
+            database_url, "news-global-daily", limit=1_000, window_seconds=86_400
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Protezione ricerca notizie temporaneamente non disponibile.") from exc
+    if not device_allowed or not global_allowed or not daily_allowed:
+        retry_after = max(
+            device_retry if not device_allowed else 1,
+            global_retry if not global_allowed else 1,
+            daily_retry if not daily_allowed else 1,
+        )
+        raise HTTPException(
+            status_code=429,
+            detail="Limite temporaneo della ricerca notizie raggiunto; riprova tra poco.",
+            headers={"Retry-After": str(retry_after)},
+        )
+    try:
+        return await news.search(request.query, max_results=request.max_results, timespan=request.timespan)
+    except NewsUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except NewsUpstreamError as exc:
+        raise HTTPException(status_code=502, detail="Il servizio notizie ha restituito una risposta non valida.") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/traffic/cciss", tags=["traffic"])
+async def cciss_traffic_search(
+    request: TrafficSearchRequest,
+    device_id: str = Depends(require_api_token),
+    traffic: CcissTrafficClient = Depends(get_cciss_traffic_client),
+) -> dict[str, object]:
+    """Search the latest published traffic alerts from the official CCISS RSS feed."""
+    database_url = _auth_database_path()
+    try:
+        device_allowed, device_retry, _ = consume_rate_limit(
+            database_url, f"traffic-device:{device_id}", limit=3, window_seconds=60
+        )
+        global_allowed, global_retry, _ = consume_rate_limit(
+            database_url, "traffic-global", limit=1, window_seconds=5
+        )
+        daily_allowed, daily_retry, _ = consume_rate_limit(
+            database_url, "traffic-global-daily", limit=1_000, window_seconds=86_400
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Protezione traffico temporaneamente non disponibile.") from exc
+    if not device_allowed or not global_allowed or not daily_allowed:
+        retry_after = max(
+            device_retry if not device_allowed else 1,
+            global_retry if not global_allowed else 1,
+            daily_retry if not daily_allowed else 1,
+        )
+        raise HTTPException(
+            status_code=429,
+            detail="Limite temporaneo della ricerca traffico raggiunto; riprova tra poco.",
+            headers={"Retry-After": str(retry_after)},
+        )
+    try:
+        return await traffic.search(request.query, max_results=request.max_results)
+    except TrafficUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except TrafficFeedInvalid as exc:
+        raise HTTPException(status_code=502, detail="Il feed ufficiale CCISS ha restituito dati non validi.") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/media/tts/fish-audio", tags=["media"])
+async def fish_audio_tts(
+    request: FishAudioTTSRequest,
+    device_id: str = Depends(require_api_token),
+    fish_audio: FishAudioTTS = Depends(get_fish_audio_tts),
+) -> Response:
+    """Generate MP3 speech only through Fish Audio's explicitly free S3 Pro model."""
+    database_url = _auth_database_path()
+    try:
+        device_allowed, device_retry_after, _ = consume_rate_limit(
+            database_url,
+            f"fish-tts-device:{device_id}",
+            limit=3,
+            window_seconds=60,
+        )
+        global_allowed, global_retry_after, _ = consume_rate_limit(
+            database_url,
+            "fish-tts-global",
+            limit=30,
+            window_seconds=60,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Protezione TTS temporaneamente non disponibile.") from exc
+    if not device_allowed or not global_allowed:
+        retry_after = max(
+            device_retry_after if not device_allowed else 1,
+            global_retry_after if not global_allowed else 1,
+        )
+        raise HTTPException(
+            status_code=429,
+            detail="Limite temporaneo di sintesi vocale raggiunto.",
+            headers={"Retry-After": str(retry_after)},
+        )
+    try:
+        audio = await fish_audio.synthesize(request.text, request.voice_id, request.language)
+    except FishAudioDisabled as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except FishAudioUpstreamError as exc:
+        status_code = 429 if "Fair Use" in str(exc) else 502
+        raise HTTPException(status_code=status_code, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return Response(
+        content=audio,
+        media_type="audio/mpeg",
+        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+    )
 
 
 @app.post("/api/v1/chat/stream", tags=["assistant"])
