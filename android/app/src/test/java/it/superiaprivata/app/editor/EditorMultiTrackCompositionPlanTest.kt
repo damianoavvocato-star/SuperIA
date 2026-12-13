@@ -133,8 +133,7 @@ class EditorMultiTrackCompositionPlanTest {
         val keyframes = EditorMultiTrackCompositionPlan.build(project(
             EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(keyframedClip))
         ))
-        assertFalse(keyframes.isSupported)
-        assertTrue(keyframes.unsupportedReasons.any { it.contains("opacità") })
+        assertTrue(keyframes.unsupportedReasons.joinToString(), keyframes.isSupported)
 
         val gradedClip = EditorClip(
             id = "graded", assetId = "asset-graded", kind = EditorMediaKind.VIDEO,
@@ -148,6 +147,36 @@ class EditorMultiTrackCompositionPlanTest {
         assertTrue(grading.unsupportedReasons.any { it.contains("Keyframe") || it.contains("colore") })
     }
 
+
+
+    @Test fun acceptsOpacityKeyframesWithinUnitRange() {
+        val opacityClip = EditorClip(
+            id = "opacity", assetId = "asset-opacity", kind = EditorMediaKind.VIDEO,
+            startMs = 0, durationMs = 2_000,
+            keyframes = listOf(
+                EditorKeyframe(0, EditorKeyframeProperty.OPACITY, 0.0),
+                EditorKeyframe(1_000, EditorKeyframeProperty.OPACITY, 0.5),
+                EditorKeyframe(2_000, EditorKeyframeProperty.OPACITY, 1.0)
+            )
+        )
+        val plan = EditorMultiTrackCompositionPlan.build(project(
+            EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(opacityClip))
+        ))
+        assertTrue(plan.unsupportedReasons.joinToString(), plan.isSupported)
+    }
+
+    @Test fun rejectsOpacityKeyframesOutsideUnitRange() {
+        val opacityClip = EditorClip(
+            id = "opacity-invalid", assetId = "asset-opacity-invalid",
+            kind = EditorMediaKind.VIDEO, startMs = 0, durationMs = 2_000,
+            keyframes = listOf(EditorKeyframe(0, EditorKeyframeProperty.OPACITY, 1.5))
+        )
+        val plan = EditorMultiTrackCompositionPlan.build(project(
+            EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(opacityClip))
+        ))
+        assertFalse(plan.isSupported)
+        assertTrue(plan.unsupportedReasons.any { it.contains("limiti sicuri") })
+    }
 
     @Test fun acceptsScaleAndRotationKeyframesForMedia3Export() {
         val clip = EditorClip(
