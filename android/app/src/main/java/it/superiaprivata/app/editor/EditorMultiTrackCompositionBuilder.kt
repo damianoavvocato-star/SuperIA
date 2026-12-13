@@ -2,7 +2,9 @@ package it.superiaprivata.app.editor
 
 import android.graphics.Matrix
 import android.net.Uri
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.audio.SpeedProvider
 import androidx.media3.common.OverlaySettings
 import androidx.media3.common.VideoCompositorSettings
 import androidx.media3.common.util.Size
@@ -43,7 +45,12 @@ internal fun buildMultiTrackMedia3Composition(
                 "La copia temporanea della clip ${clip.id} è assente o vuota."
             }
 
-            val sourceEnd = Math.addExact(clip.sourceStartMs, clip.durationMs)
+            val sourceDurationMs = if (clip.kind == EditorMediaKind.IMAGE) {
+                clip.durationMs
+            } else {
+                (clip.durationMs.toDouble() * clip.speed).toLong()
+            }
+            val sourceEnd = Math.addExact(clip.sourceStartMs, sourceDurationMs)
             val mediaBuilder = MediaItem.Builder()
                 .setMediaId(clip.id)
                 .setUri(Uri.fromFile(file))
@@ -59,8 +66,17 @@ internal fun buildMultiTrackMedia3Composition(
             }
 
             EditedMediaItem.Builder(mediaBuilder.build())
-                .setDurationUs(Math.multiplyExact(clip.durationMs, 1_000L))
                 .apply {
+                    if (clip.kind != EditorMediaKind.IMAGE && clip.speed != 1.0) {
+                        val clipSpeed = clip.speed.toFloat()
+                        setSpeed(object : SpeedProvider {
+                            override fun getSpeed(presentationTimeUs: Long): Float = clipSpeed
+                            override fun getNextSpeedChangeTimeUs(timeUs: Long): Long = C.TIME_UNSET
+                        })
+                    }
+                    if (clip.kind == EditorMediaKind.IMAGE) {
+                        setDurationUs(Math.multiplyExact(clip.durationMs, 1_000L))
+                    }
                     if (track.isVisual) {
                         setRemoveAudio(true)
                         if (clip.kind == EditorMediaKind.IMAGE) setFrameRate(project.fps)
