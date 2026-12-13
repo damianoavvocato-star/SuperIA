@@ -71,8 +71,8 @@ data class EditorMultiTrackCompositionPlan(
                     if (runCatching { Math.addExact(clip.sourceStartMs, clip.durationMs) }.isFailure) {
                         reasons += "Intervallo sorgente non valido per la clip ${clip.id}."
                     }
-                    if (clip.speed != 1.0) {
-                        reasons += "La variazione di velocità non è ancora supportata nell'esportazione."
+                    if (clip.kind == EditorMediaKind.IMAGE && clip.speed != 1.0) {
+                        reasons += "La variazione di velocità si applica solo a video e audio."
                     }
                     if (clip.transitionAfterMs > 0L) {
                         reasons += "Le transizioni non sono ancora applicate nell'esportazione."
