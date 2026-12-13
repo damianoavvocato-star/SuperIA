@@ -157,9 +157,9 @@ internal class EditorVideoCompositorSettings(
     override fun getOutputSize(inputSizes: List<Size>): Size =
         Size(frameWidth, frameHeight)
 
-    override fun getOverlaySettings(inputId: Int, presentationTimeUs: Long): OverlaySettings {
+    internal fun alphaAt(inputId: Int, presentationTimeUs: Long): Float {
         val visualTrack = plan?.tracks?.filter { it.isVisual }?.getOrNull(inputId)
-            ?: return StaticOverlaySettings.Builder().build()
+            ?: return 1.0f
         val trackTimeMs = (presentationTimeUs / 1_000L).coerceAtLeast(0L)
         var clipStartMs = 0L
         val activeClip = visualTrack.clips.firstOrNull { clip ->
@@ -167,15 +167,17 @@ internal class EditorVideoCompositorSettings(
                 trackTimeMs < clipStartMs + clip.durationMs
             clipStartMs += clip.durationMs
             contains
-        } ?: return StaticOverlaySettings.Builder().build()
+        } ?: return 1.0f
         val activeClipStartMs = visualTrack.clips.takeWhile { it.id != activeClip.id }
             .sumOf { it.durationMs }
         val clipLocalTimeMs = (trackTimeMs - activeClipStartMs).coerceAtLeast(0L)
-        val alpha = (EditorKeyframeEvaluator.valueAt(
+        return ((EditorKeyframeEvaluator.valueAt(
             activeClip.keyframes, EditorKeyframeProperty.OPACITY, clipLocalTimeMs
-        ) ?: 1.0).coerceIn(0.0, 1.0)
-        return StaticOverlaySettings.Builder()
-            .setAlphaScale(alpha.toFloat())
-            .build()
+        ) ?: 1.0).coerceIn(0.0, 1.0)).toFloat()
     }
+
+    override fun getOverlaySettings(inputId: Int, presentationTimeUs: Long): OverlaySettings =
+        StaticOverlaySettings.Builder()
+            .setAlphaScale(alphaAt(inputId, presentationTimeUs))
+            .build()
 }
