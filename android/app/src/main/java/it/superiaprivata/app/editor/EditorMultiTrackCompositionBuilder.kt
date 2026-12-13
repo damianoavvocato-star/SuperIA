@@ -3,6 +3,7 @@ package it.superiaprivata.app.editor
 import android.graphics.Matrix
 import android.net.Uri
 import androidx.media3.common.C
+import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
 import androidx.media3.common.audio.SpeedProvider
 import androidx.media3.common.OverlaySettings
@@ -11,6 +12,10 @@ import androidx.media3.common.util.Size
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.Effects
 import androidx.media3.effect.MatrixTransformation
+import androidx.media3.effect.Brightness
+import androidx.media3.effect.Contrast
+import androidx.media3.effect.HslAdjustment
+import androidx.media3.effect.RgbAdjustment
 import androidx.media3.effect.StaticOverlaySettings
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
@@ -80,7 +85,7 @@ internal fun buildMultiTrackMedia3Composition(
                     if (track.isVisual) {
                         setRemoveAudio(true)
                         if (clip.kind == EditorMediaKind.IMAGE) setFrameRate(project.fps)
-                        buildClipTransformEffects(clip, project.width, project.height)?.let(::setEffects)
+                        buildClipVideoEffects(clip, project.width, project.height)?.let(::setEffects)
                     } else {
                         setRemoveVideo(true)
                     }
@@ -96,45 +101,63 @@ internal fun buildMultiTrackMedia3Composition(
 }
 
 
-/** Apply clip-local scale, rotation and pixel-position keyframes during Media3 export. */
+/**
+ * Applies supported color controls and clip-local geometric keyframes during Media3 export.
+ * Highlights/shadows remain planner-gated until a dedicated tone-curve shader is added.
+ */
 @OptIn(UnstableApi::class)
-private fun buildClipTransformEffects(clip: EditorClip, frameWidth: Int, frameHeight: Int): Effects? {
-    val hasScaleOrRotation = clip.keyframes.any {
+private fun buildClipVideoEffects(clip: EditorClip, frameWidth: Int, frameHeight: Int): Effects? {
+    val videoEffects = mutableListOf<Effect>()
+    val grade = clip.colorGrade
+    val color = grade.toMedia3ColorParameters()
+    if (grade.exposure != 0.0) videoEffects += Brightness(color.brightness)
+    if (grade.contrast != 1.0) videoEffects += Contrast(color.contrast)
+    if (grade.saturation != 1.0) {
+        videoEffects += HslAdjustment.Builder()
+            .adjustSaturation(color.saturationAdjustment)
+            .build()
+    }
+    if (grade.temperature != 0.0 || grade.tint != 0.0) {
+        videoEffects += RgbAdjustment.Builder()
+            .setRedScale(color.redScale)
+            .setGreenScale(color.greenScale)
+            .setBlueScale(color.blueScale)
+            .build()
+    }
+
+    val hasTransform = clip.keyframes.any {
         it.property == EditorKeyframeProperty.SCALE ||
             it.property == EditorKeyframeProperty.ROTATION ||
             it.property == EditorKeyframeProperty.POSITION_X ||
             it.property == EditorKeyframeProperty.POSITION_Y
     }
-    if (!hasScaleOrRotation) return null
-
-    val transformation = MatrixTransformation { presentationTimeUs ->
-        val localTimeMs = (presentationTimeUs / 1_000L).coerceAtLeast(0L)
-        val scale = EditorKeyframeEvaluator.valueAt(
-            clip.keyframes, EditorKeyframeProperty.SCALE, localTimeMs
-        ) ?: 1.0
-        val rotation = EditorKeyframeEvaluator.valueAt(
-            clip.keyframes, EditorKeyframeProperty.ROTATION, localTimeMs
-        ) ?: 0.0
-        // Editor position keyframes are pixel offsets from the frame center.
-        // Media3 matrices use normalized device coordinates in [-1, 1].
-        val positionX = EditorKeyframeEvaluator.valueAt(
-            clip.keyframes, EditorKeyframeProperty.POSITION_X, localTimeMs
-        ) ?: 0.0
-        val positionY = EditorKeyframeEvaluator.valueAt(
-            clip.keyframes, EditorKeyframeProperty.POSITION_Y, localTimeMs
-        ) ?: 0.0
-        Matrix().apply {
-            postScale(scale.toFloat(), scale.toFloat())
-            postRotate(rotation.toFloat())
-            postTranslate(
-                editorPositionToNdcX(positionX, frameWidth),
-                editorPositionToNdcY(positionY, frameHeight)
-            )
+    if (hasTransform) {
+        videoEffects += MatrixTransformation { presentationTimeUs ->
+            val localTimeMs = (presentationTimeUs / 1_000L).coerceAtLeast(0L)
+            val scale = EditorKeyframeEvaluator.valueAt(
+                clip.keyframes, EditorKeyframeProperty.SCALE, localTimeMs
+            ) ?: 1.0
+            val rotation = EditorKeyframeEvaluator.valueAt(
+                clip.keyframes, EditorKeyframeProperty.ROTATION, localTimeMs
+            ) ?: 0.0
+            val positionX = EditorKeyframeEvaluator.valueAt(
+                clip.keyframes, EditorKeyframeProperty.POSITION_X, localTimeMs
+            ) ?: 0.0
+            val positionY = EditorKeyframeEvaluator.valueAt(
+                clip.keyframes, EditorKeyframeProperty.POSITION_Y, localTimeMs
+            ) ?: 0.0
+            Matrix().apply {
+                postScale(scale.toFloat(), scale.toFloat())
+                postRotate(rotation.toFloat())
+                postTranslate(
+                    editorPositionToNdcX(positionX, frameWidth),
+                    editorPositionToNdcY(positionY, frameHeight)
+                )
+            }
         }
     }
-    return Effects(emptyList(), listOf(transformation))
+    return if (videoEffects.isEmpty()) null else Effects(emptyList(), videoEffects)
 }
-
 
 /**
  * Fixes the exported canvas to the editor project's dimensions instead of

@@ -104,8 +104,8 @@ data class EditorMultiTrackCompositionPlan(
                         }) {
                         reasons += "Un keyframe di scala, rotazione o posizione supera i limiti sicuri di esportazione."
                     }
-                    if (clip.colorGrade != EditorColorGrade()) {
-                        reasons += "Le regolazioni colore non sono ancora applicate nell'esportazione."
+                    if (clip.colorGrade.highlights != 0.0 || clip.colorGrade.shadows != 0.0) {
+                        reasons += "Le regolazioni selettive di alte luci e ombre richiedono ancora uno shader dedicato."
                     }
                 }
                 trackPlans += EditorMedia3TrackPlan(

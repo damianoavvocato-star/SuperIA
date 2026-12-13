@@ -116,7 +116,7 @@ class EditorMultiTrackCompositionPlanTest {
     }
 
 
-    @Test fun rejectsEveryEffectThatMedia3ExporterDoesNotApplyYet() {
+    @Test fun rejectsTransitionsButAcceptsMedia3ColorControls() {
         val transition = EditorMultiTrackCompositionPlan.build(project(
             EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(
                 clip("transition", EditorMediaKind.VIDEO, 0, 2_000, transition = 500)
@@ -125,26 +125,28 @@ class EditorMultiTrackCompositionPlanTest {
         assertFalse(transition.isSupported)
         assertTrue(transition.unsupportedReasons.any { it.contains("transizioni") })
 
-        val keyframedClip = EditorClip(
-            id = "keyframed", assetId = "asset-keyframed", kind = EditorMediaKind.VIDEO,
-            startMs = 0, durationMs = 2_000,
-            keyframes = listOf(EditorKeyframe(0, EditorKeyframeProperty.OPACITY, 0.5))
-        )
-        val keyframes = EditorMultiTrackCompositionPlan.build(project(
-            EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(keyframedClip))
-        ))
-        assertTrue(keyframes.unsupportedReasons.joinToString(), keyframes.isSupported)
-
         val gradedClip = EditorClip(
             id = "graded", assetId = "asset-graded", kind = EditorMediaKind.VIDEO,
             startMs = 0, durationMs = 2_000,
-            colorGrade = EditorColorGrade(exposure = 0.5, saturation = 1.2)
+            colorGrade = EditorColorGrade(
+                exposure = 0.5, contrast = 1.2, saturation = 1.2,
+                temperature = 18.0, tint = -8.0
+            )
         )
         val grading = EditorMultiTrackCompositionPlan.build(project(
             EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(gradedClip))
         ))
-        assertFalse(grading.isSupported)
-        assertTrue(grading.unsupportedReasons.any { it.contains("Keyframe") || it.contains("colore") })
+        assertTrue(grading.unsupportedReasons.joinToString(), grading.isSupported)
+
+        val toneCurveClip = gradedClip.copy(
+            id = "tone-curve",
+            colorGrade = EditorColorGrade(highlights = 0.2, shadows = -0.1)
+        )
+        val toneCurve = EditorMultiTrackCompositionPlan.build(project(
+            EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(toneCurveClip))
+        ))
+        assertFalse(toneCurve.isSupported)
+        assertTrue(toneCurve.unsupportedReasons.any { it.contains("alte luci e ombre") })
     }
 
 
