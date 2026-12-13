@@ -9,6 +9,7 @@ import androidx.media3.common.util.Size
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.Effects
 import androidx.media3.effect.MatrixTransformation
+import androidx.media3.effect.StaticOverlaySettings
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
@@ -74,7 +75,7 @@ internal fun buildMultiTrackMedia3Composition(
     }
 
     return Composition.Builder(sequences)
-        .setVideoCompositorSettings(EditorVideoCompositorSettings(project.width, project.height))
+        .setVideoCompositorSettings(EditorVideoCompositorSettings(project.width, project.height, plan))
         .build()
 }
 
@@ -147,7 +148,8 @@ internal fun editorPositionToNdcY(positionPx: Double, frameHeight: Int): Float {
  */
 internal class EditorVideoCompositorSettings(
     private val frameWidth: Int,
-    private val frameHeight: Int
+    private val frameHeight: Int,
+    private val plan: EditorMultiTrackCompositionPlan? = null
 ) : VideoCompositorSettings {
     init {
         require(frameWidth > 0) { "Frame width must be positive." }
@@ -157,6 +159,25 @@ internal class EditorVideoCompositorSettings(
     override fun getOutputSize(inputSizes: List<Size>): Size =
         Size(frameWidth, frameHeight)
 
-    override fun getOverlaySettings(inputId: Int, presentationTimeUs: Long): OverlaySettings =
-        object : OverlaySettings {}
+    override fun getOverlaySettings(inputId: Int, presentationTimeUs: Long): OverlaySettings {
+        val visualTrack = plan?.tracks?.filter { it.isVisual }?.getOrNull(inputId)
+            ?: return StaticOverlaySettings.Builder().build()
+        val trackTimeMs = (presentationTimeUs / 1_000L).coerceAtLeast(0L)
+        var clipStartMs = 0L
+        val activeClip = visualTrack.clips.firstOrNull { clip ->
+            val contains = trackTimeMs >= clipStartMs &&
+                trackTimeMs < clipStartMs + clip.durationMs
+            clipStartMs += clip.durationMs
+            contains
+        } ?: return StaticOverlaySettings.Builder().build()
+        val activeClipStartMs = visualTrack.clips.takeWhile { it.id != activeClip.id }
+            .sumOf { it.durationMs }
+        val clipLocalTimeMs = (trackTimeMs - activeClipStartMs).coerceAtLeast(0L)
+        val alpha = (EditorKeyframeEvaluator.valueAt(
+            activeClip.keyframes, EditorKeyframeProperty.OPACITY, clipLocalTimeMs
+        ) ?: 1.0).coerceIn(0.0, 1.0)
+        return StaticOverlaySettings.Builder()
+            .setAlphaScale(alpha.toFloat())
+            .build()
+    }
 }
