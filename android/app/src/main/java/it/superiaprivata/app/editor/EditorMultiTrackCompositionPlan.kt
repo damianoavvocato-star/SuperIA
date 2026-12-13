@@ -81,13 +81,15 @@ data class EditorMultiTrackCompositionPlan(
                         keyframe.property != EditorKeyframeProperty.SCALE &&
                             keyframe.property != EditorKeyframeProperty.ROTATION &&
                             keyframe.property != EditorKeyframeProperty.POSITION_X &&
-                            keyframe.property != EditorKeyframeProperty.POSITION_Y
+                            keyframe.property != EditorKeyframeProperty.POSITION_Y &&
+                            keyframe.property != EditorKeyframeProperty.OPACITY
                     }
                     if (unsupportedKeyframes.isNotEmpty()) {
-                        reasons += "I keyframe di posizione e opacità non sono ancora applicati nell'esportazione."
+                        reasons += "I keyframe non supportati non sono ancora applicati nell'esportazione."
                     }
                     if (clip.keyframes.any { keyframe ->
-                            (keyframe.property == EditorKeyframeProperty.SCALE && keyframe.value !in 0.1..10.0) ||
+                            (keyframe.property == EditorKeyframeProperty.OPACITY && keyframe.value !in 0.0..1.0) ||
+                                (keyframe.property == EditorKeyframeProperty.SCALE && keyframe.value !in 0.1..10.0) ||
                                 (keyframe.property == EditorKeyframeProperty.ROTATION && keyframe.value !in -3600.0..3600.0) ||
                                 (keyframe.property == EditorKeyframeProperty.POSITION_X && kotlin.math.abs(keyframe.value) > project.width.toDouble()) ||
                                 (keyframe.property == EditorKeyframeProperty.POSITION_Y && kotlin.math.abs(keyframe.value) > project.height.toDouble())
