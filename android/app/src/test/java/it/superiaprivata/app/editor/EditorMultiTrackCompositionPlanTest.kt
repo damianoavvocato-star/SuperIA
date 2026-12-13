@@ -278,13 +278,13 @@ class EditorMultiTrackCompositionPlanTest {
         assertTrue(plan.unsupportedReasons.any { it.contains("non combinabili") })
     }
 
-    @Test fun rejectsEffectsAndUnsupportedSourceRanges() {
+    @Test fun acceptsSpeedAndRejectsUnsupportedSourceRanges() {
         val speed = EditorMultiTrackCompositionPlan.build(project(
             EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(
                 clip("v", EditorMediaKind.VIDEO, 0, 1_000, speed = 2.0)
             ))
         ))
-        assertFalse(speed.isSupported)
+        assertTrue(speed.unsupportedReasons.joinToString(), speed.isSupported)
 
         val imageOffset = EditorMultiTrackCompositionPlan.build(project(
             EditorTrack("photos", "Foto", EditorMediaKind.IMAGE, listOf(
