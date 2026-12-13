@@ -24,7 +24,7 @@ val ciVersionCode = maxOf(
 
 android {
     namespace = "it.superiaprivata.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "it.superiaprivata.app"
