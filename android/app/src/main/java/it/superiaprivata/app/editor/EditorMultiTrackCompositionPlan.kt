@@ -68,7 +68,15 @@ data class EditorMultiTrackCompositionPlan(
                     if (clip.kind == EditorMediaKind.IMAGE && clip.sourceStartMs != 0L) {
                         reasons += "Il ritaglio temporale delle fotografie non è supportato."
                     }
-                    if (runCatching { Math.addExact(clip.sourceStartMs, clip.durationMs) }.isFailure) {
+                    val sourceDurationMs = clip.durationMs.toDouble() * clip.speed
+                    if (!sourceDurationMs.isFinite() || sourceDurationMs > Long.MAX_VALUE.toDouble() ||
+                        runCatching {
+                            Math.addExact(
+                                clip.sourceStartMs,
+                                if (clip.kind == EditorMediaKind.IMAGE) clip.durationMs else sourceDurationMs.toLong()
+                            )
+                        }.isFailure
+                    ) {
                         reasons += "Intervallo sorgente non valido per la clip ${clip.id}."
                     }
                     if (clip.kind == EditorMediaKind.IMAGE && clip.speed != 1.0) {
