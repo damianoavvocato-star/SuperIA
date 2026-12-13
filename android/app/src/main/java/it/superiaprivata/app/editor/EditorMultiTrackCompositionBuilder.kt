@@ -3,6 +3,9 @@ package it.superiaprivata.app.editor
 import android.graphics.Matrix
 import android.net.Uri
 import androidx.media3.common.MediaItem
+import androidx.media3.common.OverlaySettings
+import androidx.media3.common.VideoCompositorSettings
+import androidx.media3.common.util.Size
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.Effects
 import androidx.media3.effect.MatrixTransformation
@@ -70,7 +73,9 @@ internal fun buildMultiTrackMedia3Composition(
         EditedMediaItemSequence.Builder(editedItems).build()
     }
 
-    return Composition.Builder(sequences).build()
+    return Composition.Builder(sequences)
+        .setVideoCompositorSettings(EditorVideoCompositorSettings(project.width, project.height))
+        .build()
 }
 
 
@@ -129,4 +134,29 @@ internal fun editorPositionToNdcY(positionPx: Double, frameHeight: Int): Float {
     require(positionPx.isFinite()) { "Position Y must be finite." }
     require(frameHeight > 0) { "Frame height must be positive." }
     return (-2.0 * positionPx / frameHeight.toDouble()).toFloat()
+}
+
+
+/**
+ * Fixes the exported canvas to the editor project's dimensions instead of
+ * inheriting the dimensions of whichever input sequence Media3 registers first.
+ *
+ * Media3 1.6.1 keeps compositor z-order tied to input registration order:
+ * the first registered visual sequence is the top layer. The planner preserves
+ * project track order when building the sequence list.
+ */
+internal class EditorVideoCompositorSettings(
+    private val frameWidth: Int,
+    private val frameHeight: Int
+) : VideoCompositorSettings {
+    init {
+        require(frameWidth > 0) { "Frame width must be positive." }
+        require(frameHeight > 0) { "Frame height must be positive." }
+    }
+
+    override fun getOutputSize(inputSizes: List<Size>): Size =
+        Size(frameWidth, frameHeight)
+
+    override fun getOverlaySettings(inputId: Int, presentationTimeUs: Long): OverlaySettings =
+        object : OverlaySettings {}
 }
