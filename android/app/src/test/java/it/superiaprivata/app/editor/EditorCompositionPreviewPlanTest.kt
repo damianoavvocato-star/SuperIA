@@ -100,7 +100,7 @@ class EditorCompositionPreviewPlanTest {
             ))
         ))
         assertFalse(plan.isSupported)
-        assertTrue(plan.unsupportedReasons.any { it.contains("supera la durata del video") })
+        assertTrue(plan.unsupportedReasons.any { it.contains("supera la durata complessiva delle tracce visive") })
     }
 
     @Test fun acceptsMultipleOverlappingVisualTracksAndRejectsTransitions() {
