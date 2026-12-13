@@ -141,9 +141,9 @@ internal fun editorPositionToNdcY(positionPx: Double, frameHeight: Int): Float {
  * Fixes the exported canvas to the editor project's dimensions instead of
  * inheriting the dimensions of whichever input sequence Media3 registers first.
  *
- * Media3 1.6.1 keeps compositor z-order tied to input registration order:
- * the first registered visual sequence is the top layer. The planner preserves
- * project track order when building the sequence list.
+ * The planner preserves project track order when registering visual sequences.
+ * The exact top/bottom z-order is version- and compositor-dependent and must be
+ * verified with rendered fixtures before the editor exposes layer-order guarantees.
  */
 internal class EditorVideoCompositorSettings(
     private val frameWidth: Int,
