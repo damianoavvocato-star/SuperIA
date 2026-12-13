@@ -103,18 +103,61 @@ class EditorCompositionPreviewPlanTest {
         assertTrue(plan.unsupportedReasons.any { it.contains("supera la durata del video") })
     }
 
-    @Test fun rejectsMultipleVisualTracksAndTransitions() {
+    @Test fun acceptsMultipleOverlappingVisualTracksAndRejectsTransitions() {
         val plan = EditorCompositionPreviewPlan.build(project(
-            EditorTrack("v1", "Video 1", EditorMediaKind.VIDEO, listOf(
+            EditorTrack("background", "Video base", EditorMediaKind.VIDEO, listOf(
+                clip("base", EditorMediaKind.VIDEO, 0, 3_000)
+            )),
+            EditorTrack("overlay", "Foto sovrapposta", EditorMediaKind.IMAGE, listOf(
+                clip("photo", EditorMediaKind.IMAGE, 0, 1_500)
+            ))
+        ))
+        assertTrue(plan.unsupportedReasons.joinToString(), plan.isSupported)
+        assertEquals(2, plan.visualTracks.size)
+        assertEquals(listOf("background", "overlay"), plan.visualTracks.map { it.trackId })
+        assertEquals(listOf("base", "photo"), plan.visualClips.map { it.id })
+        assertEquals(3_000L, plan.durationMs)
+
+        val transition = EditorCompositionPreviewPlan.build(project(
+            EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(
                 clip("a", EditorMediaKind.VIDEO, 0, 1_000, transition = 300)
             )),
-            EditorTrack("v2", "Video 2", EditorMediaKind.VIDEO, listOf(
+            EditorTrack("overlay", "Overlay", EditorMediaKind.VIDEO, listOf(
                 clip("b", EditorMediaKind.VIDEO, 0, 1_000)
             ))
         ))
+        assertFalse(transition.isSupported)
+        assertTrue(transition.unsupportedReasons.any { it.contains("transizioni") })
+    }
+
+    @Test fun rejectsGapsAndOverlapsWithinEachVisualLayer() {
+        val plan = EditorCompositionPreviewPlan.build(project(
+            EditorTrack("base", "Base", EditorMediaKind.VIDEO, listOf(
+                clip("v1", EditorMediaKind.VIDEO, 0, 1_000),
+                clip("v2", EditorMediaKind.VIDEO, 2_000, 1_000)
+            )),
+            EditorTrack("overlay", "Overlay", EditorMediaKind.IMAGE, listOf(
+                clip("photo", EditorMediaKind.IMAGE, 0, 3_000)
+            ))
+        ))
         assertFalse(plan.isSupported)
-        assertTrue(plan.unsupportedReasons.any { it.contains("una sola traccia visiva") })
-        assertTrue(plan.unsupportedReasons.any { it.contains("transizioni") })
+        assertTrue(plan.unsupportedReasons.any { it.contains("intervalli vuoti") })
+    }
+
+    @Test fun rejectsMoreThanOneAudioTrackForPreview() {
+        val plan = EditorCompositionPreviewPlan.build(project(
+            EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(
+                clip("v", EditorMediaKind.VIDEO, 0, 3_000)
+            )),
+            EditorTrack("music", "Musica", EditorMediaKind.AUDIO, listOf(
+                clip("m", EditorMediaKind.AUDIO, 0, 2_000)
+            )),
+            EditorTrack("voice", "Voce", EditorMediaKind.AUDIO, listOf(
+                clip("a", EditorMediaKind.AUDIO, 0, 2_000)
+            ))
+        ))
+        assertFalse(plan.isSupported)
+        assertTrue(plan.unsupportedReasons.any { it.contains("una sola traccia audio") })
     }
 
     @Test fun rejectsAudioTransitionsAndKeyframes() {

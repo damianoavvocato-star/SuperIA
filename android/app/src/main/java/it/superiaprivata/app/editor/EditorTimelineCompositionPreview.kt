@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.MultipleInputVideoGraph
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.CompositionPlayer
 import androidx.media3.transformer.EditedMediaItem
@@ -41,8 +42,8 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * Real Media3 composition preview for the supported subset: one contiguous visual
- * sequence (video and still images) plus at most one audio sequence.
+ * Real Media3 composition preview for multiple contiguous visual sequences
+ * (video/photo layers) plus at most one audio sequence.
  * Unsupported timeline structures are rejected instead of being silently flattened.
  */
 @OptIn(UnstableApi::class)
@@ -58,7 +59,9 @@ fun EditorTimelineCompositionPreview(
         mediaAssets.joinToString("|") { "${it.id}:${it.workspaceId}:${it.mimeType}:${it.sizeBytes}:${it.durationMs}:${it.state}" }
     }
     val player = remember(project, assetSignature) {
-        CompositionPlayer.Builder(context).build()
+        CompositionPlayer.Builder(context)
+            .setVideoGraphFactory(MultipleInputVideoGraph.Factory())
+            .build()
     }
     var temporaryFiles by remember(project, assetSignature) { mutableStateOf<List<File>>(emptyList()) }
     val latestTemporaryFiles by rememberUpdatedState(temporaryFiles)
@@ -95,7 +98,8 @@ fun EditorTimelineCompositionPreview(
             val composition = buildMedia3Composition(project, plan, mediaAssets, filesByAsset)
             player.setComposition(composition)
             player.playWhenReady = false
-            status = "Composizione pronta · video/foto in sequenza e traccia audio sincronizzata"
+            status = "Composizione pronta · " + plan.visualTracks.size + " livelli video/foto" +
+                if (plan.audioClips.isNotEmpty()) " + audio sincronizzato" else ""
         } catch (cancelled: CancellationException) {
             created.forEach { runCatching { it.delete() } }
             throw cancelled
@@ -137,7 +141,7 @@ fun EditorTimelineCompositionPreview(
             }
             Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
-                "Preview reale Media3 per una traccia visiva continua e una traccia audio. Sovrapposizioni video, pause visive, transizioni, velocità, keyframe e mix di più tracce sono ancora esclusi.",
+                "Anteprima multitraccia Media3: video e foto possono sovrapporsi in base all'ordine delle tracce. Pause interne, transizioni, velocità, keyframe, colore e testo restano esclusi.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -152,10 +156,8 @@ internal fun buildMedia3Composition(
     assets: List<MediaAsset>,
     files: Map<String, File>
 ): Composition {
-    val assetsByClip = EditorMediaAssetPreflight.resolve(
-        plan.visualClips + plan.audioClips,
-        assets
-    )
+    val allClips = plan.visualClips + plan.audioClips
+    val assetsByClip = EditorMediaAssetPreflight.resolve(allClips, assets)
 
     fun editedItem(clip: EditorClip, audioOnly: Boolean): EditedMediaItem {
         val asset = assetsByClip[clip.id] ?: error("Asset non trovato.")
@@ -177,27 +179,31 @@ internal fun buildMedia3Composition(
                     .build()
             )
         }
-        val mediaItem = mediaBuilder.build()
-        val edited = EditedMediaItem.Builder(mediaItem)
+        return EditedMediaItem.Builder(mediaBuilder.build())
             .setDurationUs(Math.multiplyExact(clip.durationMs, 1_000L))
             .apply {
                 if (audioOnly) setRemoveVideo(true) else setRemoveAudio(true)
                 if (clip.kind == EditorMediaKind.IMAGE) setFrameRate(project.fps)
             }
             .build()
-        return edited
     }
 
-    val visualItems = plan.visualClips.map { editedItem(it, audioOnly = false) }
-    val visualSequence = EditedMediaItemSequence.Builder(visualItems).build()
-    val sequences = mutableListOf(visualSequence)
+    // One sequence per visual track; the order follows the timeline track order.
+    val sequences = plan.visualTracks.map { track ->
+        EditedMediaItemSequence.Builder(
+            track.clips.map { editedItem(it, audioOnly = false) }
+        ).build()
+    }.toMutableList()
 
     if (plan.audioClips.isNotEmpty()) {
         sequences += EditedMediaItemSequence.Builder(
             plan.audioClips.map { editedItem(it, audioOnly = true) }
         ).build()
     }
-    return Composition.Builder(sequences).build()
+
+    return Composition.Builder(sequences)
+        .setVideoCompositorSettings(EditorVideoCompositorSettings(project.width, project.height))
+        .build()
 }
 
 internal suspend fun decryptAssetToCache(context: Context, asset: MediaAsset): File =
