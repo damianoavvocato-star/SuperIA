@@ -137,24 +137,6 @@ private fun buildClipTransformEffects(clip: EditorClip, frameWidth: Int, frameHe
 
 
 /**
- * Editor keyframe positions are pixel offsets from the project-frame center.
- * Media3 MatrixTransformation operates in normalized device coordinates:
- * x/y range from -1 to 1, with positive y pointing up.
- */
-internal fun editorPositionToNdcX(positionPx: Double, frameWidth: Int): Float {
-    require(positionPx.isFinite()) { "Position X must be finite." }
-    require(frameWidth > 0) { "Frame width must be positive." }
-    return (2.0 * positionPx / frameWidth.toDouble()).toFloat()
-}
-
-internal fun editorPositionToNdcY(positionPx: Double, frameHeight: Int): Float {
-    require(positionPx.isFinite()) { "Position Y must be finite." }
-    require(frameHeight > 0) { "Frame height must be positive." }
-    return (-2.0 * positionPx / frameHeight.toDouble()).toFloat()
-}
-
-
-/**
  * Fixes the exported canvas to the editor project's dimensions instead of
  * inheriting the dimensions of whichever input sequence Media3 registers first.
  *
