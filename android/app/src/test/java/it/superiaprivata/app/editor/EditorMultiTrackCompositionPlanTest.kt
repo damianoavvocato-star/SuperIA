@@ -241,15 +241,27 @@ class EditorMultiTrackCompositionPlanTest {
         assertTrue(plan.unsupportedReasons.any { it.contains("limiti sicuri") })
     }
 
-    @Test fun rejectsSpeedChangesInsteadOfExportingThemAtNormalSpeed() {
+    @Test fun acceptsSlowMotionAndFastMotionOnVideoAndAudioTracks() {
         val plan = EditorMultiTrackCompositionPlan.build(project(
             EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(
                 clip("slow-motion", EditorMediaKind.VIDEO, 0, 2_000, speed = 0.5)
+            )),
+            EditorTrack("audio", "Audio", EditorMediaKind.AUDIO, listOf(
+                clip("fast-audio", EditorMediaKind.AUDIO, 0, 2_000, speed = 2.0)
             ))
         ))
+        assertTrue(plan.unsupportedReasons.joinToString(), plan.isSupported)
+        assertEquals(2_000L, plan.visualDurationMs)
+    }
 
+    @Test fun rejectsSpeedChangesOnStillImages() {
+        val plan = EditorMultiTrackCompositionPlan.build(project(
+            EditorTrack("photos", "Foto", EditorMediaKind.IMAGE, listOf(
+                clip("fast-photo", EditorMediaKind.IMAGE, 0, 2_000, speed = 2.0)
+            ))
+        ))
         assertFalse(plan.isSupported)
-        assertTrue(plan.unsupportedReasons.any { it.contains("velocità") })
+        assertTrue(plan.unsupportedReasons.any { it.contains("solo a video e audio") })
     }
 
     @Test fun rejectsTextOverlaysUntilTheExportRendererCanCompositeThem() {
