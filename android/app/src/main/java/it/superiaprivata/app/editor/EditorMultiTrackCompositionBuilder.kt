@@ -117,7 +117,7 @@ internal fun buildMultiTrackMedia3Composition(
  * Highlights/shadows remain planner-gated until a dedicated tone-curve shader is added.
  */
 @OptIn(UnstableApi::class)
-private fun buildClipVideoEffects(
+internal fun buildClipVideoEffects(
     clip: EditorClip,
     frameWidth: Int,
     frameHeight: Int,
