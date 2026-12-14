@@ -64,3 +64,15 @@ Sul commit `04cfe87dfe5113b0213af78975cac87eafc0913f` risultano completati con e
 ## Aggiornamento CI del 14 dicembre 2026
 
 Sul commit `29918520f6fea19922d60da60ba44e4045c47f33`, Android fast checks (unit test), validazione Android senza APK, backend tests e Cloudflare API runtime tests sono terminati con esito positivo. Un workflow Android separato è fallito durante il download delle dipendenze da Maven Central con HTTP 429 (Too Many Requests), prima della compilazione dei sorgenti; il job è stato riavviato per ripetere il controllo. Il workflow APK firmato è stato saltato intenzionalmente. Nessun APK è stato generato e non è stata eseguita alcuna modifica a `main`.
+
+## Aggiornamento tecnico del 14 dicembre 2026 — transizioni e CI
+
+Il commit `67fc23291d928cd1909be67cc5de6bb836c18b19` aggiorna l'avviso nell'editor: una transizione può essere conservata nel progetto, ma non viene presentata come effetto già applicato al file MP4. Il planner continua a bloccare l'export quando `transitionAfterMs > 0`.
+
+La verifica delle API ufficiali Media3 1.11.1 conferma un limite architetturale importante: gli elementi all'interno di una singola `EditedMediaItemSequence` non si sovrappongono e la documentazione Transformer dichiara non supportato il crossfade tra tracce video o audio. Le sequenze differenti possono invece sovrapporsi e venire composte/mixate. Riferimenti:
+- https://developer.android.com/media/media3/transformer/composition
+- https://developer.android.com/reference/androidx/media3/transformer/EditedMediaItemSequence
+
+**Decisione tecnica:** non attivare il pulsante transizione né rimuovere il blocco planner usando soltanto alpha statico o keyframe non sincronizzati. La strada da valutare è un renderer dedicato che controlli la temporizzazione e la fusione dei frame e, separatamente, il volume audio; in alternativa si può valutare un motore di rendering esterno solo dopo aver verificato licenza, hosting, costi e privacy. Prima di scegliere, servono un prototipo minimo con due clip e fixture MP4/audio, test frame-by-frame e confronto tra preview ed export.
+
+Sul commit `67fc232` i workflow `Android fast checks` e `SuperIA Android tests` sono terminati con esito positivo. La compilazione dei test strumentali è riuscita; non è stato generato alcun APK. Questi risultati CI non sostituiscono ancora il collaudo di file MP4 reali su dispositivo.
