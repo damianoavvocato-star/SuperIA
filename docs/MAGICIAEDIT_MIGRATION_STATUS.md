@@ -137,3 +137,18 @@ Sono stati aggiunti test unitari per alpha iniziale/intermedio/finale, trasparen
 ### Correzione test costruttore clip — 14 dicembre 2026
 
 Il primo controllo CI sul prototipo ha compilato correttamente il codice Android principale, ma la compilazione dei test Kotlin si è fermata perché il test passava esplicitamente `null` al campo `EditorClip.transitionAfter`, che è non-null e dispone già del valore predefinito `fade`. Il test è stato corretto omettendo l'argomento opzionale non necessario. La correzione è nel commit `cda2d9d5a5a795ad828fff48ec5fa415806f4d6a`; il risultato CI sul nuovo commit deve ancora essere verificato. I test backend e runtime API del run precedente sono passati, ma non sostituiscono la nuova validazione Android.
+
+## Verifica CI aggiornata — commit 79dc54b — 14 dicembre 2026
+
+Sul commit `79dc54b543e4ba8d557a87aefe7646b843e95587` risultano completati con esito positivo tutti e cinque i workflow:
+- Android fast checks (test unitari);
+- SuperIA Android tests (test unitari e compilazione dei test strumentali);
+- SuperIA Android validation (no APK);
+- Backend tests;
+- Cloudflare SuperIA API runtime tests.
+
+La compilazione dei test strumentali Android è quindi riuscita sul commit verificato. Il workflow di validazione non ha generato APK e non è stato eseguito alcun deploy. Questi risultati confermano i controlli CI, ma non costituiscono un test di rendering: il prototipo crossfade resta isolato e non abilitato nell'export o nella preview di produzione.
+
+**Prossimo passaggio obbligatorio:** predisporre fixture video sintetiche con frame riconoscibili, eseguire un export reale tramite il prototipo, estrarre e confrontare i frame prima/durante/dopo l'overlap e verificare separatamente sincronizzazione e audio. Successivamente serve un collaudo su dispositivo Android fisico e confronto preview/export. Fino a quel momento il planner di produzione deve continuare a bloccare le transizioni.
+
+Nessun APK è stato generato; `main` non è stato modificato; la PR resta draft e non unita; il repository sorgente MagicIAedit resta conservato.
