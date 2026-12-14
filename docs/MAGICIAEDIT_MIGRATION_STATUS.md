@@ -76,3 +76,20 @@ La verifica delle API ufficiali Media3 1.11.1 conferma un limite architetturale 
 **Decisione tecnica:** non attivare il pulsante transizione né rimuovere il blocco planner usando soltanto alpha statico o keyframe non sincronizzati. La strada da valutare è un renderer dedicato che controlli la temporizzazione e la fusione dei frame e, separatamente, il volume audio; in alternativa si può valutare un motore di rendering esterno solo dopo aver verificato licenza, hosting, costi e privacy. Prima di scegliere, servono un prototipo minimo con due clip e fixture MP4/audio, test frame-by-frame e confronto tra preview ed export.
 
 Sul commit `67fc232` i workflow `Android fast checks` e `SuperIA Android tests` sono terminati con esito positivo. La compilazione dei test strumentali è riuscita; non è stato generato alcun APK. Questi risultati CI non sostituiscono ancora il collaudo di file MP4 reali su dispositivo.
+
+
+## Aggiornamento CI e timeline transizioni — 14 dicembre 2026
+
+Sul commit `0012a41636021ece933c704844c2d3a04aebe52d` sono terminati con esito positivo tutti e quattro i workflow:
+- Android unit tests e compilazione dei test strumentali;
+- validazione Android senza APK;
+- test backend;
+- test runtime API Cloudflare.
+
+I test aggiunti verificano l'associazione matematica della transizione in uscita della clip precedente con la transizione in entrata della clip successiva quando l'intervallo dichiarato coincide esattamente, e verificano che un intervallo non corrispondente non venga associato.
+
+**Limite invariato:** `EditorTimelineRenderInstructions` ora espone progresso in entrata e in uscita, ma `EditorMultiTrackCompositionPlan` continua intenzionalmente a rifiutare le transizioni. Il builder Media3 non consuma ancora queste istruzioni per fondere i frame. Non è stato eseguito un export di fixture MP4/audio né un collaudo su dispositivo; non si può quindi dichiarare il crossfade funzionante.
+
+La prossima attività tecnica è un prototipo isolato del renderer: due clip video di prova, sovrapposizione temporale controllata, alpha complementare sui due input, verifica dei frame ai confini e confronto preview/export. L'audio va trattato separatamente con test di volume e continuità. Non rimuovere i blocchi del planner finché il prototipo non supera tali verifiche.
+
+Nessun APK è stato generato, `main` non è stato modificato e il repository sorgente resta conservato.
