@@ -32,3 +32,19 @@ Il commit `25a3ba5955f8d9d2131f9075d23c901fa2a7685a` sostituisce la fixture stru
 **Stato:** il test è stato aggiunto al branch, ma non è ancora stato eseguito. La CI deve almeno compilare il nuovo test; l'esecuzione effettiva richiede un emulatore o un dispositivo con Android Instrumentation. I due MP4 sono file sorgente distinti, ma derivano da immagini sintetiche: non coprono ancora codec, frame rate e audio di video registrati da fotocamera. Il test non prova la dissolvenza audio né la parità preview/export.
 
 Il planner di produzione continua a bloccare le transizioni. Nessun APK è stato generato, `main` non è stato modificato, la PR resta draft e il repository sorgente MagicIAedit è conservato.
+
+
+## Stato CI e avvio collaudo strumentale — 14 dicembre 2026
+
+Sul commit `e9971829edd9ac0a93df44be662ff3628f9955ab` risultano completati con successo tutti e cinque i workflow di validazione:
+- test backend;
+- test runtime API Cloudflare;
+- Android fast checks;
+- test Android e compilazione dei test strumentali;
+- validazione Android senza generazione APK.
+
+Il test `EditorCrossfadePrototypeInstrumentedTest` compila, ma questi workflow non lo eseguono su un emulatore: il rendering non è quindi ancora verificato.
+
+È stato aggiunto il workflow `.github/workflows/android-instrumented-emulator.yml` sul branch di migrazione (commit `e97c151369b72ac4ec581ed59577ead9a8c984b8`). Il workflow avvia un emulatore Android API 35 ed esegue `connectedDebugAndroidTest`, caricando i report anche in caso di fallimento. **Il suo esito deve ancora essere verificato**; non dichiarare il crossfade superato finché non termina con successo e i report confermano il test specifico.
+
+Nessun APK viene assemblato da questo workflow. La PR #1 resta draft e non unita; `main` non è stato modificato e il repository sorgente MagicIAedit resta conservato.
