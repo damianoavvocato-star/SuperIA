@@ -106,4 +106,60 @@ class EditorTimelineRenderInstructionResolverTest {
         assertEquals(250L, during.visualLayers.single().sourcePositionMs)
         assertEquals(2.0, during.visualLayers.single().speed, 0.0)
     }
+
+    @Test
+    fun pairsIncomingAndOutgoingTransitionAcrossAnExactTimelineOverlap() {
+        val outgoing = EditorClip(
+            id = "outgoing", assetId = "asset-a", kind = EditorMediaKind.VIDEO,
+            startMs = 0L, durationMs = 2_000L,
+            transitionAfterMs = 1_000L, transitionAfter = "fade"
+        )
+        val incoming = EditorClip(
+            id = "incoming", assetId = "asset-b", kind = EditorMediaKind.VIDEO,
+            startMs = 1_000L, durationMs = 2_000L
+        )
+        val project = EditorProject(
+            "crossfade-plan", "Crossfade plan",
+            tracks = listOf(
+                EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(outgoing, incoming))
+            )
+        )
+
+        val instructions = EditorTimelineRenderInstructionResolver.resolveAt(project, 1_500L)
+        val outgoingLayer = instructions.visualLayers.single { it.clipId == "outgoing" }
+        val incomingLayer = instructions.visualLayers.single { it.clipId == "incoming" }
+
+        assertEquals("fade", outgoingLayer.outgoingTransition)
+        assertEquals(0.5, outgoingLayer.outgoingTransitionProgress, 0.0001)
+        assertNull(outgoingLayer.incomingTransition)
+        assertEquals("fade", incomingLayer.incomingTransition)
+        assertEquals(0.5, incomingLayer.incomingTransitionProgress, 0.0001)
+        assertNull(incomingLayer.outgoingTransition)
+    }
+
+    @Test
+    fun doesNotPairIncomingTransitionWhenTheOverlapDoesNotMatchItsDeclaredDuration() {
+        val outgoing = EditorClip(
+            id = "outgoing", assetId = "asset-a", kind = EditorMediaKind.VIDEO,
+            startMs = 0L, durationMs = 2_000L,
+            transitionAfterMs = 1_000L, transitionAfter = "fade"
+        )
+        val incoming = EditorClip(
+            id = "incoming", assetId = "asset-b", kind = EditorMediaKind.VIDEO,
+            startMs = 900L, durationMs = 2_000L
+        )
+        val project = EditorProject(
+            "unpaired-plan", "Unpaired plan",
+            tracks = listOf(
+                EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(outgoing, incoming))
+            )
+        )
+
+        val layer = EditorTimelineRenderInstructionResolver.resolveAt(project, 1_500L)
+            .visualLayers.single { it.clipId == "incoming" }
+
+        assertNull(layer.incomingTransition)
+        assertEquals(0.0, layer.incomingTransitionProgress, 0.0)
+    }
+
 }
