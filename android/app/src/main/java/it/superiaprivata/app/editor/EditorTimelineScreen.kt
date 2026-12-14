@@ -475,6 +475,13 @@ fun EditorTimelineScreen(
                                 }
                             ) { Text(if (clip.transitionAfterMs == 0L) "Attiva 0,5 s" else "Durata +0,5 s") }
                         }
+                        if (clip.transitionAfterMs > 0L) {
+                            Text(
+                                "Transizione salvata come impostazione, ma non ancora applicata al rendering o all'esportazione MP4.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         val grade = colorGradeDraft ?: clip.colorGrade
                         Text("Regolazione colore", style = MaterialTheme.typography.labelLarge)
                         listOf(
@@ -613,7 +620,7 @@ fun EditorTimelineScreen(
                 )
             }
             Text(
-                "Anteprima ed esportazione MP4 supportano una sola sequenza visiva continua (video e foto) e al massimo una traccia audio continua. Intervalli vuoti, sovrapposizioni, più livelli, transizioni ed effetti avanzati sono ancora esclusi.",
+                "Anteprima ed esportazione MP4 supportano più tracce visive sovrapposte e più sequenze audio, purché ogni traccia sia continua. Le transizioni non sono ancora renderizzate; i sottotitoli sono limitati a una sola traccia visiva e a clip senza variazioni di velocità. Verifica sempre l'esito dell'esportazione prima di condividere il video.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
