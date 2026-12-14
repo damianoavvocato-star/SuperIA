@@ -79,6 +79,18 @@ data class EditorCompositionPreviewPlan(
 
             val visualDuration = visualPlans.maxOfOrNull { it.durationMs } ?: 0L
             if (visualPlans.isEmpty()) reasons += "Aggiungi almeno un video o una foto a una traccia visiva."
+            if (project.subtitles.isNotEmpty() && visualPlans.size > 1) {
+                reasons += "I sottotitoli nella preview sono supportati solo con una traccia visiva."
+            }
+            if (project.subtitles.isNotEmpty() && visualPlans.any { track ->
+                    track.clips.any { clip ->
+                        clip.speed != 1.0 && EditorSubtitleTimeline.overlapsClip(
+                            project.subtitles, clip.startMs, clip.durationMs
+                        )
+                    }
+                }) {
+                reasons += "I sottotitoli su clip con velocità variabile non sono supportati nella preview."
+            }
 
             val audioTrack = audioTracks.singleOrNull()
             val audioClips = audioTrack?.clips.orEmpty().sortedWith(
@@ -107,10 +119,6 @@ data class EditorCompositionPreviewPlan(
             if (audioClips.isNotEmpty() && audioCursor > visualDuration) {
                 reasons += "La traccia audio supera la durata complessiva delle tracce visive."
             }
-
-            project.tracks.filterNot { it.muted }.flatMap { it.clips }
-                .filter { it.kind == EditorMediaKind.TEXT }
-                .forEach { reasons += "I livelli di testo non sono ancora supportati nella preview." }
 
             return EditorCompositionPreviewPlan(
                 projectId = project.id,
