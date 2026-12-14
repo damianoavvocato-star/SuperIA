@@ -188,6 +188,38 @@ class EditorCompositionPreviewPlanTest {
         assertTrue(plan.unsupportedReasons.any { it.contains("velocità") })
     }
 
+    @Test fun acceptsSubtitlesOnSingleVisualTrack() {
+        val base = project(
+            EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(
+                clip("v1", EditorMediaKind.VIDEO, 0, 3_000)
+            ))
+        )
+        val withSubtitles = base.copy(subtitles = listOf(
+            EditorSubtitleCue("cue-1", 500, 1_500, "Ciao")
+        ))
+
+        val plan = EditorCompositionPreviewPlan.build(withSubtitles)
+        assertTrue(plan.unsupportedReasons.joinToString(), plan.isSupported)
+    }
+
+    @Test fun rejectsSubtitlesAcrossMultipleVisualTracks() {
+        val base = project(
+            EditorTrack("base", "Base", EditorMediaKind.VIDEO, listOf(
+                clip("v1", EditorMediaKind.VIDEO, 0, 3_000)
+            )),
+            EditorTrack("overlay", "Overlay", EditorMediaKind.IMAGE, listOf(
+                clip("photo", EditorMediaKind.IMAGE, 0, 3_000)
+            ))
+        )
+        val withSubtitles = base.copy(subtitles = listOf(
+            EditorSubtitleCue("cue-1", 500, 1_500, "Ciao")
+        ))
+
+        val plan = EditorCompositionPreviewPlan.build(withSubtitles)
+        assertFalse(plan.isSupported)
+        assertTrue(plan.unsupportedReasons.any { it.contains("solo con una traccia visiva") })
+    }
+
     @Test fun rejectsImageSourceOffsetsAndOverflowingSourceRanges() {
         val imageOffset = EditorCompositionPreviewPlan.build(project(
             EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(
