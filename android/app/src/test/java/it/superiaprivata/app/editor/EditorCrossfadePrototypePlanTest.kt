@@ -16,8 +16,7 @@ class EditorCrossfadePrototypePlanTest {
         kind = EditorMediaKind.VIDEO,
         startMs = startMs,
         durationMs = durationMs,
-        transitionAfterMs = transitionAfterMs,
-        transitionAfter = if (transitionAfterMs > 0L) "fade" else null
+        transitionAfterMs = transitionAfterMs
     )
 
     @Test
