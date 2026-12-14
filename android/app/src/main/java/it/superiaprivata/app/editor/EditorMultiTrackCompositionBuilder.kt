@@ -94,7 +94,9 @@ internal fun buildMultiTrackMedia3Composition(
                     if (track.isVisual) {
                         setRemoveAudio(true)
                         if (clip.kind == EditorMediaKind.IMAGE) setFrameRate(project.fps)
-                        buildClipVideoEffects(\n                            clip, project.width, project.height, project.subtitles\n                        )?.let(::setEffects)
+                        buildClipVideoEffects(
+                            clip, project.width, project.height, project.subtitles
+                        )?.let(::setEffects)
                     } else {
                         setRemoveVideo(true)
                     }
@@ -115,7 +117,12 @@ internal fun buildMultiTrackMedia3Composition(
  * Highlights/shadows remain planner-gated until a dedicated tone-curve shader is added.
  */
 @OptIn(UnstableApi::class)
-private fun buildClipVideoEffects(\n    clip: EditorClip,\n    frameWidth: Int,\n    frameHeight: Int,\n    subtitleCues: List<EditorSubtitleCue>\n): Effects? {
+private fun buildClipVideoEffects(
+    clip: EditorClip,
+    frameWidth: Int,
+    frameHeight: Int,
+    subtitleCues: List<EditorSubtitleCue>
+): Effects? {
     val videoEffects = mutableListOf<Effect>()
     val grade = clip.colorGrade
     val color = grade.toMedia3ColorParameters()
