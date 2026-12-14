@@ -22,7 +22,9 @@ data class EditorVisualLayerInstruction(
     val opacity: Double,
     val colorGrade: EditorColorGrade,
     val outgoingTransition: String?,
-    val outgoingTransitionProgress: Double
+    val outgoingTransitionProgress: Double,
+    val incomingTransition: String?,
+    val incomingTransitionProgress: Double
 )
 
 data class EditorAudioLayerInstruction(
@@ -66,6 +68,24 @@ object EditorTimelineRenderInstructionResolver {
                                 transitionDuration.toDouble()).coerceIn(0.0, 1.0)
                         } else 0.0
 
+                        // An incoming transition is paired only when the previous clip's
+                        // declared overlap ends exactly where this clip begins.
+                        val incoming = track.clips.asSequence()
+                            .filter { previous ->
+                                previous.id != clip.id &&
+                                    (previous.kind == EditorMediaKind.VIDEO || previous.kind == EditorMediaKind.IMAGE) &&
+                                    previous.transitionAfterMs > 0L &&
+                                    previous.endMs > clip.startMs &&
+                                    previous.endMs - previous.transitionAfterMs == clip.startMs
+                            }
+                            .maxByOrNull { it.startMs }
+                        val incomingDuration = incoming?.transitionAfterMs ?: 0L
+                        val incomingStart = incoming?.let { it.endMs - incomingDuration } ?: 0L
+                        val incomingProgress = if (incomingDuration > 0L) {
+                            ((position.timelinePositionMs - incomingStart).toDouble() /
+                                incomingDuration.toDouble()).coerceIn(0.0, 1.0)
+                        } else 0.0
+
                         fun keyframe(property: EditorKeyframeProperty, default: Double) =
                             EditorKeyframeEvaluator.valueAt(clip.keyframes, property, local) ?: default
 
@@ -84,7 +104,9 @@ object EditorTimelineRenderInstructionResolver {
                             opacity = keyframe(EditorKeyframeProperty.OPACITY, 1.0).coerceIn(0.0, 1.0),
                             colorGrade = clip.colorGrade,
                             outgoingTransition = clip.transitionAfter.takeIf { transitionDuration > 0L },
-                            outgoingTransitionProgress = transitionProgress
+                            outgoingTransitionProgress = transitionProgress,
+                            incomingTransition = incoming?.transitionAfter,
+                            incomingTransitionProgress = incomingProgress
                         )
                     }
                     EditorMediaKind.AUDIO -> {
