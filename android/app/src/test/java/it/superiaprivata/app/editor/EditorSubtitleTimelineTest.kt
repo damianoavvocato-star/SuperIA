@@ -22,7 +22,7 @@ class EditorSubtitleTimelineTest {
     }
 
     @Test fun cueEndIsExclusiveAndEmptyFramesReturnNoText() {
-        assertEquals("", EditorSubtitleTimeline.textAt(cues, 1_000, 1_500_000))
+        assertEquals("", EditorSubtitleTimeline.textAt(cues, 1_000, 2_000_000))
         assertEquals("", EditorSubtitleTimeline.textAt(cues, 0, 0))
         assertEquals("", EditorSubtitleTimeline.textAt(cues, 0, -1))
     }
