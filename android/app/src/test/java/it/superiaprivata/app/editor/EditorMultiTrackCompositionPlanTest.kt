@@ -19,8 +19,12 @@ class EditorMultiTrackCompositionPlanTest {
         transitionAfterMs = transition
     )
 
-    private fun project(vararg tracks: EditorTrack) =
-        EditorProject("project", "Multi-track", tracks = tracks.toList())
+    private fun project(
+        vararg tracks: EditorTrack,
+        subtitles: List<EditorSubtitleCue> = emptyList()
+    ) = EditorProject(
+        "project", "Multi-track", tracks = tracks.toList(), subtitles = subtitles
+    )
 
     @Test fun acceptsTwoOverlappingVisualTracksAndTwoAudioTracks() {
         val plan = EditorMultiTrackCompositionPlan.build(project(
@@ -45,6 +49,35 @@ class EditorMultiTrackCompositionPlanTest {
         assertEquals(2, plan.tracks.count { it.isVisual })
         assertEquals(2, plan.tracks.count { !it.isVisual })
         assertEquals(5, plan.clips.size)
+    }
+
+    @Test fun rejectsSubtitlesOnMultipleVisualTracksUntilDedicatedOverlayRenderingExists() {
+        val cue = EditorSubtitleCue("cue", 500, 1_500, "Testo")
+        val plan = EditorMultiTrackCompositionPlan.build(project(
+            EditorTrack("base", "Video base", EditorMediaKind.VIDEO, listOf(
+                clip("base-clip", EditorMediaKind.VIDEO, 0, 2_000)
+            )),
+            EditorTrack("overlay", "Video overlay", EditorMediaKind.VIDEO, listOf(
+                clip("overlay-clip", EditorMediaKind.VIDEO, 0, 2_000)
+            )),
+            subtitles = listOf(cue)
+        ))
+
+        assertFalse(plan.isSupported)
+        assertTrue(plan.unsupportedReasons.any { it.contains("più tracce video") })
+    }
+
+    @Test fun rejectsSubtitlesOnVariableSpeedClipsUntilTimestampMappingIsVerified() {
+        val cue = EditorSubtitleCue("cue", 500, 1_500, "Testo")
+        val plan = EditorMultiTrackCompositionPlan.build(project(
+            EditorTrack("video", "Video", EditorMediaKind.VIDEO, listOf(
+                clip("slow", EditorMediaKind.VIDEO, 0, 2_000, speed = 0.5)
+            )),
+            subtitles = listOf(cue)
+        ))
+
+        assertFalse(plan.isSupported)
+        assertTrue(plan.unsupportedReasons.any { it.contains("velocità variabile") })
     }
 
     @Test fun ignoresMutedTracks() {
