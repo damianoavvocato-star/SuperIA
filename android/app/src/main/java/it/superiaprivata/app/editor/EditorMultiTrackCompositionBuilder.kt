@@ -1,6 +1,13 @@
 package it.superiaprivata.app.editor
 
+import android.graphics.Color
 import android.graphics.Matrix
+import android.graphics.Typeface
+import android.text.SpannableString
+import android.text.style.BackgroundColorSpan
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
+import android.text.style.StyleSpan
 import android.net.Uri
 import androidx.media3.common.C
 import androidx.media3.common.Effect
@@ -12,6 +19,8 @@ import androidx.media3.common.util.Size
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.Effects
 import androidx.media3.effect.MatrixTransformation
+import androidx.media3.effect.OverlayEffect
+import androidx.media3.effect.TextOverlay
 import androidx.media3.effect.Brightness
 import androidx.media3.effect.Contrast
 import androidx.media3.effect.HslAdjustment
@@ -85,7 +94,7 @@ internal fun buildMultiTrackMedia3Composition(
                     if (track.isVisual) {
                         setRemoveAudio(true)
                         if (clip.kind == EditorMediaKind.IMAGE) setFrameRate(project.fps)
-                        buildClipVideoEffects(clip, project.width, project.height)?.let(::setEffects)
+                        buildClipVideoEffects(\n                            clip, project.width, project.height, project.subtitles\n                        )?.let(::setEffects)
                     } else {
                         setRemoveVideo(true)
                     }
@@ -106,7 +115,7 @@ internal fun buildMultiTrackMedia3Composition(
  * Highlights/shadows remain planner-gated until a dedicated tone-curve shader is added.
  */
 @OptIn(UnstableApi::class)
-private fun buildClipVideoEffects(clip: EditorClip, frameWidth: Int, frameHeight: Int): Effects? {
+private fun buildClipVideoEffects(\n    clip: EditorClip,\n    frameWidth: Int,\n    frameHeight: Int,\n    subtitleCues: List<EditorSubtitleCue>\n): Effects? {
     val videoEffects = mutableListOf<Effect>()
     val grade = clip.colorGrade
     val color = grade.toMedia3ColorParameters()
@@ -155,6 +164,41 @@ private fun buildClipVideoEffects(clip: EditorClip, frameWidth: Int, frameHeight
                 )
             }
         }
+    }
+    if (EditorSubtitleTimeline.overlapsClip(subtitleCues, clip.startMs, clip.durationMs)) {
+        videoEffects += OverlayEffect(listOf(object : TextOverlay() {
+            override fun getText(presentationTimeUs: Long): SpannableString {
+                val text = EditorSubtitleTimeline.textAt(
+                    subtitleCues, clip.startMs, presentationTimeUs
+                )
+                return SpannableString(text).apply {
+                    if (text.isNotEmpty()) {
+                        setSpan(
+                            ForegroundColorSpan(Color.WHITE), 0, length,
+                            SpannableString.SPAN_EXCLUSIVE_EXCLUSIVE
+                        )
+                        setSpan(
+                            BackgroundColorSpan(Color.argb(190, 0, 0, 0)), 0, length,
+                            SpannableString.SPAN_EXCLUSIVE_EXCLUSIVE
+                        )
+                        setSpan(
+                            StyleSpan(Typeface.BOLD), 0, length,
+                            SpannableString.SPAN_EXCLUSIVE_EXCLUSIVE
+                        )
+                        setSpan(
+                            RelativeSizeSpan(0.42f), 0, length,
+                            SpannableString.SPAN_EXCLUSIVE_EXCLUSIVE
+                        )
+                    }
+                }
+            }
+
+            override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings =
+                StaticOverlaySettings.Builder()
+                    .setBackgroundFrameAnchor(0f, -0.82f)
+                    .setOverlayFrameAnchor(0f, -0.82f)
+                    .build()
+        }))
     }
     return if (videoEffects.isEmpty()) null else Effects(emptyList(), videoEffects)
 }
