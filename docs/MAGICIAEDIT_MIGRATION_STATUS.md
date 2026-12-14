@@ -93,3 +93,23 @@ I test aggiunti verificano l'associazione matematica della transizione in uscita
 La prossima attività tecnica è un prototipo isolato del renderer: due clip video di prova, sovrapposizione temporale controllata, alpha complementare sui due input, verifica dei frame ai confini e confronto preview/export. L'audio va trattato separatamente con test di volume e continuità. Non rimuovere i blocchi del planner finché il prototipo non supera tali verifiche.
 
 Nessun APK è stato generato, `main` non è stato modificato e il repository sorgente resta conservato.
+
+## Indagine renderer crossfade — 14 dicembre 2026
+
+Verifica aggiuntiva delle API Media3 1.11.1 consultate il 14 dicembre 2026:
+
+- La guida ufficiale Transformer elenca esplicitamente il crossfade video/audio tra le limitazioni correnti delle Composition: https://developer.android.com/media/media3/transformer/composition
+- La reference di `EditedMediaItemSequence` precisa che gli elementi all'interno della stessa sequenza non si sovrappongono nel tempo: https://developer.android.com/reference/androidx/media3/transformer/EditedMediaItemSequence
+- La reference di `Composition` conferma che gli elementi appartenenti a sequenze differenti e sovrapposti nel tempo vengono mixati nell'output: https://developer.android.com/reference/androidx/media3/transformer/Composition
+- `VideoCompositorSettings` permette di fornire impostazioni di overlay per input e timestamp, ma non rimuove il limite di sovrapposizione degli elementi nella stessa sequenza.
+
+**Conseguenza per l'implementazione attuale:** `EditorVideoCompositorSettings.alphaAt` applica soltanto l'opacità keyframe di un input/track; non realizza da sola un crossfade fra due clip consecutive della stessa traccia. Il builder attuale crea una sequenza lineare per traccia e non assegna offset temporali individuali ai clip. Non è corretto quindi collegare i valori incoming/outgoing al solo alpha callback e dichiarare risolta la transizione.
+
+**Prossimo prototipo richiesto, isolato dal percorso di produzione:**
+1. Rappresentare ogni clip coinvolta nel test come input/sequence con offset temporale esplicito, oppure usare un compositor/frame processor dedicato se l'API non consente l'offset richiesto.
+2. Generare due clip fixture sintetiche con frame facilmente riconoscibili e durata/fps noti.
+3. Verificare che entrambe le immagini siano presenti nello stesso intervallo temporale e che i coefficienti alpha siano complementari ai timestamp iniziale, centrale e finale.
+4. Esportare e analizzare i frame MP4 risultanti; verificare separatamente il fade audio e la sincronizzazione.
+5. Confrontare lo stesso caso in preview e su un dispositivo Android fisico prima di modificare il planner o abilitare la funzione.
+
+Non è stata modificata la pipeline di produzione né rimosso alcun blocco del planner: la documentazione ufficiale conferma che un semplice collegamento dell'alpha non basta.
