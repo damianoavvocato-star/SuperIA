@@ -55,6 +55,8 @@ class EditorCrossfadePrototypeInstrumentedTest {
             exportAndWait(context, singleImageComposition(bluePng), incomingMp4)
             assertTrue("Il primo MP4 fixture deve essere valido.", outgoingMp4.isFile && outgoingMp4.length() > 0L)
             assertTrue("Il secondo MP4 fixture deve essere valido.", incomingMp4.isFile && incomingMp4.length() > 0L)
+            assertTrue("La durata del primo MP4 deve essere circa due secondi.", readDurationMs(outgoingMp4) in 1_800L..2_200L)
+            assertTrue("La durata del secondo MP4 deve essere circa due secondi.", readDurationMs(incomingMp4) in 1_800L..2_200L)
 
             val clips = listOf(
                 EditorClip(
@@ -121,6 +123,18 @@ class EditorCrossfadePrototypeInstrumentedTest {
 
     private fun videoItem(file: File): EditedMediaItem =
         EditedMediaItem.Builder(MediaItem.fromUri(file.toURI().toString())).build()
+
+    private fun readDurationMs(file: File): Long {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(file.absolutePath)
+            requireNotNull(
+                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+            ).toLong()
+        } finally {
+            retriever.release()
+        }
+    }
 
     private fun readCenterPixel(file: File, timeUs: Long): Rgb {
         val retriever = MediaMetadataRetriever()
