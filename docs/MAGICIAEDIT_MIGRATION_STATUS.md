@@ -132,3 +132,8 @@ Riferimenti tecnici consultati:
 Sono stati aggiunti test unitari per alpha iniziale/intermedio/finale, trasparenza dei gap, overlap non corrispondenti, intervalli vuoti e transizioni entrata/uscita sovrapposte sulla stessa clip.
 
 **Stato di verifica:** il codice del prototipo è isolato e non è collegato all'export o alla preview di produzione. I test unitari automatici sono in esecuzione sul branch. Non è ancora stato eseguito un export di fixture MP4, né un'analisi dei frame risultanti, né un test su dispositivo. La regola di blocco del planner di produzione resta invariata; il crossfade non è ancora una funzione disponibile nell'editor.
+
+
+### Correzione test costruttore clip — 14 dicembre 2026
+
+Il primo controllo CI sul prototipo ha compilato correttamente il codice Android principale, ma la compilazione dei test Kotlin si è fermata perché il test passava esplicitamente `null` al campo `EditorClip.transitionAfter`, che è non-null e dispone già del valore predefinito `fade`. Il test è stato corretto omettendo l'argomento opzionale non necessario. La correzione è nel commit `cda2d9d5a5a795ad828fff48ec5fa415806f4d6a`; il risultato CI sul nuovo commit deve ancora essere verificato. I test backend e runtime API del run precedente sono passati, ma non sostituiscono la nuova validazione Android.
