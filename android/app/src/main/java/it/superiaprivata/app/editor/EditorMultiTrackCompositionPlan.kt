@@ -116,8 +116,21 @@ data class EditorMultiTrackCompositionPlan(
                 )
             }
 
-            val visualDuration = trackPlans.filter { it.isVisual }
-                .maxOfOrNull { it.durationMs } ?: 0L
+            val visualTracks = trackPlans.filter { it.isVisual }
+            if (project.subtitles.isNotEmpty() && visualTracks.size > 1) {
+                reasons += "I sottotitoli su più tracce video non sono ancora supportati: esportazione bloccata per evitare duplicazioni."
+            }
+            if (project.subtitles.isNotEmpty() && visualTracks.any { track ->
+                    track.clips.any { clip ->
+                        clip.speed != 1.0 && EditorSubtitleTimeline.overlapsClip(
+                            project.subtitles, clip.startMs, clip.durationMs
+                        )
+                    }
+                }) {
+                reasons += "I sottotitoli su clip con velocità variabile non sono ancora supportati."
+            }
+
+            val visualDuration = visualTracks.maxOfOrNull { it.durationMs } ?: 0L
             if (trackPlans.none { it.isVisual }) {
                 reasons += "Aggiungi almeno una traccia video o fotografica."
             }
