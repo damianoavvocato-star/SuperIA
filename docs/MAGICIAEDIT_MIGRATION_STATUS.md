@@ -113,3 +113,22 @@ Verifica aggiuntiva delle API Media3 1.11.1 consultate il 14 dicembre 2026:
 5. Confrontare lo stesso caso in preview e su un dispositivo Android fisico prima di modificare il planner o abilitare la funzione.
 
 Non è stata modificata la pipeline di produzione né rimosso alcun blocco del planner: la documentazione ufficiale conferma che un semplice collegamento dell'alpha non basta.
+
+## Prototipo isolato crossfade Media3 — 14 dicembre 2026
+
+Dopo la verifica delle API ufficiali è stato aggiunto un prototipo separato dalla pipeline di produzione:
+
+- `EditorCrossfadePrototypePlan` valida una timeline visuale continua composta da almeno due clip, con overlap esattamente uguali alla durata di transizione dichiarata.
+- Ogni clip viene rappresentata da una sequenza video indipendente; `EditedMediaItemSequence.Builder.addGap()` colloca la sequenza al timestamp della timeline.
+- Le sequenze sono ordinate dalla clip più recente alla più vecchia, seguendo l'esempio ufficiale in cui il primo input è l'overlay superiore.
+- I gap iniziali sono trattati come frame neri e ricevono alpha zero. Durante la dissolvenza, la clip entrante aumenta progressivamente l'alpha mentre quella uscente resta opaca sotto: è il blending source-over, che produce la miscela lineare senza applicare due alpha complementari.
+- Il prototipo accetta soltanto tracce video/immagine e non realizza dissolvenze audio.
+
+Riferimenti tecnici consultati:
+- `EditedMediaItemSequence.Builder.addGap()`: https://developer.android.com/reference/androidx/media3/transformer/EditedMediaItemSequence.Builder
+- `VideoCompositorSettings` e overlay per input/timestamp: https://developer.android.com/media/media3/transformer/videocompositorsettings
+- Esempio di allineamento con gap e alpha compositing nel repository Media3: https://github.com/androidx/media/issues/2376
+
+Sono stati aggiunti test unitari per alpha iniziale/intermedio/finale, trasparenza dei gap, overlap non corrispondenti, intervalli vuoti e transizioni entrata/uscita sovrapposte sulla stessa clip.
+
+**Stato di verifica:** il codice del prototipo è isolato e non è collegato all'export o alla preview di produzione. I test unitari automatici sono in esecuzione sul branch. Non è ancora stato eseguito un export di fixture MP4, né un'analisi dei frame risultanti, né un test su dispositivo. La regola di blocco del planner di produzione resta invariata; il crossfade non è ancora una funzione disponibile nell'editor.
