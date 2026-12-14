@@ -1,6 +1,6 @@
 # MagicIAedit → SuperIA: verifica di migrazione
 
-Aggiornato: 13 dicembre 2026  
+Aggiornato: 14 dicembre 2026  
 Branch di lavoro: `integration/magiciaedit-audit`  
 Sorgente esaminata: `damianoavvocato-star/editore-foto-video-ia`, branch `feature/magiciaedit-cloud-foundation`, commit `c76957b96e7558e65113937f0748af0cf0b6605b`.
 
@@ -22,7 +22,7 @@ La sorgente contiene 176 file. Il README descrive il progetto iniziale come prot
 | Transizioni | `backend/test_render_transitions.py` | Non integrate nell'export SuperIA | Renderer con crossfade/transition reale e test frame-by-frame |
 | Effetti/colore/overlay | `backend/test_render_effects.py`, renderer FFmpeg | Parziale: export Media3 con luminosità, contrasto, saturazione, temperatura e tinta; trasformazioni e opacità | Alte luci/ombre con shader dedicato, overlay temporizzati, livelli e verifica output reale |
 | Audio | `backend/media_audio.py`, `backend/test_render_audio.py` | Parziale: sequenze audio Media3 | Mix multitraccia, volumi, fade-in/out, trim, sincronizzazione e test audio |
-| Testo e sottotitoli | modelli/progetti e test overlay | Parziale: codec SRT/VTT e cue conservate nel progetto; nessun burn-in | Overlay temporizzati nell'export, stili/posizionamento, sincronizzazione e verifica MP4 |
+| Testo e sottotitoli | modelli/progetti e test overlay | Parziale: codec SRT/VTT, cue conservate nel progetto e burn-in Media3 implementato | Preview, stili/posizionamento configurabili, sincronizzazione con velocità variabile e verifica MP4 reale |
 | AI media | `lib/services/ai_processing_service.dart` | Non integrata come pipeline editor completa | Provider reali gratuiti, limiti, privacy/consenso, upload e risultati |
 | Export settings/formati | `lib/models/export_settings.dart`, pannello export | Parziale | Codec/contenitori supportati realmente e test su device |
 | Cloud/remote export | `remote_export_panel.dart`, backend/worker | Non portato come servizio render equivalente | Architettura hosting, storage, sicurezza, costi e policy gratuita |
@@ -34,13 +34,14 @@ La sorgente contiene 176 file. Il README descrive il progetto iniziale come prot
 - Anteprima Media3 e composizione/export multi-sequenza.
 - Velocità clip video/audio, keyframe di trasformazione e opacità nell'export.
 - Color grading base nell'export Media3: luminosità, contrasto, saturazione, temperatura e tinta. Le regolazioni alte luci/ombre restano bloccate dal planner.
-- Codec SRT/VTT, cue conservate nel progetto e gestione degli asset multimediali; i sottotitoli non sono ancora impressi nel video.
+- Codec SRT/VTT, cue conservate nel progetto e gestione degli asset multimediali.
+- Burn-in dei sottotitoli implementato nel percorso di export Media3: mapping tempo clip/timeline, cue sovrapposte su righe separate, testo bianco in grassetto con fondo scuro e ancoraggio nella parte inferiore. Helper e test unitari dedicati coprono mapping, intervalli, cue vuote e overflow. Il rendering MP4 reale e la preview non sono ancora verificati.
 - Test unitari per planner, timeline, keyframe, preflight e conversione matematica dei controlli colore.
 
 ## Blocchi che impediscono di dichiarare completata la migrazione
 
 1. Il planner Media3 rifiuta ancora le transizioni: i progressi di transizione nella timeline sono soltanto istruzioni matematiche, non un effetto renderizzato.
-2. Il planner accetta soltanto il sottoinsieme di color grading base descritto sopra; alte luci/ombre e testo sono ancora esclusi dall'export. Il burn-in dei sottotitoli e il mix audio completo con automazioni di volume non sono ancora dimostrati.
+2. Il planner accetta soltanto il sottoinsieme di color grading base descritto sopra; alte luci/ombre restano escluse dall'export. Il burn-in sottotitoli è implementato ma non ancora verificato su MP4 reale; occorre anche controllare il comportamento con più tracce video e velocità variabile. Il mix audio completo con automazioni di volume non è ancora dimostrato.
 3. La preview non equivale all'export e necessita di test su dispositivi Android reali.
 4. Le funzioni AI dell'editor non sono ancora collegate a una pipeline di elaborazione completa e gratuita.
 5. Il backend FFmpeg della sorgente non può essere trasferito automaticamente al runtime Cloudflare di SuperIA; occorre una scelta architetturale separata, verificando hosting, costi, sicurezza e licenze.
@@ -58,3 +59,8 @@ La migrazione è dichiarabile al 100% soltanto quando ogni riga della matrice è
 ## CI del commit verificato
 
 Sul commit `04cfe87dfe5113b0213af78975cac87eafc0913f` risultano completati con esito positivo: Android unit tests, Android fast checks, Android validation senza APK, backend tests e Cloudflare API runtime tests. Il workflow APK è stato saltato intenzionalmente: non è stato generato alcun APK. I test automatici non sostituiscono ancora il collaudo di rendering con file video reali e su dispositivo Android.
+
+
+## Aggiornamento CI del 14 dicembre 2026
+
+Sul commit `29918520f6fea19922d60da60ba44e4045c47f33`, Android fast checks (unit test), validazione Android senza APK, backend tests e Cloudflare API runtime tests sono terminati con esito positivo. Un workflow Android separato è fallito durante il download delle dipendenze da Maven Central con HTTP 429 (Too Many Requests), prima della compilazione dei sorgenti; il job è stato riavviato per ripetere il controllo. Il workflow APK firmato è stato saltato intenzionalmente. Nessun APK è stato generato e non è stata eseguita alcuna modifica a `main`.
