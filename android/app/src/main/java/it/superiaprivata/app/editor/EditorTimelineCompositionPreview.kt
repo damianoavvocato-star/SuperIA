@@ -182,8 +182,15 @@ internal fun buildMedia3Composition(
         return EditedMediaItem.Builder(mediaBuilder.build())
             .setDurationUs(Math.multiplyExact(clip.durationMs, 1_000L))
             .apply {
-                if (audioOnly) setRemoveVideo(true) else setRemoveAudio(true)
-                if (clip.kind == EditorMediaKind.IMAGE) setFrameRate(project.fps)
+                if (audioOnly) {
+                    setRemoveVideo(true)
+                } else {
+                    setRemoveAudio(true)
+                    if (clip.kind == EditorMediaKind.IMAGE) setFrameRate(project.fps)
+                    buildClipVideoEffects(
+                        clip, project.width, project.height, project.subtitles
+                    )?.let(::setEffects)
+                }
             }
             .build()
     }
