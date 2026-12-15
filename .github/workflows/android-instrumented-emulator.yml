@@ -55,19 +55,15 @@ jobs:
             set +e
             mkdir -p app/build/diagnostics
             adb logcat -c
-            capture_diagnostics() {
-              test_exit=$?
-              mkdir -p app/build/diagnostics
-              adb logcat -d -v threadtime > app/build/diagnostics/emulator-logcat.txt 2>&1
-              adb shell dumpsys activity processes > app/build/diagnostics/activity-processes.txt 2>&1
-              adb shell dumpsys meminfo > app/build/diagnostics/emulator-meminfo.txt 2>&1
-              adb shell ls -ld /sdcard/Android/media/it.superiaprivata.app /sdcard/Android/media/it.superiaprivata.app/additional_test_output > app/build/diagnostics/test-output-permissions.txt 2>&1
-              exit "$test_exit"
-            }
-            trap capture_diagnostics EXIT
             gradle --no-daemon connectedDebugAndroidTest
-            exit $?
-            
+            test_exit=$?
+            mkdir -p app/build/diagnostics
+            adb logcat -d -v threadtime > app/build/diagnostics/emulator-logcat.txt 2>&1
+            adb shell dumpsys activity processes > app/build/diagnostics/activity-processes.txt 2>&1
+            adb shell dumpsys meminfo > app/build/diagnostics/emulator-meminfo.txt 2>&1
+            adb shell ls -ld /sdcard/Android/media/it.superiaprivata.app /sdcard/Android/media/it.superiaprivata.app/additional_test_output > app/build/diagnostics/test-output-permissions.txt 2>&1
+            exit "$test_exit"
+
       - name: Upload instrumentation reports and crash diagnostics
         if: always()
         uses: actions/upload-artifact@v4
