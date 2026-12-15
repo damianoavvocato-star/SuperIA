@@ -55,3 +55,15 @@ Nessun APK viene assemblato da questo workflow. La PR #1 resta draft e non unita
 La prima esecuzione del workflow emulator `49393572165` è fallita prima dell'avvio dei test: il runner Linux non disponeva di accelerazione hardware/KVM e l'emulatore Android terminava con `Software CPU emulation (-accel off) is not supported`. Non è un errore del test crossfade e nessun test strumentale è stato eseguito.
 
 Nel commit `9e1913fdc21539a310e698b8d610827915375eb0` il workflow è stato corretto impostando `ANDROID_I_WANT_MY_TCG=yes`, opzione prevista dall'emulatore per consentire la traduzione software TCG sui runner senza accelerazione hardware. La nuova esecuzione non risulta ancora disponibile nei run associati al commit al momento dell'aggiornamento: verificare che parta e completarla prima di considerare superato il test.
+
+## Seconda diagnosi emulatore CI — 15 dicembre 2026
+
+La run emulator `49557760019` è terminata con `failure`. I log ora sono disponibili e mostrano che:
+- l'emulatore API 35 ha completato il boot (proprietà `sys.boot_completed=1`);
+- prima dell'esecuzione di `connectedDebugAndroidTest`, l'action ha tentato di disattivare le animazioni con comandi `adb shell settings put global ...`;
+- il comando relativo alle impostazioni ha restituito `Broken pipe (32)` e ADB è terminato con exit code 224;
+- il comando Gradle dei test non risulta avviato e non sono stati generati report/artifact.
+
+Quindi questa run **non ha eseguito né superato né bocciato il test crossfade**: è fallito il setup post-boot dell'emulatore. Nel commit `28e8af4d82785dddb6f872d8d01659b0856d86cc` è stato impostato `disable-animations: false` per evitare i comandi ADB di modifica delle animazioni. La prossima run deve confermare che il runner arrivi effettivamente a `connectedDebugAndroidTest` e produca i report.
+
+Nessun APK generato; PR #1 ancora draft/non unita; `main` invariato; repository sorgente MagicIAedit conservato.
