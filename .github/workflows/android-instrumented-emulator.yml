@@ -53,8 +53,12 @@ jobs:
           working-directory: android
           script: |
             set +e
-            DIAG_DIR="$PWD/app/build/diagnostics"
+            # Use pwd instead of the PWD environment variable: the runner's
+            # per-command shell may not export PWD into this script.
+            WORK_DIR="$(pwd)"
+            DIAG_DIR="$WORK_DIR/app/build/diagnostics"
             mkdir -p "$DIAG_DIR"
+            printf 'working_directory=%s\n' "$WORK_DIR" > "$DIAG_DIR/runner-context.txt"
             adb logcat -c
             # Stream logcat while instrumentation runs so a runner crash cannot
             # prevent the emulator output from being preserved.
