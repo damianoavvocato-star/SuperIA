@@ -53,7 +53,7 @@ jobs:
           working-directory: android
           script: |
             set +e
-            DIAG_DIR="$GITHUB_WORKSPACE/android/app/build/diagnostics"
+            DIAG_DIR="$PWD/app/build/diagnostics"
             mkdir -p "$DIAG_DIR"
             adb logcat -c
             # Stream logcat while instrumentation runs so a runner crash cannot
