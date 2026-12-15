@@ -48,3 +48,10 @@ Il test `EditorCrossfadePrototypeInstrumentedTest` compila, ma questi workflow n
 È stato aggiunto il workflow `.github/workflows/android-instrumented-emulator.yml` sul branch di migrazione (commit `e97c151369b72ac4ec581ed59577ead9a8c984b8`). Il workflow avvia un emulatore Android API 35 ed esegue `connectedDebugAndroidTest`, caricando i report anche in caso di fallimento. **Il suo esito deve ancora essere verificato**; non dichiarare il crossfade superato finché non termina con successo e i report confermano il test specifico.
 
 Nessun APK viene assemblato da questo workflow. La PR #1 resta draft e non unita; `main` non è stato modificato e il repository sorgente MagicIAedit resta conservato.
+
+
+## Diagnostica emulatore CI — 15 dicembre 2026
+
+La prima esecuzione del workflow emulator `49393572165` è fallita prima dell'avvio dei test: il runner Linux non disponeva di accelerazione hardware/KVM e l'emulatore Android terminava con `Software CPU emulation (-accel off) is not supported`. Non è un errore del test crossfade e nessun test strumentale è stato eseguito.
+
+Nel commit `9e1913fdc21539a310e698b8d610827915375eb0` il workflow è stato corretto impostando `ANDROID_I_WANT_MY_TCG=yes`, opzione prevista dall'emulatore per consentire la traduzione software TCG sui runner senza accelerazione hardware. La nuova esecuzione non risulta ancora disponibile nei run associati al commit al momento dell'aggiornamento: verificare che parta e completarla prima di considerare superato il test.
