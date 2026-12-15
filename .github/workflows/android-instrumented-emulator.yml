@@ -23,6 +23,9 @@ concurrency:
 jobs:
   instrumentation:
     runs-on: ubuntu-latest
+    env:
+      # GitHub-hosted Linux runners may lack KVM; explicitly allow emulator TCG.
+      ANDROID_I_WANT_MY_TCG: "yes"
     timeout-minutes: 60
     steps:
       - name: Checkout
