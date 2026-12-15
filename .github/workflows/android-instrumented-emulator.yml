@@ -49,13 +49,13 @@ jobs:
           target: default
           arch: x86_64
           profile: pixel_2
-          disable-animations: false
+          disable-animations: true
           working-directory: android
           # Keep the entire sequence in one nested shell: the runner invokes
           # each physical script line separately, so variables would otherwise
           # be lost between lines.
           script: |
-            bash -c 'set +e; WORK_DIR="$(pwd)"; DIAG_DIR="$WORK_DIR/app/build/diagnostics"; mkdir -p "$DIAG_DIR" || exit $?; printf "working_directory=%s\\n" "$WORK_DIR" > "$DIAG_DIR/runner-context.txt"; adb logcat -c; adb logcat -v threadtime > "$DIAG_DIR/emulator-logcat.txt" 2>&1 & LOGCAT_PID=$!; gradle --no-daemon connectedDebugAndroidTest; test_exit=$?; kill "$LOGCAT_PID" 2>/dev/null; wait "$LOGCAT_PID" 2>/dev/null; adb shell dumpsys activity processes > "$DIAG_DIR/activity-processes.txt" 2>&1; adb shell dumpsys meminfo > "$DIAG_DIR/emulator-meminfo.txt" 2>&1; adb shell ls -ld /sdcard/Android/media/it.superiaprivata.app /sdcard/Android/media/it.superiaprivata.app/additional_test_output > "$DIAG_DIR/test-output-permissions.txt" 2>&1; exit "$test_exit"'
+            bash -c 'set +e; WORK_DIR="$(pwd)"; DIAG_DIR="$WORK_DIR/app/build/diagnostics"; mkdir -p "$DIAG_DIR" || exit $?; printf "working_directory=%s\\n" "$WORK_DIR" > "$DIAG_DIR/runner-context.txt"; adb logcat -c; adb logcat -v threadtime > "$DIAG_DIR/emulator-logcat.txt" 2>&1 & LOGCAT_PID=$!; gradle --no-daemon connectedDebugAndroidTest; test_exit=$?; kill "$LOGCAT_PID" 2>/dev/null; wait "$LOGCAT_PID" 2>/dev/null; adb shell dumpsys activity processes > "$DIAG_DIR/activity-processes.txt" 2>&1; adb shell dumpsys activity lastanr > "$DIAG_DIR/last-anr.txt" 2>&1; adb shell dumpsys cpuinfo > "$DIAG_DIR/emulator-cpuinfo.txt" 2>&1; adb shell dumpsys meminfo > "$DIAG_DIR/emulator-meminfo.txt" 2>&1; adb shell dumpsys meminfo it.superiaprivata.app > "$DIAG_DIR/superia-meminfo.txt" 2>&1; adb shell ps -A -T > "$DIAG_DIR/process-threads.txt" 2>&1; adb shell ls -ld /sdcard/Android/media/it.superiaprivata.app /sdcard/Android/media/it.superiaprivata.app/additional_test_output > "$DIAG_DIR/test-output-permissions.txt" 2>&1; exit "$test_exit"'
 
       - name: Upload instrumentation reports and crash diagnostics
         if: always()
