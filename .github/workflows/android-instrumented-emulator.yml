@@ -53,15 +53,20 @@ jobs:
           working-directory: android
           script: |
             set +e
-            mkdir -p app/build/diagnostics
+            DIAG_DIR="$GITHUB_WORKSPACE/android/app/build/diagnostics"
+            mkdir -p "$DIAG_DIR"
             adb logcat -c
+            # Stream logcat while instrumentation runs so a runner crash cannot
+            # prevent the emulator output from being preserved.
+            adb logcat -v threadtime > "$DIAG_DIR/emulator-logcat.txt" 2>&1 &
+            LOGCAT_PID=$!
             gradle --no-daemon connectedDebugAndroidTest
             test_exit=$?
-            mkdir -p app/build/diagnostics
-            adb logcat -d -v threadtime > app/build/diagnostics/emulator-logcat.txt 2>&1
-            adb shell dumpsys activity processes > app/build/diagnostics/activity-processes.txt 2>&1
-            adb shell dumpsys meminfo > app/build/diagnostics/emulator-meminfo.txt 2>&1
-            adb shell ls -ld /sdcard/Android/media/it.superiaprivata.app /sdcard/Android/media/it.superiaprivata.app/additional_test_output > app/build/diagnostics/test-output-permissions.txt 2>&1
+            kill "$LOGCAT_PID" 2>/dev/null
+            wait "$LOGCAT_PID" 2>/dev/null
+            adb shell dumpsys activity processes > "$DIAG_DIR/activity-processes.txt" 2>&1
+            adb shell dumpsys meminfo > "$DIAG_DIR/emulator-meminfo.txt" 2>&1
+            adb shell ls -ld /sdcard/Android/media/it.superiaprivata.app /sdcard/Android/media/it.superiaprivata.app/additional_test_output > "$DIAG_DIR/test-output-permissions.txt" 2>&1
             exit "$test_exit"
 
       - name: Upload instrumentation reports and crash diagnostics
