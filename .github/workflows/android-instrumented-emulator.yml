@@ -1,11 +1,6 @@
 name: SuperIA Android instrumentation (emulator)
 
 on:
-  push:
-    branches: [integration/magiciaedit-audit]
-    paths:
-      - "android/**"
-      - ".github/workflows/android-instrumented-emulator.yml"
   pull_request:
     branches: [main]
     paths:
@@ -18,7 +13,8 @@ permissions:
 
 concurrency:
   group: superia-android-instrumentation
-  cancel-in-progress: true
+  # Let the current emulator finish; newer PR revisions wait in the queue.
+  cancel-in-progress: false
 
 jobs:
   instrumentation:
