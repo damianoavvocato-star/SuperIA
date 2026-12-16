@@ -22,7 +22,9 @@ concurrency:
 
 jobs:
   android-validation:
-    runs-on: ubuntu-latest
+    # Keep Android dependency resolution on the same stable runner image
+    # used by the emulator instrumentation workflow.
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - name: Checkout
