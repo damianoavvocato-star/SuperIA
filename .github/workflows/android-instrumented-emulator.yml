@@ -47,10 +47,13 @@ jobs:
       - name: Run Android instrumentation tests on emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          # API 34 is used as a fallback to isolate the repeated API 35
+          # system-service startup stalls seen before instrumentation begins.
+          api-level: 34
           target: default
           arch: x86_64
           profile: pixel_2
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -wipe-data -memory 4096 -cores 4
           disable-animations: true
           working-directory: android
           # Keep the entire sequence in one nested shell: the runner invokes
