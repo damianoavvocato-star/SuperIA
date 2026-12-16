@@ -22,7 +22,9 @@ concurrency:
 
 jobs:
   instrumentation:
-    runs-on: ubuntu-latest
+    # Pin a stable hosted image: ubuntu-latest moved to 26.04, where the
+    # nested TCG emulator showed severe CPU pressure and system-wide ANRs.
+    runs-on: ubuntu-24.04
     env:
       # GitHub-hosted Linux runners may lack KVM; explicitly allow emulator TCG.
       ANDROID_I_WANT_MY_TCG: "yes"
