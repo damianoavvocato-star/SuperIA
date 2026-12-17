@@ -178,24 +178,27 @@ class EditorCrossfadePrototypeInstrumentedTest {
     ) {
         val completed = CountDownLatch(1)
         val failure = AtomicReference<ExportException?>()
-        val transformer = Transformer.Builder(context)
-            .addListener(object : Transformer.Listener {
-                override fun onCompleted(composition: Composition, exportResult: ExportResult) {
-                    completed.countDown()
-                }
+        // Media3 Transformer is bound to the application looper. Build and
+        // start it on the main thread; the instrumentation thread only waits.
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val transformer = Transformer.Builder(context)
+                .addListener(object : Transformer.Listener {
+                    override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                        completed.countDown()
+                    }
 
-                override fun onError(
-                    composition: Composition,
-                    exportResult: ExportResult,
-                    exportException: ExportException
-                ) {
-                    failure.set(exportException)
-                    completed.countDown()
-                }
-            })
-            .build()
-
-        transformer.start(composition, output.absolutePath)
+                    override fun onError(
+                        composition: Composition,
+                        exportResult: ExportResult,
+                        exportException: ExportException
+                    ) {
+                        failure.set(exportException)
+                        completed.countDown()
+                    }
+                })
+                .build()
+            transformer.start(composition, output.absolutePath)
+        }
         assertTrue("Timeout durante l'export Media3.", completed.await(180, TimeUnit.SECONDS))
         failure.get()?.let { throw AssertionError("Export Media3 fallito.", it) }
     }
