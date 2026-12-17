@@ -30,7 +30,7 @@ class ChatDocxImageExportInstrumentedTest {
                 if (entry.name == "word/document.xml") xml = zip.readBytes().toString(Charsets.UTF_8)
             }
         }
-        val imagePosition = xml.indexOf("r:embed=\\\"rIdImage1\\\"")
+        val imagePosition = xml.indexOf("r:embed=\"rIdImage1\"")
         val followingTextPosition = xml.indexOf("Dopo la foto")
         assertTrue(imagePosition >= 0)
         assertTrue(followingTextPosition > imagePosition)
