@@ -82,6 +82,6 @@ run_instrumentation() {
 
 run_instrumentation process-restart-write -e class it.superiaprivata.app.chat.ProcessRestartRecoveryInstrumentedTest#writePendingStateForProcessRestart || exit 1
 adb shell am force-stop it.superiaprivata.app
-run_instrumentation process-restart-verify -e class it.superiaprivata.app.chat.ProcessRestartRecoveryInstrumentedTest#verifyPendingStateAfterProcessRestart || exit 1
+run_instrumentation process-restart-verify -e phase process-restart-verify -e class it.superiaprivata.app.chat.ProcessRestartRecoveryInstrumentedTest#verifyPendingStateAfterProcessRestart || exit 1
 run_instrumentation full-suite || exit 1
 echo "All instrumentation phases passed."
