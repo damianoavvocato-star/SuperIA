@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
@@ -181,7 +182,10 @@ class EditorCrossfadePrototypeInstrumentedTest {
         // Media3 Transformer is bound to the application looper. Build and
         // start it on the main thread; the instrumentation thread only waits.
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            // Force broadly supported AVC for deterministic emulator decoding;
+            // the emulator's HEVC decoder fails on the generated fixture MP4s.
             val transformer = Transformer.Builder(context)
+                .setVideoMimeType(MimeTypes.VIDEO_H264)
                 .addListener(object : Transformer.Listener {
                     override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                         completed.countDown()
