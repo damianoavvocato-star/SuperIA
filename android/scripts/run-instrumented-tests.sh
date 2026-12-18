@@ -70,7 +70,7 @@ run_instrumentation() {
   shift
   local output="$DIAG_DIR/instrumentation-$label.txt"
   set +e
-  adb shell am instrument -w "$@" "$TEST_RUNNER" 2>&1 | tee "$output"
+  timeout 1200s adb shell am instrument -w "$@" "$TEST_RUNNER" 2>&1 | tee "$output"
   local result=${PIPESTATUS[0]}
   set -e
   if [[ "$result" -ne 0 ]] || grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED' "$output" || ! grep -Eq 'OK \([0-9]+ tests?\)' "$output"; then
@@ -83,5 +83,6 @@ run_instrumentation() {
 run_instrumentation process-restart-write -e class it.superiaprivata.app.chat.ProcessRestartRecoveryInstrumentedTest#writePendingStateForProcessRestart || exit 1
 adb shell am force-stop it.superiaprivata.app
 run_instrumentation process-restart-verify -e phase process-restart-verify -e class it.superiaprivata.app.chat.ProcessRestartRecoveryInstrumentedTest#verifyPendingStateAfterProcessRestart || exit 1
-run_instrumentation full-suite || exit 1
+run_instrumentation crossfade-prototype -e class it.superiaprivata.app.editor.EditorCrossfadePrototypeInstrumentedTest || exit 1
+run_instrumentation full-suite -e notClass it.superiaprivata.app.editor.EditorCrossfadePrototypeInstrumentedTest || exit 1
 echo "All instrumentation phases passed."
