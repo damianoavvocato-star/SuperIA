@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       ANDROID_I_WANT_MY_TCG: "yes"
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - name: Checkout
         uses: actions/checkout@v4
