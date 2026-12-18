@@ -177,12 +177,14 @@ class EditorCrossfadePrototypeInstrumentedTest {
         var submittedFrames = 0
         var inputEnded = false
         var outputEnded = false
+        var lastProgressNanos = System.nanoTime()
+        val encoderStartedNanos = lastProgressNanos
         try {
             codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             codec.start()
             while (!outputEnded) {
                 if (submittedFrames < frameCount) {
-                    val inputIndex = codec.dequeueInputBuffer(10_000)
+                    val inputIndex = codec.dequeueInputBuffer(100_000)
                     if (inputIndex >= 0) {
                         val image = requireNotNull(codec.getInputImage(inputIndex)) {
                             "L'encoder AVC non ha esposto un input Image YUV."
@@ -195,9 +197,10 @@ class EditorCrossfadePrototypeInstrumentedTest {
                         val presentationTimeUs = submittedFrames * 1_000_000L / frameRate
                         codec.queueInputBuffer(inputIndex, 0, 0, presentationTimeUs, 0)
                         submittedFrames++
+                        lastProgressNanos = System.nanoTime()
                     }
                 } else if (!inputEnded) {
-                    val inputIndex = codec.dequeueInputBuffer(10_000)
+                    val inputIndex = codec.dequeueInputBuffer(100_000)
                     if (inputIndex >= 0) {
                         codec.queueInputBuffer(
                             inputIndex, 0, 0,
@@ -205,16 +208,18 @@ class EditorCrossfadePrototypeInstrumentedTest {
                             MediaCodec.BUFFER_FLAG_END_OF_STREAM
                         )
                         inputEnded = true
+                        lastProgressNanos = System.nanoTime()
                     }
                 }
 
-                val outputIndex = codec.dequeueOutputBuffer(bufferInfo, 10_000)
+                val outputIndex = codec.dequeueOutputBuffer(bufferInfo, 100_000)
                 when {
                     outputIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                         check(!muxerStarted) { "L'encoder ha cambiato formato più di una volta." }
                         muxerTrack = muxer.addTrack(codec.outputFormat)
                         muxer.start()
                         muxerStarted = true
+                        lastProgressNanos = System.nanoTime()
                     }
                     outputIndex >= 0 -> {
                         val encoded = codec.getOutputBuffer(outputIndex)
@@ -228,7 +233,15 @@ class EditorCrossfadePrototypeInstrumentedTest {
                         }
                         outputEnded = bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
                         codec.releaseOutputBuffer(outputIndex, false)
+                        lastProgressNanos = System.nanoTime()
                     }
+                }
+                val now = System.nanoTime()
+                check(now - lastProgressNanos < TimeUnit.SECONDS.toNanos(30)) {
+                    "Encoder H.264 senza avanzamento per 30s: frame inviati=$submittedFrames/$frameCount, inputEnded=$inputEnded, outputEnded=$outputEnded, muxerStarted=$muxerStarted."
+                }
+                check(now - encoderStartedNanos < TimeUnit.SECONDS.toNanos(90)) {
+                    "Timeout totale encoder H.264 dopo 90s: frame inviati=$submittedFrames/$frameCount, inputEnded=$inputEnded, outputEnded=$outputEnded, muxerStarted=$muxerStarted."
                 }
             }
             check(submittedFrames == frameCount && muxerStarted) {
