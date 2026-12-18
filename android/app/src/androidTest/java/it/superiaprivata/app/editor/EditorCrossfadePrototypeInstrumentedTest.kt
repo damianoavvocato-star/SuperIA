@@ -1,7 +1,10 @@
 package it.superiaprivata.app.editor
 
-import android.graphics.Bitmap
+import android.media.MediaCodec
+import android.media.MediaCodecInfo
+import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
+import android.media.MediaMuxer
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -25,9 +28,10 @@ import java.util.concurrent.atomic.AtomicReference
 /**
  * End-to-end Media3 test with two distinct MP4 source files.
  *
- * The source MP4s are generated from solid-color PNG fixtures, then reopened
- * as video MediaItems and passed through the isolated crossfade composition.
- * This exercises MP4 decoding, timeline overlap, compositing and MP4 encoding.
+ * The source MP4s are encoded as H.264 moving-image fixtures using Android's
+ * hardware/software video encoder, then reopened as video MediaItems. Each
+ * clip has a moving bright bar over a colored background, so the test checks
+ * source motion as well as timeline overlap, compositing and MP4 encoding.
  */
 @RunWith(AndroidJUnit4::class)
 @OptIn(UnstableApi::class)
@@ -39,25 +43,27 @@ class EditorCrossfadePrototypeInstrumentedTest {
         val directory = File(context.cacheDir, "crossfade-mp4-fixture").apply {
             check(exists() || mkdirs()) { "Impossibile creare la cartella fixture." }
         }
-        val redPng = File(directory, "outgoing-red.png")
-        val bluePng = File(directory, "incoming-blue.png")
         val outgoingMp4 = File(directory, "outgoing-red.mp4")
         val incomingMp4 = File(directory, "incoming-blue.mp4")
         val output = File(directory, "crossfade-output.mp4")
-        listOf(redPng, bluePng, outgoingMp4, incomingMp4, output).forEach(File::delete)
+        listOf(outgoingMp4, incomingMp4, output).forEach(File::delete)
 
         try {
-            writeSolidPng(redPng, 0xFFFF0000.toInt())
-            writeSolidPng(bluePng, 0xFF0000FF.toInt())
-
-            // First create two independent MP4 files; the crossfade test below
-            // consumes these MP4s, not image MediaItems.
-            exportAndWait(context, singleImageComposition(redPng), outgoingMp4)
-            exportAndWait(context, singleImageComposition(bluePng), incomingMp4)
+            // Encode two distinct, moving H.264 video sources (not still-image MP4s).
+            encodeMovingMp4(outgoingMp4, baseRgb = intArrayOf(220, 20, 20), barRgb = intArrayOf(235, 235, 235))
+            encodeMovingMp4(incomingMp4, baseRgb = intArrayOf(20, 20, 220), barRgb = intArrayOf(20, 235, 235))
             assertTrue("Il primo MP4 fixture deve essere valido.", outgoingMp4.isFile && outgoingMp4.length() > 0L)
             assertTrue("Il secondo MP4 fixture deve essere valido.", incomingMp4.isFile && incomingMp4.length() > 0L)
             assertTrue("La durata del primo MP4 deve essere circa due secondi.", readDurationMs(outgoingMp4) in 1_800L..2_200L)
             assertTrue("La durata del secondo MP4 deve essere circa due secondi.", readDurationMs(incomingMp4) in 1_800L..2_200L)
+            assertTrue(
+                "Il primo sorgente deve mostrare movimento reale tra i fotogrammi.",
+                colorDistance(readPixel(outgoingMp4, 200_000L, 18, 45), readPixel(outgoingMp4, 1_200_000L, 18, 45)) > 80
+            )
+            assertTrue(
+                "Il secondo sorgente deve mostrare movimento reale tra i fotogrammi.",
+                colorDistance(readPixel(incomingMp4, 200_000L, 18, 45), readPixel(incomingMp4, 1_200_000L, 18, 45)) > 80
+            )
 
             val clips = listOf(
                 EditorClip(
@@ -101,26 +107,12 @@ class EditorCrossfadePrototypeInstrumentedTest {
             )
             assertTrue("Dopo la dissolvenza deve prevalere il blu: $after", after.blue > 150 && after.red < 90)
         } finally {
-            listOf(redPng, bluePng, outgoingMp4, incomingMp4, output).forEach(File::delete)
+            listOf(outgoingMp4, incomingMp4, output).forEach(File::delete)
             directory.delete()
         }
     }
 
     private data class Rgb(val red: Int, val green: Int, val blue: Int)
-
-    private fun singleImageComposition(file: File): Composition {
-        val image = MediaItem.Builder()
-            .setUri(file.toURI().toString())
-            .setImageDurationMs(2_000L)
-            .build()
-        val edited = EditedMediaItem.Builder(image)
-            .setFrameRate(30)
-            .build()
-        val sequence = EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_VIDEO))
-            .addItem(edited)
-            .build()
-        return Composition.Builder(listOf(sequence)).build()
-    }
 
     private fun videoItem(file: File): EditedMediaItem =
         EditedMediaItem.Builder(MediaItem.fromUri(file.toURI().toString())).build()
@@ -134,6 +126,163 @@ class EditorCrossfadePrototypeInstrumentedTest {
             ).toLong()
         } finally {
             retriever.release()
+        }
+    }
+
+    private fun readPixel(file: File, timeUs: Long, x: Int, y: Int): Rgb {
+        val retriever = MediaMetadataRetriever()
+        val frame = try {
+            retriever.setDataSource(file.absolutePath)
+            retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST)
+        } finally {
+            retriever.release()
+        }
+        requireNotNull(frame) { "Impossibile leggere il frame a $timeUs microsecondi." }
+        return try {
+            val pixel = frame.getPixel(x.coerceIn(0, frame.width - 1), y.coerceIn(0, frame.height - 1))
+            Rgb(
+                android.graphics.Color.red(pixel),
+                android.graphics.Color.green(pixel),
+                android.graphics.Color.blue(pixel)
+            )
+        } finally {
+            frame.recycle()
+        }
+    }
+
+    private fun colorDistance(a: Rgb, b: Rgb): Int =
+        kotlin.math.abs(a.red - b.red) + kotlin.math.abs(a.green - b.green) + kotlin.math.abs(a.blue - b.blue)
+
+    /**
+     * Encodes a two-second 30fps AVC video. A bright 18px bar moves horizontally
+     * across a solid background, producing genuinely changing decoded frames.
+     */
+    private fun encodeMovingMp4(file: File, baseRgb: IntArray, barRgb: IntArray) {
+        val width = 160
+        val height = 90
+        val frameRate = 30
+        val frameCount = 60
+        val format = MediaFormat.createVideoFormat(MimeTypes.VIDEO_H264, width, height).apply {
+            setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
+            setInteger(MediaFormat.KEY_BIT_RATE, 500_000)
+            setInteger(MediaFormat.KEY_FRAME_RATE, frameRate)
+            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+        }
+        val codec = MediaCodec.createEncoderByType(MimeTypes.VIDEO_H264)
+        val muxer = MediaMuxer(file.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        var muxerStarted = false
+        var muxerTrack = -1
+        val bufferInfo = MediaCodec.BufferInfo()
+        var submittedFrames = 0
+        var inputEnded = false
+        var outputEnded = false
+        try {
+            codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            codec.start()
+            while (!outputEnded) {
+                if (submittedFrames < frameCount) {
+                    val inputIndex = codec.dequeueInputBuffer(10_000)
+                    if (inputIndex >= 0) {
+                        val image = requireNotNull(codec.getInputImage(inputIndex)) {
+                            "L'encoder AVC non ha esposto un input Image YUV."
+                        }
+                        try {
+                            fillMovingFrame(image, submittedFrames, baseRgb, barRgb)
+                        } finally {
+                            image.close()
+                        }
+                        val presentationTimeUs = submittedFrames * 1_000_000L / frameRate
+                        codec.queueInputBuffer(inputIndex, 0, 0, presentationTimeUs, 0)
+                        submittedFrames++
+                    }
+                } else if (!inputEnded) {
+                    val inputIndex = codec.dequeueInputBuffer(10_000)
+                    if (inputIndex >= 0) {
+                        codec.queueInputBuffer(
+                            inputIndex, 0, 0,
+                            frameCount * 1_000_000L / frameRate,
+                            MediaCodec.BUFFER_FLAG_END_OF_STREAM
+                        )
+                        inputEnded = true
+                    }
+                }
+
+                val outputIndex = codec.dequeueOutputBuffer(bufferInfo, 10_000)
+                when {
+                    outputIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                        check(!muxerStarted) { "L'encoder ha cambiato formato più di una volta." }
+                        muxerTrack = muxer.addTrack(codec.outputFormat)
+                        muxer.start()
+                        muxerStarted = true
+                    }
+                    outputIndex >= 0 -> {
+                        val encoded = codec.getOutputBuffer(outputIndex)
+                        if (bufferInfo.size > 0) {
+                            check(muxerStarted && encoded != null) {
+                                "Il muxer non è pronto a ricevere i fotogrammi AVC."
+                            }
+                            encoded.position(bufferInfo.offset)
+                            encoded.limit(bufferInfo.offset + bufferInfo.size)
+                            muxer.writeSampleData(muxerTrack, encoded, bufferInfo)
+                        }
+                        outputEnded = bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
+                        codec.releaseOutputBuffer(outputIndex, false)
+                    }
+                }
+            }
+            check(submittedFrames == frameCount && muxerStarted) {
+                "L'encoder non ha prodotto tutti i fotogrammi del video fixture."
+            }
+        } finally {
+            runCatching { codec.stop() }
+            codec.release()
+            if (muxerStarted) runCatching { muxer.stop() }
+            muxer.release()
+        }
+    }
+
+    private fun fillMovingFrame(
+        image: android.media.Image,
+        frameIndex: Int,
+        baseRgb: IntArray,
+        barRgb: IntArray
+    ) {
+        val width = image.width
+        val height = image.height
+        val barStart = (frameIndex * 2) % (width - 18)
+        val planes = image.planes
+        val yPlane = planes[0]
+        val uPlane = planes[1]
+        val vPlane = planes[2]
+
+        fun rgbAt(x: Int, y: Int): IntArray =
+            if (x in barStart until (barStart + 18)) barRgb else baseRgb
+
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                val rgb = rgbAt(x, y)
+                val luma = (((66 * rgb[0] + 129 * rgb[1] + 25 * rgb[2] + 128) shr 8) + 16).coerceIn(0, 255)
+                val index = y * yPlane.rowStride + x * yPlane.pixelStride
+                yPlane.buffer.put(index, luma.toByte())
+            }
+        }
+        for (y in 0 until height step 2) {
+            for (x in 0 until width step 2) {
+                val samples = listOf(
+                    rgbAt(x, y), rgbAt((x + 1).coerceAtMost(width - 1), y),
+                    rgbAt(x, (y + 1).coerceAtMost(height - 1)),
+                    rgbAt((x + 1).coerceAtMost(width - 1), (y + 1).coerceAtMost(height - 1))
+                )
+                val red = samples.sumOf { it[0] } / samples.size
+                val green = samples.sumOf { it[1] } / samples.size
+                val blue = samples.sumOf { it[2] } / samples.size
+                val u = (((-38 * red - 74 * green + 112 * blue + 128) shr 8) + 128).coerceIn(0, 255)
+                val v = (((112 * red - 94 * green - 18 * blue + 128) shr 8) + 128).coerceIn(0, 255)
+                val chromaX = x / 2
+                val chromaY = y / 2
+                uPlane.buffer.put(chromaY * uPlane.rowStride + chromaX * uPlane.pixelStride, u.toByte())
+                vPlane.buffer.put(chromaY * vPlane.rowStride + chromaX * vPlane.pixelStride, v.toByte())
+            }
         }
     }
 
