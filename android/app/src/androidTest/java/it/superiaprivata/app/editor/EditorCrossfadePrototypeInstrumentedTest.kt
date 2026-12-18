@@ -1,5 +1,6 @@
 package it.superiaprivata.app.editor
 
+import android.graphics.Bitmap
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
