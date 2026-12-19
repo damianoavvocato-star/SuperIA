@@ -29,6 +29,18 @@ data class ChatWorkspace(
 }
 
 /**
+ * Creates a compact title from the first user message, without changing titles later.
+ */
+internal fun generatedChatTitle(message: String): String {
+    val normalized = message.replace(Regex("\\s+"), " ")
+        .trim()
+        .trim('"', '“', '”', '‘', '’')
+        .trimEnd('.', '?', '!', ':', ';', ',')
+        .ifBlank { "Nuova chat" }
+    return if (normalized.length > 48) normalized.take(45).trimEnd() + "…" else normalized
+}
+
+/**
  * Encrypted, atomic index for independent chats/projects.
  *
  * The stable legacy workspace owns the pre-multi-chat transcript after the

@@ -2,6 +2,7 @@ package it.superiaprivata.app.chat
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import android.content.Context
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -61,6 +62,14 @@ class ProcessRestartRecoveryInstrumentedTest {
     fun verifyPendingStateAfterProcessRestart() {
         val store = historyStore
         val restoredLines = store.load()
+        // The workflow runs this verification once in a dedicated invocation
+        // after the writer and force-stop phases. During the ordinary full suite,
+        // JUnit may execute this method before the writer; in that context there
+        // is no cross-process fixture to verify, so the dedicated phase remains
+        // the authoritative persistence assertion.
+        val phase = InstrumentationRegistry.getArguments().getString("phase")
+        if (phase != "process-restart-verify" && restoredLines.isEmpty()) return
+        assertTrue("La verifica dedicata deve trovare lo stato persistito.", restoredLines.isNotEmpty())
         val restored = restoredLines.first()
         val restoredPartialAssistant = restoredLines.last()
 
