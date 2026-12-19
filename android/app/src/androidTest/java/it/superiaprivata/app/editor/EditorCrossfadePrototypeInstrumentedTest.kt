@@ -189,13 +189,17 @@ class EditorCrossfadePrototypeInstrumentedTest {
                         val image = requireNotNull(codec.getInputImage(inputIndex)) {
                             "L'encoder AVC non ha esposto un input Image YUV."
                         }
+                        val presentationTimeUs = submittedFrames * 1_000_000L / frameRate
                         try {
                             fillMovingFrame(image, submittedFrames, baseRgb, barRgb)
+                            // A non-zero payload size is required when submitting the
+                            // YUV420 image through queueInputBuffer. Keep the Image
+                            // alive until the buffer has been queued.
+                            val inputSize = width * height * 3 / 2
+                            codec.queueInputBuffer(inputIndex, 0, inputSize, presentationTimeUs, 0)
                         } finally {
                             image.close()
                         }
-                        val presentationTimeUs = submittedFrames * 1_000_000L / frameRate
-                        codec.queueInputBuffer(inputIndex, 0, 0, presentationTimeUs, 0)
                         submittedFrames++
                         lastProgressNanos = System.nanoTime()
                     }
