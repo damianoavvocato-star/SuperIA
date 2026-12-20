@@ -50,7 +50,9 @@ class EditorCrossfadePrototypePlan private constructor(
             val transitionDurationUs = Math.multiplyExact(
                 sequence.incomingTransitionDurationMs, 1_000L
             )
-            if (timeUs < transitionStartUs + transitionDurationUs) {
+            if (timeUs >= transitionStartUs &&
+                timeUs - transitionStartUs < transitionDurationUs
+            ) {
                 return ((timeUs - transitionStartUs).toDouble() /
                     transitionDurationUs.toDouble()).coerceIn(0.0, 1.0).toFloat()
             }
@@ -99,7 +101,7 @@ class EditorCrossfadePrototypePlan private constructor(
 
             ordered.forEachIndexed { index, clip ->
                 val incomingDuration = if (index == 0) 0L else ordered[index - 1].transitionAfterMs
-                require(incomingDuration + clip.transitionAfterMs <= clip.durationMs) {
+                require(incomingDuration <= clip.durationMs - clip.transitionAfterMs) {
                     "Le transizioni in entrata e in uscita si sovrappongono sulla clip " + clip.id + "."
                 }
             }
