@@ -47,7 +47,7 @@ class EditorCrossfadePrototypeInstrumentedTest {
             listOf(outgoingMp4, incomingMp4).forEachIndexed { index, file ->
                 assertTrue("La fixture MP4 $index deve essere non vuota.", file.isFile && file.length() > 0L)
                 assertTrue("La fixture MP4 $index deve durare circa due secondi.", readDurationMs(file) in 1_800L..2_200L)
-                assertTrue("La fixture MP4 $index deve contenere movimento.", hasAnimatedMarker(file))
+                assertTrue("La fixture MP4 $index deve contenere movimento.", hasAnimatedMarker(file, if (index == 0) 20 else 70))
             }
 
             val clips = listOf(
@@ -120,7 +120,7 @@ class EditorCrossfadePrototypeInstrumentedTest {
         }
     }
 
-    private fun hasAnimatedMarker(file: File): Boolean {
+    private fun hasAnimatedMarker(file: File, markerX: Int): Boolean {
         val retriever = MediaMetadataRetriever()
         return try {
             retriever.setDataSource(file.absolutePath)
@@ -129,8 +129,8 @@ class EditorCrossfadePrototypeInstrumentedTest {
             requireNotNull(first) { "Primo frame della fixture non leggibile." }.let { firstFrame ->
                 requireNotNull(later) { "Secondo frame della fixture non leggibile." }.let { laterFrame ->
                     try {
-                        val firstPixel = firstFrame.getPixel(20, 45)
-                        val laterPixel = laterFrame.getPixel(20, 45)
+                        val firstPixel = firstFrame.getPixel(markerX, 45)
+                        val laterPixel = laterFrame.getPixel(markerX, 45)
                         firstPixel != laterPixel
                     } finally {
                         firstFrame.recycle()
