@@ -36,6 +36,22 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
+      - name: Generate animated H.264 fixtures outside the emulator
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          mkdir -p android/app/src/androidTest/assets/crossfade
+          ffmpeg -hide_banner -loglevel error -y \
+            -f lavfi -i "color=c=red:s=160x90:r=30:d=2" \
+            -vf "drawbox=x='10+40*t':y=40:w=16:h=10:color=white:t=fill" \
+            -an -c:v libx264 -preset ultrafast -pix_fmt yuv420p -movflags +faststart \
+            android/app/src/androidTest/assets/crossfade/outgoing-red.mp4
+          ffmpeg -hide_banner -loglevel error -y \
+            -f lavfi -i "color=c=blue:s=160x90:r=30:d=2" \
+            -vf "drawbox=x='90-40*t':y=40:w=16:h=10:color=white:t=fill" \
+            -an -c:v libx264 -preset ultrafast -pix_fmt yuv420p -movflags +faststart \
+            android/app/src/androidTest/assets/crossfade/incoming-blue.mp4
+
       - name: Run Android instrumentation tests on emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
