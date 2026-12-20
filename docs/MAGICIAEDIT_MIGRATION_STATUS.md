@@ -1,16 +1,18 @@
+## Nuovo esito positivo test strumentali — 20 dicembre 2026
 
+La seconda esecuzione della run [50493773928](https://github.com/damianoavvocato-star/SuperIA/actions/runs/50493773928), sul commit `6b8c7c57cc1fe30c8b461f5749bab4f0d23e1945`, è terminata con successo (attempt 2). Il precedente errore di installazione/emulatore non si è ripresentato.
 
+Risultati osservati nei log:
+- Build Android debug e androidTest: `BUILD SUCCESSFUL`.
+- Installazione di entrambi gli APK di test sull'emulatore: `Success`.
+- `ProcessRestartRecoveryInstrumentedTest`: superato nelle due fasi dedicate.
+- `EditorCrossfadePrototypeInstrumentedTest`: `OK (1 test)`, completato in circa 120,56 secondi.
+- Suite strumentale restante: `OK (60 tests)`.
+- Log finale: `All instrumentation phases passed.`
+- [Artifact diagnostico](https://github.com/damianoavvocato-star/SuperIA/actions/runs/50493773928/artifacts/17356486195).
 
-## Esito positivo test strumentali Android su emulatore — 17 dicembre 2026
+Anche gli altri cinque workflow della PR sullo stesso HEAD sono conclusi con successo: [validazione Android](https://github.com/damianoavvocato-star/SuperIA/actions/runs/50493773955), [fast checks](https://github.com/damianoavvocato-star/SuperIA/actions/runs/50493774013), [runtime API Cloudflare](https://github.com/damianoavvocato-star/SuperIA/actions/runs/50493773920), [test Android](https://github.com/damianoavvocato-star/SuperIA/actions/runs/50493773885), [test backend](https://github.com/damianoavvocato-star/SuperIA/actions/runs/50493773874).
 
-La run GitHub Actions [50158603909](https://github.com/damianoavvocato-star/SuperIA/actions/runs/50158603909), sul commit `063a58022726e633730107a8c0ebdc271a2d8301`, è terminata con successo. L'emulatore Android API 34 ha installato correttamente l'APK debug e l'APK androidTest; lo script ha completato tutte le fasi di test.
+Questo conferma che il prototipo crossfade supera il test strumentale con le fixture MP4 sintetiche statiche ripristinate. Non prova ancora il crossfade con clip animate/reali, il mix e le dissolvenze audio, la parità preview/export o il comportamento sul dispositivo fisico Realme C75. Il prototipo resta isolato: il planner di produzione continua a bloccare le transizioni.
 
-Risultati:
-- `ProcessRestartRecoveryInstrumentedTest`: entrambe le fasi dedicate al recupero dopo riavvio sono passate.
-- Suite strumentale completa: `OK (61 tests)`, nessun test fallito.
-- `EditorCrossfadePrototypeInstrumentedTest`: superato con fixture MP4 H.264 sintetiche.
-- Artifact diagnostico: [17168571479](https://github.com/damianoavvocato-star/SuperIA/actions/runs/50158603909/artifacts/17168571479).
-
-Questo risultato risolve il precedente blocco CI che impediva l'avvio dei test, ma non dimostra ancora la correttezza del crossfade su video reali, l'audio crossfade, la parità preview/export o il comportamento sul dispositivo fisico Realme C75. Il prototipo crossfade resta isolato e il planner di produzione continua a bloccare le transizioni.
-
-Nessun APK di rilascio generato; PR #1 ancora draft/non unita; `main` invariato; repository sorgente MagicIAedit conservato.
+Nessun APK di rilascio distribuito; PR #1 ancora draft e non unita; `main` invariato; repository sorgente conservato.
