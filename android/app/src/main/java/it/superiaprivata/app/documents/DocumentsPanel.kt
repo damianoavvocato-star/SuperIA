@@ -248,6 +248,30 @@ fun DocumentsPanel(onContextChanged: (String?) -> Unit) {
                 ) { Text("Esporta testo estratto") }
                 OutlinedButton(
                     onClick = {
+                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, document.title)
+                            putExtra(Intent.EXTRA_TEXT, document.text)
+                        }
+                        runCatching {
+                            context.startActivity(
+                                Intent.createChooser(shareIntent, "Invia il testo a Google Docs")
+                            )
+                        }.onSuccess {
+                            status = "Scegli Google Docs nel pannello Android per creare un documento con il testo estratto. Nessun account o costo SuperIA viene attivato."
+                        }.onFailure {
+                            status = "Non è disponibile un'app compatibile per condividere il testo."
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Invia a Google Docs") }
+                Text(
+                    "Si apre il menu di condivisione Android: seleziona Google Docs se installato. Questa modalità trasferisce il testo scelto, senza collegare automaticamente l'account Google.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedButton(
+                    onClick = {
                         runCatching { repository.delete(document) }
                             .onSuccess {
                                 documents.remove(document)

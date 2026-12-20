@@ -43,6 +43,14 @@ class ChatWorkspaceStoreInstrumentedTest {
     }
 
     @Test
+    fun generatedTitleUsesFirstMessageAndLimitsLength() {
+        assertEquals("Ciao SuperIA", generatedChatTitle("  \"Ciao   SuperIA!\"  "))
+        assertEquals("Nuova chat", generatedChatTitle("   "))
+        assertEquals(46, generatedChatTitle("a".repeat(80)).length)
+        assertEquals("a".repeat(45) + "…", generatedChatTitle("a".repeat(80)))
+    }
+
+    @Test
     fun createsIndependentChatAndProjectEntriesAndPersistsThem() {
         val chat = store.create("Videogioco")
         val project = store.create("Montaggio video", ChatWorkspace.Kind.PROJECT)
@@ -53,6 +61,88 @@ class ChatWorkspaceStoreInstrumentedTest {
         assertTrue(restored.any { it.id == chat.id && it.kind == ChatWorkspace.Kind.CHAT })
         assertTrue(restored.any { it.id == project.id && it.kind == ChatWorkspace.Kind.PROJECT })
         assertTrue(chat.id != project.id)
+    }
+
+
+    @Test
+    fun switchingBetweenChatsRestoresOnlyEachChatsOwnConversationHistory() {
+        val first = store.create("Prima chat")
+        val second = store.create("Seconda chat")
+        val firstHistory = ChatHistoryStore(context, first.id)
+        val secondHistory = ChatHistoryStore(context, second.id)
+
+        firstHistory.save(listOf(
+            ChatLine(101L, "Messaggio della prima chat", "user"),
+            ChatLine(102L, "Risposta della prima chat", "assistant")
+        ))
+        secondHistory.save(listOf(
+            ChatLine(201L, "Messaggio della seconda chat", "user"),
+            ChatLine(202L, "Risposta della seconda chat", "assistant")
+        ))
+
+        // Recreate both stores, as happens when the user changes the selected chat.
+        val restoredFirst = ChatHistoryStore(context, first.id).load()
+        val restoredSecond = ChatHistoryStore(context, second.id).load()
+
+        assertEquals(listOf("Messaggio della prima chat", "Risposta della prima chat"), restoredFirst.map { it.text })
+        assertEquals(listOf("Messaggio della seconda chat", "Risposta della seconda chat"), restoredSecond.map { it.text })
+        assertTrue(restoredFirst.none { it.text.contains("seconda") })
+        assertTrue(restoredSecond.none { it.text.contains("prima") })
+    }
+
+    @Test
+    fun appRestartRestoresWorkspaceTitlePendingRequestAndFrozenPayload() {
+        val chat = store.create("Nuova chat")
+        val firstMessage = "Crea un piano dettagliato per il mio progetto"
+        store.rename(chat.id, generatedChatTitle(firstMessage))
+
+        val requestId = "123e4567-e89b-42d3-a456-426614174000"
+        val frozenPayload = listOf(
+            ChatPromptMessage("system", "Contesto già preparato prima dell'interruzione"),
+            ChatPromptMessage("user", firstMessage)
+        )
+        val pendingHistory = listOf(
+            ChatLine(301L, firstMessage, "user", pending = true, requestId = requestId, requestMessages = frozenPayload),
+            ChatLine(302L, "Risposta parziale già ricevuta", "assistant")
+        )
+        ChatHistoryStore(context, chat.id).save(pendingHistory)
+
+        // Simulate process recreation: no in-memory store or workspace object is reused.
+        val restoredWorkspace = ChatWorkspaceStore(context).list().single { it.id == chat.id }
+        val restoredHistory = ChatHistoryStore(context, restoredWorkspace.id).load()
+
+        assertEquals(firstMessage, restoredWorkspace.title)
+        assertEquals(pendingHistory, restoredHistory)
+        assertTrue(restoredHistory.first().pending)
+        assertEquals(requestId, restoredHistory.first().requestId)
+        assertEquals(frozenPayload, restoredHistory.first().requestMessages)
+        assertEquals("Risposta parziale già ricevuta", restoredHistory.last().text)
+    }
+
+    @Test
+    fun retryReusesRequestIdAndReplacesPartialOutputBeforeAppendingReplayChunks() {
+        val requestId = java.util.UUID.randomUUID().toString()
+
+        assertEquals(requestId, requestIdForRetry(requestId))
+
+        val stalePartial = "Risposta parziale prima dell'interruzione"
+        val replayFirstChunk = "Risposta completa dall'inizio"
+        val replaySecondChunk = " e continua."
+
+        val afterFirstChunk = mergeRetryStreamDelta(
+            stalePartial,
+            replayFirstChunk,
+            hasReceivedNewOutput = false
+        )
+        val afterSecondChunk = mergeRetryStreamDelta(
+            afterFirstChunk,
+            replaySecondChunk,
+            hasReceivedNewOutput = true
+        )
+
+        assertEquals(replayFirstChunk, afterFirstChunk)
+        assertEquals(replayFirstChunk + replaySecondChunk, afterSecondChunk)
+        assertFalse(afterSecondChunk.contains(stalePartial))
     }
 
     @Test

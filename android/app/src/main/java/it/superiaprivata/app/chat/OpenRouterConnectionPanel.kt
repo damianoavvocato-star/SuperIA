@@ -25,23 +25,20 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 @Composable
-fun OpenRouterConnectionPanel(callbackStatus: String? = null) {
+fun OpenRouterConnectionPanel(config: OnlineConnectionConfig, callbackStatus: String? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val connection = remember(context) { runCatching { OnlineConnectionStore(context).load() } }
-    val config = connection.getOrNull()
-    var connected by remember { mutableStateOf(false) }
+    var connected by remember(config.deviceId) { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
-    var status by remember {
+    var status by remember(config.endpoint, config.deviceId) {
         mutableStateOf(
-            connection.exceptionOrNull()?.message
-                ?: if (config?.isConfigured == true) "Controllo collegamento OpenRouter…" 
-                else "Prima associa il dispositivo al backend SuperIA."
+            if (config.isConfigured) "Controllo collegamento OpenRouter…"
+            else "Prima associa il dispositivo al backend SuperIA."
         )
     }
 
     suspend fun refreshStatus() {
-        if (config?.isConfigured != true) {
+        if (!config.isConfigured) {
             connected = false
             status = "Associa prima il dispositivo al backend SuperIA."
             return
@@ -59,7 +56,7 @@ fun OpenRouterConnectionPanel(callbackStatus: String? = null) {
         }
     }
 
-    LaunchedEffect(config?.endpoint, config?.deviceId, callbackStatus) {
+    LaunchedEffect(config.endpoint, config.deviceId, callbackStatus) {
         if (callbackStatus == "connected") {
             status = "Autorizzazione completata: verifico il collegamento…"
         } else if (callbackStatus == "cancelled" || callbackStatus == "failed" || callbackStatus == "error" || callbackStatus == "denied") {
@@ -89,12 +86,12 @@ fun OpenRouterConnectionPanel(callbackStatus: String? = null) {
             Text(status, style = MaterialTheme.typography.bodySmall)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
-                    enabled = !busy && config?.isConfigured == true && !connected,
+                    enabled = !busy && config.isConfigured && !connected,
                     onClick = {
                         scope.launch {
                             busy = true
                             try {
-                                val start = OnlineAssistantClient.startOpenRouterLink(config!!)
+                                val start = OnlineAssistantClient.startOpenRouterLink(config)
                                 context.startActivity(
                                     Intent(Intent.ACTION_VIEW, Uri.parse(start.authorizationUrl))
                                 )
@@ -108,12 +105,12 @@ fun OpenRouterConnectionPanel(callbackStatus: String? = null) {
                     }
                 ) { Text(if (busy) "Attendi…" else "Collega OpenRouter") }
                 OutlinedButton(
-                    enabled = !busy && connected && config?.isConfigured == true,
+                    enabled = !busy && connected && config.isConfigured,
                     onClick = {
                         scope.launch {
                             busy = true
                             try {
-                                OnlineAssistantClient.disconnectOpenRouter(config!!)
+                                OnlineAssistantClient.disconnectOpenRouter(config)
                                 connected = false
                                 status = "OpenRouter scollegato da questo dispositivo."
                             } catch (error: Exception) {
@@ -126,7 +123,7 @@ fun OpenRouterConnectionPanel(callbackStatus: String? = null) {
                 ) { Text("Scollega") }
             }
             OutlinedButton(
-                enabled = !busy && config?.isConfigured == true,
+                enabled = !busy && config.isConfigured,
                 onClick = {
                     scope.launch {
                         busy = true

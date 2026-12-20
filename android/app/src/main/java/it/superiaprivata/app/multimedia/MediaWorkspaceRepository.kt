@@ -2,6 +2,7 @@ package it.superiaprivata.app.multimedia
 
 import android.content.ContentResolver
 import android.content.Context
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -45,6 +46,9 @@ class MediaWorkspaceRepository(context: Context, workspaceId: String) {
             ?: throw IllegalArgumentException("Tipo di file multimediale non riconosciuto.")
         val id = UUID.randomUUID().toString()
         val createdAt = System.currentTimeMillis()
+        // Read metadata from the selected URI before encrypting its bytes.
+        // Unsupported containers must not block import.
+        val durationMs = readDurationMs(sourceUri, mime)
         val mediaFile = File(root, "$id.media.enc")
         val metadataFile = File(root, "$id.meta.enc")
         var size = 0L
@@ -88,6 +92,7 @@ class MediaWorkspaceRepository(context: Context, workspaceId: String) {
                 .put("createdAtEpochMs", createdAt)
                 .put("source", source.name)
                 .put("state", MediaAssetState.READY.name)
+                .apply { durationMs?.let { put("durationMs", it) } }
                 .toString().toByteArray(Charsets.UTF_8)
             writeEncryptedMetadata(metadataFile, metadata)
         } catch (error: Exception) {
@@ -96,7 +101,7 @@ class MediaWorkspaceRepository(context: Context, workspaceId: String) {
             AtomicFile(metadataFile).delete()
             throw error
         }
-        return MediaAsset(id, workspaceId, sourceUri.toString(), mime, size, createdAt, source)
+        return MediaAsset(id, workspaceId, sourceUri.toString(), mime, size, createdAt, source, durationMs = durationMs)
     }
 
     fun list(): List<MediaAsset> = metadataFiles().map { file ->
@@ -114,7 +119,9 @@ class MediaWorkspaceRepository(context: Context, workspaceId: String) {
             sizeBytes = item.getLong("sizeBytes"),
             createdAtEpochMs = item.getLong("createdAtEpochMs"),
             source = MediaAssetSource.valueOf(item.getString("source")),
-            state = MediaAssetState.valueOf(item.getString("state"))
+            state = MediaAssetState.valueOf(item.getString("state")),
+            // Old encrypted metadata remains readable; missing duration means unknown.
+            durationMs = if (item.has("durationMs") && !item.isNull("durationMs")) item.optLong("durationMs").takeIf { it > 0L } else null
         ).also { require(it.workspaceId == workspaceId) { "Asset appartenente a un altro progetto." } }
     }.sortedByDescending { it.createdAtEpochMs }
 
@@ -159,6 +166,21 @@ class MediaWorkspaceRepository(context: Context, workspaceId: String) {
             .forEach { AtomicFile(it).delete() }
         check(root.listFiles().orEmpty().isEmpty()) { "Impossibile completare la cancellazione degli asset." }
         check(root.delete() || !root.exists()) { "Impossibile rimuovere l'archivio del progetto." }
+    }
+
+    private fun readDurationMs(uri: Uri, mimeType: String): Long? {
+        if (!mimeType.startsWith("video/") && !mimeType.startsWith("audio/")) return null
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(appContext, uri)
+            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                ?.toLongOrNull()
+                ?.takeIf { it > 0L }
+        } catch (_: Exception) {
+            null
+        } finally {
+            runCatching { retriever.release() }
+        }
     }
 
     private fun metadataFiles(): List<File> {
