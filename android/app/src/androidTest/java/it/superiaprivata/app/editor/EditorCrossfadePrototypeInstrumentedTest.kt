@@ -4,6 +4,10 @@ import android.media.MediaMetadataRetriever
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.util.Clock
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.transformer.DefaultAssetLoaderFactory
+import androidx.media3.transformer.DefaultDecoderFactory
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.ExportException
@@ -180,7 +184,20 @@ class EditorCrossfadePrototypeInstrumentedTest {
         val completed = CountDownLatch(1)
         val failure = AtomicReference<ExportException?>()
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            // GitHub-hosted TCG emulators can expose a flaky goldfish H.264 decoder.
+            // Prefer Android's software decoder for this deterministic composition test.
+            val decoderFactory = DefaultDecoderFactory.Builder(context)
+                .setMediaCodecSelector(MediaCodecSelector.PREFER_SOFTWARE)
+                .setEnableDecoderFallback(true)
+                .build()
+            val assetLoaderFactory = DefaultAssetLoaderFactory(
+                context,
+                decoderFactory,
+                Clock.DEFAULT,
+                null
+            )
             val transformer = Transformer.Builder(context)
+                .setAssetLoaderFactory(assetLoaderFactory)
                 .setVideoMimeType(MimeTypes.VIDEO_H264)
                 .addListener(object : Transformer.Listener {
                     override fun onCompleted(composition: Composition, exportResult: ExportResult) {
