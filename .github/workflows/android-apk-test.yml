@@ -109,7 +109,7 @@ jobs:
           # immediately with "Software CPU emulation (-accel off) is not supported".
           ANDROID_I_WANT_MY_TCG: "yes"
         with:
-          api-level: 34
+          api-level: 35
           target: default
           arch: x86_64
           profile: pixel_2
