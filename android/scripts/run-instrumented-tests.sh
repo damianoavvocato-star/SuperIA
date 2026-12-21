@@ -31,7 +31,11 @@ ready=0
 for attempt in $(seq 1 90); do
   boot="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
   package_service="$(adb shell service check package 2>&1 || true)"
-  if [[ "$boot" == "1" ]] && grep -q "found" <<< "$package_service" && timeout 15s adb shell pm list packages >/dev/null 2>&1; then
+  # sys.boot_completed can become 1 before PackageManager is actually registered.
+  # "pm list packages" may exit zero while printing "Can't find service: package",
+  # so require real package output rather than relying on its exit status.
+  package_list="$(timeout 20s adb shell pm list packages 2>&1 || true)"
+  if [[ "$boot" == "1" ]] && grep -q "found" <<< "$package_service" && grep -q '^package:' <<< "$package_list"; then
     ready=1
     break
   fi
