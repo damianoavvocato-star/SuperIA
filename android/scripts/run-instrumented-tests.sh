@@ -105,9 +105,11 @@ run_instrumentation() {
   return 0
 }
 
+# Run the media export proof first so an unrelated chat-process recovery
+# failure cannot prevent the crossfade result from being collected.
+run_instrumentation crossfade-prototype -e class it.superiaprivata.app.editor.EditorCrossfadePrototypeInstrumentedTest || exit 1
 run_instrumentation process-restart-write -e class it.superiaprivata.app.chat.ProcessRestartRecoveryInstrumentedTest#writePendingStateForProcessRestart || exit 1
 adb shell am force-stop it.superiaprivata.app
 run_instrumentation process-restart-verify -e phase process-restart-verify -e class it.superiaprivata.app.chat.ProcessRestartRecoveryInstrumentedTest#verifyPendingStateAfterProcessRestart || exit 1
-run_instrumentation crossfade-prototype -e class it.superiaprivata.app.editor.EditorCrossfadePrototypeInstrumentedTest || exit 1
 run_instrumentation full-suite -e notClass it.superiaprivata.app.editor.EditorCrossfadePrototypeInstrumentedTest || exit 1
 echo "All instrumentation phases passed."
