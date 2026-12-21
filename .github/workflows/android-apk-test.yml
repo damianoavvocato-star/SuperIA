@@ -43,7 +43,30 @@ jobs:
 
       - name: Run Android unit tests and compile instrumentation tests
         working-directory: android
-        run: gradle --no-daemon testDebugUnitTest compileDebugAndroidTestKotlin
+        run: |
+          # Maven Central may temporarily throttle CI with HTTP 429. Retry only
+          # that transient failure; fail immediately for compilation/test errors.
+          for attempt in 1 2 3; do
+            log_file="$(mktemp)"
+            if gradle --no-daemon testDebugUnitTest compileDebugAndroidTestKotlin >"$log_file" 2>&1; then
+              cat "$log_file"
+              rm -f "$log_file"
+              exit 0
+            fi
+            status=$?
+            cat "$log_file"
+            if ! grep -Eq 'HTTP 429|status code 429|Too Many Requests' "$log_file"; then
+              rm -f "$log_file"
+              exit "$status"
+            fi
+            rm -f "$log_file"
+            if [ "$attempt" -lt 3 ]; then
+              echo "Maven Central rate-limited the request; retry $attempt/3 after $((attempt * 30)) seconds."
+              sleep "$((attempt * 30))"
+            fi
+          done
+          echo "Maven Central continued returning HTTP 429 after three attempts."
+          exit 1
 
       - name: Report validation-only policy
         run: echo "Validation completed without assembling, signing, or publishing an APK. APK release is reserved for the explicitly approved final phase."
