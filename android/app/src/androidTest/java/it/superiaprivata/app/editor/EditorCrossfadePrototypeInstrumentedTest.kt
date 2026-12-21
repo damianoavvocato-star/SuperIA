@@ -1,13 +1,11 @@
 package it.superiaprivata.app.editor
 
 import android.media.MediaMetadataRetriever
-import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
-import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
@@ -47,7 +45,7 @@ class EditorCrossfadePrototypeInstrumentedTest {
             listOf(outgoingMp4, incomingMp4).forEachIndexed { index, file ->
                 assertTrue("La fixture MP4 $index deve essere non vuota.", file.isFile && file.length() > 0L)
                 assertTrue("La fixture MP4 $index deve durare circa due secondi.", readDurationMs(file) in 1_800L..2_200L)
-                assertTrue("La fixture MP4 $index deve contenere movimento.", hasAnimatedMarker(file, if (index == 0) 20 else 70))
+                assertTrue("La fixture MP4 $index deve contenere movimento.", hasAnimatedContent(file))
             }
 
             val clips = listOf(
@@ -120,7 +118,7 @@ class EditorCrossfadePrototypeInstrumentedTest {
         }
     }
 
-    private fun hasAnimatedMarker(file: File, markerX: Int): Boolean {
+    private fun hasAnimatedContent(file: File): Boolean {
         val retriever = MediaMetadataRetriever()
         return try {
             retriever.setDataSource(file.absolutePath)
@@ -129,9 +127,19 @@ class EditorCrossfadePrototypeInstrumentedTest {
             requireNotNull(first) { "Primo frame della fixture non leggibile." }.let { firstFrame ->
                 requireNotNull(later) { "Secondo frame della fixture non leggibile." }.let { laterFrame ->
                     try {
-                        val firstPixel = firstFrame.getPixel(markerX, 45)
-                        val laterPixel = laterFrame.getPixel(markerX, 45)
-                        firstPixel != laterPixel
+                        var changedPixels = 0
+                        for (y in 0 until minOf(firstFrame.height, laterFrame.height) step 2) {
+                            for (x in 0 until minOf(firstFrame.width, laterFrame.width) step 2) {
+                                val a = firstFrame.getPixel(x, y)
+                                val b = laterFrame.getPixel(x, y)
+                                val difference =
+                                    kotlin.math.abs(android.graphics.Color.red(a) - android.graphics.Color.red(b)) +
+                                    kotlin.math.abs(android.graphics.Color.green(a) - android.graphics.Color.green(b)) +
+                                    kotlin.math.abs(android.graphics.Color.blue(a) - android.graphics.Color.blue(b))
+                                if (difference > 100) changedPixels++
+                            }
+                        }
+                        changedPixels > 20
                     } finally {
                         firstFrame.recycle()
                         laterFrame.recycle()
