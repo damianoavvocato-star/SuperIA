@@ -116,7 +116,31 @@ jobs:
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -wipe-data -memory 2048 -cores 2 -gpu swiftshader_indirect
           disable-animations: true
           working-directory: android
-          script: bash scripts/run-instrumented-tests.sh
+          script: |
+            # Retry only transient Maven Central HTTP 429 responses. Other
+            # instrumentation failures must remain visible and fail immediately.
+            for attempt in 1 2 3; do
+              log_file="$(mktemp)"
+              if bash scripts/run-instrumented-tests.sh >"$log_file" 2>&1; then
+                cat "$log_file"
+                rm -f "$log_file"
+                exit 0
+              else
+                status=$?
+              fi
+              cat "$log_file"
+              if ! grep -Eq 'HTTP 429|status code 429|Too Many Requests' "$log_file"; then
+                rm -f "$log_file"
+                exit "$status"
+              fi
+              rm -f "$log_file"
+              if [ "$attempt" -lt 3 ]; then
+                echo "Maven Central rate-limited instrumentation; retry $attempt/3 after $((attempt * 30)) seconds."
+                sleep "$((attempt * 30))"
+              fi
+            done
+            echo "Maven Central continued returning HTTP 429 after three attempts."
+            exit 1
       - name: Upload instrumentation reports and crash diagnostics
         if: always()
         uses: actions/upload-artifact@v4
