@@ -43,10 +43,31 @@ if [[ "$ready" -ne 1 ]]; then
   exit 70
 fi
 
-gradle --no-daemon assembleDebug assembleDebugAndroidTest
-build_status=$?
+build_status=1
+for attempt in 1 2 3; do
+  build_log="$(mktemp)"
+  if gradle --no-daemon assembleDebug assembleDebugAndroidTest >"$build_log" 2>&1; then
+    cat "$build_log"
+    rm -f "$build_log"
+    build_status=0
+    break
+  else
+    build_status=$?
+  fi
+  cat "$build_log"
+  if ! grep -Eq 'HTTP 429|status code 429|Too Many Requests' "$build_log"; then
+    rm -f "$build_log"
+    echo "Gradle test APK build failed: $build_status"
+    exit "$build_status"
+  fi
+  rm -f "$build_log"
+  if [[ "$attempt" -lt 3 ]]; then
+    echo "Maven Central rate-limited the emulator build; retry $attempt/3 after $((attempt * 30)) seconds."
+    sleep "$((attempt * 30))"
+  fi
+done
 if [[ "$build_status" -ne 0 ]]; then
-  echo "Gradle test APK build failed: $build_status"
+  echo "Maven Central continued returning HTTP 429 after three attempts."
   exit "$build_status"
 fi
 
