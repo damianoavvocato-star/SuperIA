@@ -52,8 +52,9 @@ jobs:
               cat "$log_file"
               rm -f "$log_file"
               exit 0
+            else
+              status=$?
             fi
-            status=$?
             cat "$log_file"
             if ! grep -Eq 'HTTP 429|status code 429|Too Many Requests' "$log_file"; then
               rm -f "$log_file"
@@ -93,12 +94,12 @@ jobs:
           mkdir -p android/app/src/androidTest/assets/crossfade
           ffmpeg -hide_banner -loglevel error -y \
             -f lavfi -i "color=c=red:s=160x90:r=30:d=2" \
-            -vf "drawbox=x='10+40*t':y=40:w=16:h=10:color=white:t=fill" \
+            -vf "geq=r='255':g='if(between(X,10+40*T,26+40*T)*between(Y,40,50),255,0)':b='if(between(X,10+40*T,26+40*T)*between(Y,40,50),255,0)'" \
             -an -c:v libx264 -preset ultrafast -pix_fmt yuv420p -movflags +faststart \
             android/app/src/androidTest/assets/crossfade/outgoing-red.mp4
           ffmpeg -hide_banner -loglevel error -y \
             -f lavfi -i "color=c=blue:s=160x90:r=30:d=2" \
-            -vf "drawbox=x='90-40*t':y=40:w=16:h=10:color=white:t=fill" \
+            -vf "geq=r='if(between(X,90-40*T,106-40*T)*between(Y,40,50),255,0)':g='if(between(X,90-40*T,106-40*T)*between(Y,40,50),255,0)':b='255'" \
             -an -c:v libx264 -preset ultrafast -pix_fmt yuv420p -movflags +faststart \
             android/app/src/androidTest/assets/crossfade/incoming-blue.mp4
       - name: Run Android instrumentation tests on emulator
