@@ -100,6 +100,12 @@ class EditorCrossfadePrototypeInstrumentedTest {
                 )
             )
             val plan = EditorCrossfadePrototypePlan.build(clips)
+            // Validate the compositor's time-to-alpha mapping independently of decoded pixels.
+            // Newest-first ordering means input 0 is incoming and input 1 is outgoing.
+            assertTrue("La clip entrante deve essere trasparente prima dell'inizio.", plan.alphaAt(0, 999_000L) == 0f)
+            assertTrue("La clip entrante deve avere alpha 0.5 a metà dissolvenza.", kotlin.math.abs(plan.alphaAt(0, 1_500_000L) - 0.5f) < 0.001f)
+            assertTrue("La clip entrante deve essere opaca dopo la dissolvenza.", plan.alphaAt(0, 2_000_000L) == 1f)
+            assertTrue("La clip uscente deve restare opaca durante la dissolvenza.", plan.alphaAt(1, 1_500_000L) == 1f)
             val composition = buildEditorCrossfadePrototypeComposition(
                 inputs = listOf(
                     clips[0] to videoItem(outgoingMp4),
