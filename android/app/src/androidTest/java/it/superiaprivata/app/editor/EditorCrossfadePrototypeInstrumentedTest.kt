@@ -32,6 +32,36 @@ import java.util.concurrent.atomic.AtomicReference
 class EditorCrossfadePrototypeInstrumentedTest {
 
     @Test
+    fun exportsSingleAnimatedMp4ClipWithoutVideoCompositor() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val directory = File(context.cacheDir, "crossfade-single-clip-control").apply {
+            check(exists() || mkdirs()) { "Impossibile creare la cartella di controllo." }
+        }
+        val source = File(directory, "outgoing-red.mp4")
+        val output = File(directory, "single-clip-output.mp4")
+        listOf(source, output).forEach(File::delete)
+
+        try {
+            copyTestAsset(instrumentation.context, "crossfade/outgoing-red.mp4", source)
+            assertTrue("La fixture MP4 di controllo deve essere non vuota.", source.isFile && source.length() > 0L)
+            val sequence = androidx.media3.transformer.EditedMediaItemSequence.Builder(
+                setOf(androidx.media3.common.C.TRACK_TYPE_VIDEO)
+            ).addItem(videoItem(source)).build()
+            val composition = Composition.Builder(listOf(sequence)).build()
+
+            exportAndWait(context, composition, output)
+
+            assertTrue("L'export MP4 senza compositor deve esistere ed essere non vuoto.", output.isFile && output.length() > 0L)
+            assertTrue("L'export MP4 di controllo deve mantenere la durata della clip.", readDurationMs(output) in 1_800L..2_200L)
+            assertTrue("L'export MP4 di controllo deve mantenere il movimento.", hasAnimatedContent(output))
+        } finally {
+            listOf(source, output).forEach(File::delete)
+            directory.delete()
+        }
+    }
+
+    @Test
     fun exportsTwoAnimatedMp4ClipsWithVisibleIntermediateBlend() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
