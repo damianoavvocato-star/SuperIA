@@ -109,7 +109,9 @@ jobs:
           # immediately with "Software CPU emulation (-accel off) is not supported".
           ANDROID_I_WANT_MY_TCG: "yes"
         with:
-          api-level: 35
+          # API 34 is lighter than API 35 on the TCG-only GitHub runner.
+          # Keep the 4 GB / 4 core profile while rechecking the software decoder.
+          api-level: 34
           target: default
           arch: x86_64
           profile: pixel_2
