@@ -105,6 +105,10 @@ run_instrumentation() {
   return 0
 }
 
+# Capture the device codec inventory before export tests. This diagnostic class
+# was previously compiled but never selected by the instrumentation script.
+run_instrumentation codec-diagnostics -e class it.superiaprivata.app.editor.EditorVideoCodecDiagnosticsInstrumentedTest || exit 1
+
 # Run the media export proof first so an unrelated chat-process recovery
 # failure cannot prevent the crossfade result from being collected.
 run_instrumentation crossfade-prototype -e class it.superiaprivata.app.editor.EditorCrossfadePrototypeInstrumentedTest || exit 1
