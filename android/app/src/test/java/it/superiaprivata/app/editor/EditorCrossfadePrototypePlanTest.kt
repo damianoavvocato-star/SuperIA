@@ -98,4 +98,23 @@ class EditorCrossfadePrototypePlanTest {
             )
         }
     }
+
+    @Test
+    fun incomingAlphaHasExactTransitionBoundaryValues() {
+        val plan = EditorCrossfadePrototypePlan.build(
+            listOf(
+                clip("outgoing", startMs = 0L, durationMs = 2_000L, transitionAfterMs = 1_000L),
+                clip("incoming", startMs = 1_000L, durationMs = 2_000L)
+            )
+        )
+
+        // The incoming clip is transparent at its first instant, reaches full
+        // opacity at the exact end of the fade, and remains opaque afterwards.
+        assertEquals(0f, plan.alphaAt(0, 999_999L), 0.0001f)
+        assertEquals(0f, plan.alphaAt(0, 1_000_000L), 0.0001f)
+        assertEquals(1f, plan.alphaAt(0, 2_000_000L), 0.0001f)
+        assertEquals(1f, plan.alphaAt(0, 2_500_000L), 0.0001f)
+        assertEquals(0f, plan.alphaAt(-1, 1_500_000L), 0.0001f)
+        assertEquals(0f, plan.alphaAt(2, 1_500_000L), 0.0001f)
+    }
 }
