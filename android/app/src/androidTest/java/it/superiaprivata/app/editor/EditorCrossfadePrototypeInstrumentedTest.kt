@@ -62,6 +62,39 @@ class EditorCrossfadePrototypeInstrumentedTest {
     }
 
     @Test
+    fun exportsTwoParallelAnimatedMp4ClipsWithoutVideoCompositor() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val directory = File(context.cacheDir, "crossfade-parallel-sequences-control").apply {
+            check(exists() || mkdirs()) { "Impossibile creare la cartella di controllo parallelo." }
+        }
+        val outgoing = File(directory, "outgoing-red.mp4")
+        val incoming = File(directory, "incoming-blue.mp4")
+        val output = File(directory, "parallel-output.mp4")
+        listOf(outgoing, incoming, output).forEach(File::delete)
+
+        try {
+            copyTestAsset(instrumentation.context, "crossfade/outgoing-red.mp4", outgoing)
+            copyTestAsset(instrumentation.context, "crossfade/incoming-blue.mp4", incoming)
+            val sequences = listOf(outgoing, incoming).map { source ->
+                androidx.media3.transformer.EditedMediaItemSequence.Builder(
+                    setOf(androidx.media3.common.C.TRACK_TYPE_VIDEO)
+                ).addItem(videoItem(source)).build()
+            }
+            val composition = Composition.Builder(sequences).build()
+
+            exportAndWait(context, composition, output)
+
+            assertTrue("L'export con due sequenze parallele deve produrre un MP4.", output.isFile && output.length() > 0L)
+            assertTrue("L'export parallelo deve mantenere la durata delle clip.", readDurationMs(output) in 1_800L..2_200L)
+            assertTrue("L'export parallelo deve mantenere contenuto animato.", hasAnimatedContent(output))
+        } finally {
+            listOf(outgoing, incoming, output).forEach(File::delete)
+            directory.delete()
+        }
+    }
+
+    @Test
     fun exportsTwoAnimatedMp4ClipsWithVisibleIntermediateBlend() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
