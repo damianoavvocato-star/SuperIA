@@ -62,32 +62,32 @@ class EditorCrossfadePrototypeInstrumentedTest {
     }
 
     @Test
-    fun exportsTwoParallelAnimatedMp4ClipsWithoutVideoCompositor() {
+    fun exportsTwoSequentialAnimatedMp4ClipsWithoutVideoCompositor() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
-        val directory = File(context.cacheDir, "crossfade-parallel-sequences-control").apply {
-            check(exists() || mkdirs()) { "Impossibile creare la cartella di controllo parallelo." }
+        val directory = File(context.cacheDir, "crossfade-sequential-sequences-control").apply {
+            check(exists() || mkdirs()) { "Impossibile creare la cartella di controllo sequenziale." }
         }
         val outgoing = File(directory, "outgoing-red.mp4")
         val incoming = File(directory, "incoming-blue.mp4")
-        val output = File(directory, "parallel-output.mp4")
+        val output = File(directory, "sequential-output.mp4")
         listOf(outgoing, incoming, output).forEach(File::delete)
 
         try {
             copyTestAsset(instrumentation.context, "crossfade/outgoing-red.mp4", outgoing)
             copyTestAsset(instrumentation.context, "crossfade/incoming-blue.mp4", incoming)
-            val sequences = listOf(outgoing, incoming).map { source ->
-                androidx.media3.transformer.EditedMediaItemSequence.Builder(
-                    setOf(androidx.media3.common.C.TRACK_TYPE_VIDEO)
-                ).addItem(videoItem(source)).build()
-            }
-            val composition = Composition.Builder(sequences).build()
+            val sequence = androidx.media3.transformer.EditedMediaItemSequence.Builder(
+                setOf(androidx.media3.common.C.TRACK_TYPE_VIDEO)
+            ).addItem(videoItem(outgoing))
+                .addItem(videoItem(incoming))
+                .build()
+            val composition = Composition.Builder(listOf(sequence)).build()
 
             exportAndWait(context, composition, output)
 
-            assertTrue("L'export con due sequenze parallele deve produrre un MP4.", output.isFile && output.length() > 0L)
-            assertTrue("L'export parallelo deve mantenere la durata delle clip.", readDurationMs(output) in 1_800L..2_200L)
-            assertTrue("L'export parallelo deve mantenere contenuto animato.", hasAnimatedContent(output))
+            assertTrue("L'export sequenziale deve produrre un MP4.", output.isFile && output.length() > 0L)
+            assertTrue("L'export sequenziale deve mantenere entrambe le clip.", readDurationMs(output) in 3_800L..4_200L)
+            assertTrue("L'export sequenziale deve mantenere contenuto animato.", hasAnimatedContent(output))
         } finally {
             listOf(outgoing, incoming, output).forEach(File::delete)
             directory.delete()
