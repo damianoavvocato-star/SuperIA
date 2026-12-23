@@ -83,7 +83,7 @@ class EditorCrossfadePrototypeInstrumentedTest {
             }
             val composition = Composition.Builder(sequences).build()
 
-            exportAndWait(context, composition, output)
+            exportAndWait(context, composition, output, MediaCodecSelector.DEFAULT)
 
             assertTrue("L'export con due sequenze parallele deve produrre un MP4.", output.isFile && output.length() > 0L)
             assertTrue("L'export parallelo deve mantenere la durata delle clip.", readDurationMs(output) in 1_800L..2_200L)
@@ -153,7 +153,9 @@ class EditorCrossfadePrototypeInstrumentedTest {
             assertTrue("L'export finale MP4 deve esistere ed essere non vuoto.", output.isFile && output.length() > 0L)
 
             val before = readCenterPixel(output, 500_000L)
-            val middle = readCenterPixel(output, 1_500_000L)
+            // The moving white bars cross the frame center at this exact transition time.
+            // Sample an unobstructed background pixel so the assertion measures alpha blending.
+            val middle = readPixelAt(output, 1_500_000L, 20, 20)
             val after = readCenterPixel(output, 2_500_000L)
 
             assertTrue("Prima della dissolvenza deve prevalere il rosso: $before", before.red > 150 && before.blue < 90)
@@ -224,7 +226,10 @@ class EditorCrossfadePrototypeInstrumentedTest {
         }
     }
 
-    private fun readCenterPixel(file: File, timeUs: Long): Rgb {
+    private fun readCenterPixel(file: File, timeUs: Long): Rgb =
+        readPixelAt(file, timeUs, -1, -1)
+
+    private fun readPixelAt(file: File, timeUs: Long, x: Int, y: Int): Rgb {
         val retriever = MediaMetadataRetriever()
         val frame = try {
             retriever.setDataSource(file.absolutePath)
@@ -234,7 +239,8 @@ class EditorCrossfadePrototypeInstrumentedTest {
         }
         requireNotNull(frame) { "Impossibile leggere il frame a $timeUs microsecondi." }
         return try {
-            val pixel = frame.getPixel(frame.width / 2, frame.height / 2)
+            val pixel = if (x < 0 || y < 0) frame.getPixel(frame.width / 2, frame.height / 2)
+                else frame.getPixel(x.coerceIn(0, frame.width - 1), y.coerceIn(0, frame.height - 1))
             Rgb(
                 android.graphics.Color.red(pixel),
                 android.graphics.Color.green(pixel),
@@ -248,7 +254,8 @@ class EditorCrossfadePrototypeInstrumentedTest {
     private fun exportAndWait(
         context: android.content.Context,
         composition: Composition,
-        output: File
+        output: File,
+        decoderSelector: MediaCodecSelector = MediaCodecSelector.PREFER_SOFTWARE
     ) {
         val completed = CountDownLatch(1)
         val failure = AtomicReference<ExportException?>()
@@ -256,7 +263,7 @@ class EditorCrossfadePrototypeInstrumentedTest {
             // GitHub-hosted TCG emulators can expose a flaky goldfish H.264 decoder.
             // Prefer Android's software decoder for this deterministic composition test.
             val decoderFactory = DefaultDecoderFactory.Builder(context)
-                .setMediaCodecSelector(MediaCodecSelector.PREFER_SOFTWARE)
+                .setMediaCodecSelector(decoderSelector)
                 .setEnableDecoderFallback(true)
                 .build()
             val assetLoaderFactory = DefaultAssetLoaderFactory(
