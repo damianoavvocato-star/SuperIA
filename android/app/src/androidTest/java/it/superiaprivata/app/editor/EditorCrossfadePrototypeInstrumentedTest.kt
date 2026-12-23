@@ -83,7 +83,7 @@ class EditorCrossfadePrototypeInstrumentedTest {
             }
             val composition = Composition.Builder(sequences).build()
 
-            exportAndWait(context, composition, output, MediaCodecSelector.DEFAULT)
+            exportAndWait(context, composition, output)
 
             assertTrue("L'export con due sequenze parallele deve produrre un MP4.", output.isFile && output.length() > 0L)
             assertTrue("L'export parallelo deve mantenere la durata delle clip.", readDurationMs(output) in 1_800L..2_200L)
