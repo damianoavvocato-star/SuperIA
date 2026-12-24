@@ -377,4 +377,121 @@ class EditorCrossfadePrototypeInstrumentedTest {
     }
 
 
+    @Test
+    fun productionBuilderExportsRealVideoAndInterleavedPcmAudio() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val directory = File(context.cacheDir, "production-multitrack-export").apply {
+            check(exists() || mkdirs()) { "Impossibile creare la cartella export multitraccia." }
+        }
+        val workspaceId = UUID.randomUUID().toString()
+        val baseFile = File(directory, "base.mp4")
+        val overlayFile = File(directory, "overlay.mp4")
+        val audioFile = File(directory, "music.wav")
+        val output = File(directory, "production-multitrack-output.mp4")
+        listOf(baseFile, overlayFile, audioFile, output).forEach(File::delete)
+
+        try {
+            copyTestAsset(instrumentation.context, "crossfade/outgoing-red.mp4", baseFile)
+            copyTestAsset(instrumentation.context, "crossfade/incoming-blue.mp4", overlayFile)
+            writePcm16MonoWav(audioFile, durationMs = 2_000L)
+
+            val base = EditorClip(
+                id = "e2e-base", assetId = "asset-e2e-base",
+                kind = EditorMediaKind.VIDEO, startMs = 0L, durationMs = 2_000L
+            )
+            val music = EditorClip(
+                id = "e2e-music", assetId = "asset-e2e-music",
+                kind = EditorMediaKind.AUDIO, startMs = 0L, durationMs = 2_000L
+            )
+            val overlay = EditorClip(
+                id = "e2e-overlay", assetId = "asset-e2e-overlay",
+                kind = EditorMediaKind.VIDEO, startMs = 0L, durationMs = 2_000L
+            )
+            val project = EditorProject(
+                id = "production-e2e-project",
+                name = "Production multitrack export",
+                width = 160,
+                height = 90,
+                tracks = listOf(
+                    EditorTrack("e2e-base-track", "Base", EditorMediaKind.VIDEO, listOf(base)),
+                    EditorTrack("e2e-audio-track", "Musica", EditorMediaKind.AUDIO, listOf(music)),
+                    EditorTrack("e2e-overlay-track", "Overlay", EditorMediaKind.VIDEO, listOf(overlay))
+                )
+            )
+            val assets = listOf(
+                MediaAsset(base.assetId, workspaceId, "content://test/e2e-base", "video/mp4", baseFile.length(), 1L, MediaAssetSource.IMPORTED),
+                MediaAsset(music.assetId, workspaceId, "content://test/e2e-music", "audio/wav", audioFile.length(), 1L, MediaAssetSource.IMPORTED),
+                MediaAsset(overlay.assetId, workspaceId, "content://test/e2e-overlay", "video/mp4", overlayFile.length(), 1L, MediaAssetSource.IMPORTED)
+            )
+            val plan = EditorMultiTrackCompositionPlan.build(project)
+            assertTrue("Il piano di produzione deve essere supportato: ${plan.unsupportedReasons}", plan.isSupported)
+
+            val composition = buildMultiTrackMedia3Composition(
+                project, plan, assets,
+                mapOf(
+                    base.assetId to baseFile,
+                    music.assetId to audioFile,
+                    overlay.assetId to overlayFile
+                )
+            )
+            assertEquals(
+                listOf(setOf(C.TRACK_TYPE_VIDEO), setOf(C.TRACK_TYPE_VIDEO), setOf(C.TRACK_TYPE_AUDIO)),
+                composition.sequences.map { it.trackTypes.toSet() }
+            )
+
+            exportAndWait(context, composition, output)
+            assertTrue("Il builder di produzione deve generare un MP4 non vuoto.", output.isFile && output.length() > 0L)
+            assertTrue("La durata esportata deve essere vicina a due secondi.", readDurationMs(output) in 1_800L..2_200L)
+
+            val extractor = android.media.MediaExtractor()
+            try {
+                extractor.setDataSource(output.absolutePath)
+                val mimeTypes = (0 until extractor.trackCount).mapNotNull { index ->
+                    extractor.getTrackFormat(index).getString(android.media.MediaFormat.KEY_MIME)
+                }
+                assertTrue("L'MP4 deve contenere una traccia video: $mimeTypes", mimeTypes.any { it.startsWith("video/") })
+                assertTrue("L'MP4 deve contenere una traccia audio: $mimeTypes", mimeTypes.any { it.startsWith("audio/") })
+            } finally {
+                extractor.release()
+            }
+        } finally {
+            listOf(baseFile, overlayFile, audioFile, output).forEach(File::delete)
+            directory.delete()
+        }
+    }
+
+    private fun writePcm16MonoWav(file: File, durationMs: Long) {
+        val sampleRate = 44_100
+        val channels = 1
+        val bitsPerSample = 16
+        val dataSize = (sampleRate * channels * (bitsPerSample / 8) * durationMs / 1_000L).toInt()
+        val byteRate = sampleRate * channels * bitsPerSample / 8
+        file.outputStream().buffered().use { stream ->
+            val header = java.nio.ByteBuffer.allocate(44).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            header.put("RIFF".toByteArray(Charsets.US_ASCII))
+            header.putInt(36 + dataSize)
+            header.put("WAVE".toByteArray(Charsets.US_ASCII))
+            header.put("fmt ".toByteArray(Charsets.US_ASCII))
+            header.putInt(16)
+            header.putShort(1)
+            header.putShort(channels.toShort())
+            header.putInt(sampleRate)
+            header.putInt(byteRate)
+            header.putShort((channels * bitsPerSample / 8).toShort())
+            header.putShort(bitsPerSample.toShort())
+            header.put("data".toByteArray(Charsets.US_ASCII))
+            header.putInt(dataSize)
+            stream.write(header.array())
+            val samples = java.nio.ByteBuffer.allocate(dataSize).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            repeat(dataSize / 2) { index ->
+                val t = index.toDouble() / sampleRate
+                val value = (kotlin.math.sin(2.0 * Math.PI * 440.0 * t) * 4_000.0).toInt()
+                samples.putShort(value.toShort())
+            }
+            stream.write(samples.array())
+        }
+    }
+
+
 }
