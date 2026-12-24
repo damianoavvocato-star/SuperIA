@@ -185,6 +185,18 @@ class EditorMultiTrackCompositionPlanTest {
 
 
 
+    @Test fun ordersVisualSequencesBeforeAudioOnlySequencesWithoutReorderingEitherGroup() {
+        val visualBase = EditorMedia3TrackPlan("base", true, emptyList(), 2_000)
+        val audio = EditorMedia3TrackPlan("music", false, emptyList(), 2_000)
+        val visualOverlay = EditorMedia3TrackPlan("overlay", true, emptyList(), 2_000)
+
+        val ordered = orderMedia3CompositionTracks(listOf(visualBase, audio, visualOverlay))
+
+        assertEquals(listOf("base", "overlay", "music"), ordered.map { it.trackId })
+        assertTrue(ordered.take(2).all { it.isVisual })
+        assertFalse(ordered.last().isVisual)
+    }
+
     @Test fun productionCompositorMapsOpacityToVisualTrackInputsOnly() {
         val base = EditorClip(
             id = "base-opacity", assetId = "asset-base-opacity",
