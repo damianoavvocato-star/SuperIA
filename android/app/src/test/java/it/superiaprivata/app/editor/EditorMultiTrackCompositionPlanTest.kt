@@ -395,4 +395,36 @@ class EditorPositionNdcConversionTest {
             editorPositionToNdcX(Double.NaN, 1080)
         }
     }
-}
+
+    @Test fun visualInputOpacityIndicesStayAlignedWhenAudioTrackIsInterleaved() {
+        val base = EditorClip(
+            id = "base-interleaved", assetId = "asset-base-interleaved",
+            kind = EditorMediaKind.VIDEO, startMs = 0, durationMs = 2_000,
+            keyframes = listOf(EditorKeyframe(0, EditorKeyframeProperty.OPACITY, 0.2))
+        )
+        val overlay = EditorClip(
+            id = "overlay-interleaved", assetId = "asset-overlay-interleaved",
+            kind = EditorMediaKind.VIDEO, startMs = 0, durationMs = 2_000,
+            keyframes = listOf(EditorKeyframe(0, EditorKeyframeProperty.OPACITY, 0.8))
+        )
+        val audio = clip("audio-interleaved", EditorMediaKind.AUDIO, 0, 2_000)
+        val plan = EditorMultiTrackCompositionPlan.build(project(
+            EditorTrack("base", "Base", EditorMediaKind.VIDEO, listOf(base)),
+            EditorTrack("music", "Musica", EditorMediaKind.AUDIO, listOf(audio)),
+            EditorTrack("overlay", "Overlay", EditorMediaKind.VIDEO, listOf(overlay))
+        ))
+        assertTrue(plan.unsupportedReasons.joinToString(), plan.isSupported)
+
+        val ordered = orderMedia3CompositionTracks(plan.tracks)
+        assertEquals(listOf("base", "overlay", "music"), ordered.map { it.trackId })
+        assertEquals(
+            ordered.filter { it.isVisual }.map { it.trackId },
+            plan.tracks.filter { it.isVisual }.map { it.trackId }
+        )
+
+        val settings = EditorVideoCompositorSettings(1_080, 1_920, plan)
+        assertEquals(0.2f, settings.alphaAt(0, 500_000), 0.0001f)
+        assertEquals(0.8f, settings.alphaAt(1, 500_000), 0.0001f)
+        assertEquals(1.0f, settings.alphaAt(2, 500_000), 0.0001f)
+    }
+}\n
