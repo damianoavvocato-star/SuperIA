@@ -33,6 +33,17 @@ import it.superiaprivata.app.multimedia.MediaAsset
 import java.io.File
 
 /**
+ * Keeps visual sequences contiguous and in project order before audio-only
+ * sequences. VideoCompositorSettings input IDs address video compositor inputs;
+ * placing audio-only sequences last also keeps IDs stable if the implementation
+ * maps them by composition sequence position.
+ */
+internal fun orderMedia3CompositionTracks(
+    tracks: List<EditorMedia3TrackPlan>
+): List<EditorMedia3TrackPlan> =
+    tracks.filter { it.isVisual } + tracks.filterNot { it.isVisual }
+
+/**
  * Builds one Media3 sequence per active editor track.
  *
  * Independent visual sequences are composited by Transformer; independent
@@ -51,7 +62,7 @@ internal fun buildMultiTrackMedia3Composition(
     }
     val assetsByClip = EditorMediaAssetPreflight.resolve(plan.clips, assets)
 
-    val sequences = plan.tracks.map { track ->
+    val sequences = orderMedia3CompositionTracks(plan.tracks).map { track ->
         val editedItems = track.clips.map { clip ->
             val asset = assetsByClip[clip.id] ?: error("Asset non trovato per ${clip.id}.")
             val file = files[asset.id] ?: error("Copia temporanea non disponibile per ${clip.id}.")
