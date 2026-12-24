@@ -444,37 +444,5 @@ class EditorCrossfadePrototypeInstrumentedTest {
         }
     }
 
-(file: File, durationMs: Long) {
-        val sampleRate = 44_100
-        val channels = 1
-        val bitsPerSample = 16
-        val dataSize = (sampleRate * channels * (bitsPerSample / 8) * durationMs / 1_000L).toInt()
-        val byteRate = sampleRate * channels * bitsPerSample / 8
-        file.outputStream().buffered().use { stream ->
-            val header = java.nio.ByteBuffer.allocate(44).order(java.nio.ByteOrder.LITTLE_ENDIAN)
-            header.put("RIFF".toByteArray(Charsets.US_ASCII))
-            header.putInt(36 + dataSize)
-            header.put("WAVE".toByteArray(Charsets.US_ASCII))
-            header.put("fmt ".toByteArray(Charsets.US_ASCII))
-            header.putInt(16)
-            header.putShort(1)
-            header.putShort(channels.toShort())
-            header.putInt(sampleRate)
-            header.putInt(byteRate)
-            header.putShort((channels * bitsPerSample / 8).toShort())
-            header.putShort(bitsPerSample.toShort())
-            header.put("data".toByteArray(Charsets.US_ASCII))
-            header.putInt(dataSize)
-            stream.write(header.array())
-            val samples = java.nio.ByteBuffer.allocate(dataSize).order(java.nio.ByteOrder.LITTLE_ENDIAN)
-            repeat(dataSize / 2) { index ->
-                val t = index.toDouble() / sampleRate
-                val value = (kotlin.math.sin(2.0 * Math.PI * 440.0 * t) * 4_000.0).toInt()
-                samples.putShort(value.toShort())
-            }
-            stream.write(samples.array())
-        }
-    }
-
 
 }
