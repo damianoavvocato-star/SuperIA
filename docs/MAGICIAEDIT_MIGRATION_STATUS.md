@@ -48,3 +48,8 @@ Le fixture H.264 sono generate sul runner CI con FFmpeg e contengono elementi in
 La portata del risultato resta circoscritta: il test esercita `buildEditorCrossfadePrototypeComposition`, non `EditorCompositionExporter` e `buildMultiTrackMedia3Composition`. Il prototipo non è collegato all'esportazione di produzione; `EditorMultiTrackCompositionPlan` continua correttamente a rifiutare le transizioni. Non sono ancora dimostrati preview/export parity, audio crossfade/mix avanzato, clip reali arbitrarie o funzionamento sul Realme C75 fisico.
 
 Nessun APK di rilascio prodotto. PR #1 resta draft e non unita; `main` non è stato modificato; il repository sorgente MagicIAedit è conservato.
+
+
+## Verifica licenza repository sorgente — 24 dicembre 2026
+
+È stato ispezionato l'albero Git completo del repository sorgente `damianoavvocato-star/editore-foto-video-ia` sia sul branch `main` (70 elementi) sia sul branch `feature/magiciaedit-cloud-foundation` (198 elementi). In nessuno dei due alberi compare un file `LICENSE`, `COPYING` o `NOTICE`. Questo non stabilisce chi detenga i diritti sui singoli contributi, ma significa che il repository non espone una licenza di riutilizzo verificabile. Prima di copiare altro codice dal sorgente occorre chiarire i diritti/autorizzazione; fino ad allora si procede con implementazioni indipendenti e si conserva il repository originale.
