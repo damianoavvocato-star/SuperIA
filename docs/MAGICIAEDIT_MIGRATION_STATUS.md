@@ -33,3 +33,18 @@ Nella stessa run risultano superati anche gli altri cinque workflow: [Android va
 Il test crossfade usa ancora fixture MP4 sintetiche statiche. Non dimostra il funzionamento con clip animate/reali, audio in dissolvenza, parità preview/export o dispositivo fisico Realme C75. Il prototipo rimane isolato e il planner di produzione continua a bloccare le transizioni non supportate. Il test non autorizza a dichiarare completata la funzione crossfade.
 
 Nessun APK di rilascio prodotto; PR #1 ancora draft/non unita; `main` invariato; repository sorgente conservato.
+
+
+## Aggiornamento test strumentali — fixture MP4 animate e sequenze allineate, 24 dicembre 2026
+
+La run [51556153821](https://github.com/damianoavvocato-star/SuperIA/actions/runs/51556153821), sul commit `caf618debf58ffe3b8e741c43f393e7fe83fb985`, è terminata con successo per entrambi i job:
+- `android-validation`: successo; test unitari Android e compilazione dei test strumentali completati.
+- `android-instrumentation`: successo; emulatore API 34 e tutte le fasi strumentali completate.
+- `EditorCrossfadePrototypeInstrumentedTest`: `OK (3 tests)`. I test coprono controllo MP4 singolo, controllo sequenziale di due MP4 e dissolvenza intermedia visibile tra due clip H.264 animate.
+- La suite strumentale complessiva riporta `OK (61 tests)` e `All instrumentation phases passed.`.
+
+Le fixture H.264 sono generate sul runner CI con FFmpeg e contengono elementi in movimento. Il test della dissolvenza verifica anche i pixel del video esportato prima, durante e dopo l'intervallo di transizione. Questo risultato supera i precedenti timeout/muxer error nei controlli strumentali del prototipo.
+
+La portata del risultato resta circoscritta: il test esercita `buildEditorCrossfadePrototypeComposition`, non `EditorCompositionExporter` e `buildMultiTrackMedia3Composition`. Il prototipo non è collegato all'esportazione di produzione; `EditorMultiTrackCompositionPlan` continua correttamente a rifiutare le transizioni. Non sono ancora dimostrati preview/export parity, audio crossfade/mix avanzato, clip reali arbitrarie o funzionamento sul Realme C75 fisico.
+
+Nessun APK di rilascio prodotto. PR #1 resta draft e non unita; `main` non è stato modificato; il repository sorgente MagicIAedit è conservato.
