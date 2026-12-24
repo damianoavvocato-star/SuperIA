@@ -184,6 +184,32 @@ class EditorMultiTrackCompositionPlanTest {
 
 
 
+
+    @Test fun productionCompositorMapsOpacityToVisualTrackInputsOnly() {
+        val base = EditorClip(
+            id = "base-opacity", assetId = "asset-base-opacity",
+            kind = EditorMediaKind.VIDEO, startMs = 0, durationMs = 2_000,
+            keyframes = listOf(EditorKeyframe(0, EditorKeyframeProperty.OPACITY, 0.25))
+        )
+        val overlay = EditorClip(
+            id = "overlay-opacity", assetId = "asset-overlay-opacity",
+            kind = EditorMediaKind.VIDEO, startMs = 0, durationMs = 2_000,
+            keyframes = listOf(EditorKeyframe(0, EditorKeyframeProperty.OPACITY, 0.75))
+        )
+        val audio = clip("audio-opacity", EditorMediaKind.AUDIO, 0, 2_000)
+        val plan = EditorMultiTrackCompositionPlan.build(project(
+            EditorTrack("base", "Base", EditorMediaKind.VIDEO, listOf(base)),
+            EditorTrack("music", "Musica", EditorMediaKind.AUDIO, listOf(audio)),
+            EditorTrack("overlay", "Overlay", EditorMediaKind.VIDEO, listOf(overlay))
+        ))
+        assertTrue(plan.unsupportedReasons.joinToString(), plan.isSupported)
+
+        val settings = EditorVideoCompositorSettings(1_080, 1_920, plan)
+        assertEquals(0.25f, settings.alphaAt(0, 500_000), 0.0001f)
+        assertEquals(0.75f, settings.alphaAt(1, 500_000), 0.0001f)
+        assertEquals(1.0f, settings.alphaAt(2, 500_000), 0.0001f)
+    }
+
     @Test fun acceptsOpacityKeyframesWithinUnitRange() {
         val opacityClip = EditorClip(
             id = "opacity", assetId = "asset-opacity", kind = EditorMediaKind.VIDEO,
