@@ -114,7 +114,14 @@ internal fun buildMultiTrackMedia3Composition(
                 }
                 .build()
         }
-        EditedMediaItemSequence.Builder(editedItems).build()
+        val trackTypes = if (track.isVisual) {
+            setOf(C.TRACK_TYPE_VIDEO)
+        } else {
+            setOf(C.TRACK_TYPE_AUDIO)
+        }
+        EditedMediaItemSequence.Builder(trackTypes)
+            .addItems(editedItems)
+            .build()
     }
 
     return Composition.Builder(sequences)
