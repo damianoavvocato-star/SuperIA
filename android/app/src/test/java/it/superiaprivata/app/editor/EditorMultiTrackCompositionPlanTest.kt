@@ -429,4 +429,4 @@ class EditorPositionNdcConversionTest {
     }
 
 
-}\n
+}
