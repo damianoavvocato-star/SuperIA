@@ -1,6 +1,7 @@
 package it.superiaprivata.app.editor
 
 import android.media.MediaMetadataRetriever
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
@@ -15,6 +16,7 @@ import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,6 +24,9 @@ import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import java.util.UUID
+import it.superiaprivata.app.multimedia.MediaAsset
+import it.superiaprivata.app.multimedia.MediaAssetSource
 
 /**
  * End-to-end Media3 test using two independently encoded, animated H.264 MP4
@@ -295,4 +300,81 @@ class EditorCrossfadePrototypeInstrumentedTest {
         assertTrue("Timeout durante l'export Media3.", completed.await(180, TimeUnit.SECONDS))
         failure.get()?.let { throw AssertionError("Export Media3 fallito.", it) }
     }
+
+    @Test
+    fun productionBuilderKeepsVisualSequencesBeforeInterleavedAudioTrack() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val directory = File(context.cacheDir, "production-multitrack-builder").apply {
+            check(exists() || mkdirs()) { "Impossibile creare la cartella del test multitraccia." }
+        }
+        val workspaceId = UUID.randomUUID().toString()
+        val baseFile = File(directory, "base.mp4").apply { writeBytes(byteArrayOf(1)) }
+        val audioFile = File(directory, "music.m4a").apply { writeBytes(byteArrayOf(1)) }
+        val overlayFile = File(directory, "overlay.mp4").apply { writeBytes(byteArrayOf(1)) }
+
+        try {
+            val base = EditorClip(
+                id = "production-base", assetId = "asset-production-base",
+                kind = EditorMediaKind.VIDEO, startMs = 0L, durationMs = 2_000L,
+                keyframes = listOf(EditorKeyframe(0L, EditorKeyframeProperty.OPACITY, 0.2))
+            )
+            val music = EditorClip(
+                id = "production-music", assetId = "asset-production-music",
+                kind = EditorMediaKind.AUDIO, startMs = 0L, durationMs = 2_000L
+            )
+            val overlay = EditorClip(
+                id = "production-overlay", assetId = "asset-production-overlay",
+                kind = EditorMediaKind.VIDEO, startMs = 0L, durationMs = 2_000L,
+                keyframes = listOf(EditorKeyframe(0L, EditorKeyframeProperty.OPACITY, 0.8))
+            )
+            val project = EditorProject(
+                id = "production-builder-project",
+                name = "Production builder test",
+                width = 160,
+                height = 90,
+                tracks = listOf(
+                    EditorTrack("base-track", "Base", EditorMediaKind.VIDEO, listOf(base)),
+                    EditorTrack("music-track", "Musica", EditorMediaKind.AUDIO, listOf(music)),
+                    EditorTrack("overlay-track", "Overlay", EditorMediaKind.VIDEO, listOf(overlay))
+                )
+            )
+            val assets = listOf(
+                MediaAsset(base.assetId, workspaceId, "content://test/base", "video/mp4", 1L, 1L, MediaAssetSource.IMPORTED),
+                MediaAsset(music.assetId, workspaceId, "content://test/music", "audio/mp4", 1L, 1L, MediaAssetSource.IMPORTED),
+                MediaAsset(overlay.assetId, workspaceId, "content://test/overlay", "video/mp4", 1L, 1L, MediaAssetSource.IMPORTED)
+            )
+            val plan = EditorMultiTrackCompositionPlan.build(project)
+            assertTrue(plan.unsupportedReasons.joinToString(), plan.isSupported)
+
+            val composition = buildMultiTrackMedia3Composition(
+                project,
+                plan,
+                assets,
+                mapOf(
+                    base.assetId to baseFile,
+                    music.assetId to audioFile,
+                    overlay.assetId to overlayFile
+                )
+            )
+
+            assertEquals(3, composition.sequences.size)
+            assertEquals(
+                listOf(
+                    setOf(C.TRACK_TYPE_VIDEO),
+                    setOf(C.TRACK_TYPE_VIDEO),
+                    setOf(C.TRACK_TYPE_AUDIO)
+                ),
+                composition.sequences.map { it.trackTypes.toSet() }
+            )
+            val settings = composition.videoCompositorSettings as EditorVideoCompositorSettings
+            assertEquals(0.2f, settings.alphaAt(0, 500_000L), 0.0001f)
+            assertEquals(0.8f, settings.alphaAt(1, 500_000L), 0.0001f)
+        } finally {
+            listOf(baseFile, audioFile, overlayFile).forEach(File::delete)
+            directory.delete()
+        }
+    }
+
+
 }
