@@ -138,6 +138,11 @@ internal fun buildEditorCrossfadePrototypeComposition(
         inputsById.keys == plan.sequencesInCompositorOrder.map { it.clipId }.toSet()
     ) { "Le clip fornite non corrispondono al piano di transizione." }
 
+    // Every layer must span the same composition duration. A leading gap aligns
+    // the clip's start; a trailing gap keeps shorter layers alive until the
+    // timeline ends. The compositor must discard both gap regions by returning
+    // alpha zero for timestamps outside the corresponding clip interval.
+    val compositionEndMs = plan.sequencesInCompositorOrder.maxOf { it.endMs }
     val sequences = plan.sequencesInCompositorOrder.map { sequence ->
         val clipInput = requireNotNull(inputsById[sequence.clipId])
         val builder = EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_VIDEO))
@@ -145,6 +150,10 @@ internal fun buildEditorCrossfadePrototypeComposition(
             builder.addGap(Math.multiplyExact(sequence.startMs, 1_000L))
         }
         builder.addItem(clipInput.second)
+        val trailingGapMs = compositionEndMs - sequence.endMs
+        if (trailingGapMs > 0L) {
+            builder.addGap(Math.multiplyExact(trailingGapMs, 1_000L))
+        }
         builder.build()
     }
 
