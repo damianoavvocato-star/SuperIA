@@ -102,6 +102,11 @@ jobs:
             -vf "geq=r='if(between(X,90-40*T,106-40*T)*between(Y,40,50),255,0)':g='if(between(X,90-40*T,106-40*T)*between(Y,40,50),255,0)':b='255'" \
             -an -c:v libx264 -preset ultrafast -pix_fmt yuv420p -movflags +faststart \
             android/app/src/androidTest/assets/crossfade/incoming-blue.mp4
+          ffmpeg -hide_banner -loglevel error -y \
+            -i android/app/src/androidTest/assets/crossfade/outgoing-red.mp4 \
+            -f lavfi -i "sine=frequency=440:sample_rate=44100:duration=2" \
+            -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 96k -shortest -movflags +faststart \
+            android/app/src/androidTest/assets/crossfade/outgoing-red-with-aac.mp4
       - name: Run Android instrumentation tests on emulator
         uses: reactivecircus/android-emulator-runner@v2
         env:
