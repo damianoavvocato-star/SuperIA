@@ -486,6 +486,44 @@ class EditorCrossfadePrototypeInstrumentedTest {
     }
 
     @Test
+    fun exportsSingleVideoWithEmbeddedAacAudioUsingDirectMedia3Sequence() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val directory = File(context.cacheDir, "embedded-aac-control").apply {
+            check(exists() || mkdirs()) { "Impossibile creare la cartella video+AAC." }
+        }
+        val source = File(directory, "video-with-aac.mp4")
+        val output = File(directory, "embedded-aac-output.mp4")
+        listOf(source, output).forEach(File::delete)
+
+        try {
+            copyTestAsset(instrumentation.context, "crossfade/outgoing-red-with-aac.mp4", source)
+            val sequence = androidx.media3.transformer.EditedMediaItemSequence.Builder(
+                setOf(C.TRACK_TYPE_VIDEO, C.TRACK_TYPE_AUDIO)
+            ).addItem(videoItem(source)).build()
+            val composition = Composition.Builder(listOf(sequence)).build()
+
+            exportAndWait(context, composition, output)
+
+            assertTrue("L'export video+AAC deve produrre un MP4 non vuoto.", output.isFile && output.length() > 0L)
+            val extractor = android.media.MediaExtractor()
+            try {
+                extractor.setDataSource(output.absolutePath)
+                val mimeTypes = (0 until extractor.trackCount).mapNotNull { index ->
+                    extractor.getTrackFormat(index).getString(android.media.MediaFormat.KEY_MIME)
+                }
+                assertTrue("L'MP4 deve contenere video: $mimeTypes", mimeTypes.any { it.startsWith("video/") })
+                assertTrue("L'MP4 deve contenere audio AAC: $mimeTypes", mimeTypes.any { it == "audio/mp4a-latm" })
+            } finally {
+                extractor.release()
+            }
+        } finally {
+            listOf(source, output).forEach(File::delete)
+            directory.delete()
+        }
+    }
+
+    @Test
     fun exportsSingleVideoWithPcmAudioUsingDirectMedia3Sequences() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
