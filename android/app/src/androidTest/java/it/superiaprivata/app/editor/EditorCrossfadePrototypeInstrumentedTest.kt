@@ -446,6 +446,46 @@ class EditorCrossfadePrototypeInstrumentedTest {
 
 
     @Test
+    fun exportsPcmAudioOnlyUsingDirectMedia3Sequence() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val directory = File(context.cacheDir, "audio-only-control").apply {
+            check(exists() || mkdirs()) { "Impossibile creare la cartella audio-only." }
+        }
+        val audioFile = File(directory, "audio.wav")
+        val output = File(directory, "audio-only-output.mp4")
+        listOf(audioFile, output).forEach(File::delete)
+
+        try {
+            writePcm16MonoWav(audioFile, 2_000)
+            val audio = EditedMediaItem.Builder(MediaItem.fromUri(audioFile.toURI().toString()))
+                .setRemoveVideo(true)
+                .build()
+            val audioSequence = androidx.media3.transformer.EditedMediaItemSequence.Builder(
+                setOf(C.TRACK_TYPE_AUDIO)
+            ).addItem(audio).build()
+            val composition = Composition.Builder(listOf(audioSequence)).build()
+
+            exportAndWait(context, composition, output)
+
+            assertTrue("Il controllo audio-only deve produrre un MP4.", output.isFile && output.length() > 0L)
+            val extractor = android.media.MediaExtractor()
+            try {
+                extractor.setDataSource(output.absolutePath)
+                val mimeTypes = (0 until extractor.trackCount).mapNotNull { index ->
+                    extractor.getTrackFormat(index).getString(android.media.MediaFormat.KEY_MIME)
+                }
+                assertTrue("Il controllo audio-only deve contenere audio: $mimeTypes", mimeTypes.any { it.startsWith("audio/") })
+            } finally {
+                extractor.release()
+            }
+        } finally {
+            listOf(audioFile, output).forEach(File::delete)
+            directory.delete()
+        }
+    }
+
+    @Test
     fun exportsSingleVideoWithPcmAudioUsingDirectMedia3Sequences() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
