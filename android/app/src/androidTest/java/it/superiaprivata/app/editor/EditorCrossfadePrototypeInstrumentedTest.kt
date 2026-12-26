@@ -445,4 +445,114 @@ class EditorCrossfadePrototypeInstrumentedTest {
     }
 
 
+    @Test
+    fun productionBuilderExportsSingleVideoWithPcmAudioTrack() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val directory = File(context.cacheDir, "production-video-with-audio").apply {
+            check(exists() || mkdirs()) { "Impossibile creare la cartella export audio." }
+        }
+        val workspaceId = UUID.randomUUID().toString()
+        val videoFile = File(directory, "video.mp4")
+        val audioFile = File(directory, "audio.wav")
+        val output = File(directory, "video-with-audio-output.mp4")
+        listOf(videoFile, audioFile, output).forEach(File::delete)
+
+        try {
+            copyTestAsset(instrumentation.context, "crossfade/outgoing-red.mp4", videoFile)
+            writePcm16MonoWav(audioFile, 2_000)
+            val video = EditorClip(
+                id = "e2e-video-audio-video", assetId = "asset-e2e-video-audio-video",
+                kind = EditorMediaKind.VIDEO, startMs = 0L, durationMs = 2_000L
+            )
+            val audio = EditorClip(
+                id = "e2e-video-audio-audio", assetId = "asset-e2e-video-audio-audio",
+                kind = EditorMediaKind.AUDIO, startMs = 0L, durationMs = 2_000L
+            )
+            val project = EditorProject(
+                id = "production-video-audio-project",
+                name = "Production video with PCM audio",
+                width = 160,
+                height = 90,
+                tracks = listOf(
+                    EditorTrack("video-track", "Video", EditorMediaKind.VIDEO, listOf(video)),
+                    EditorTrack("audio-track", "Audio", EditorMediaKind.AUDIO, listOf(audio))
+                )
+            )
+            val assets = listOf(
+                MediaAsset(video.assetId, workspaceId, "content://test/video", "video/mp4",
+                    videoFile.length(), 1L, MediaAssetSource.IMPORTED),
+                MediaAsset(audio.assetId, workspaceId, "content://test/audio", "audio/wav",
+                    audioFile.length(), 1L, MediaAssetSource.IMPORTED)
+            )
+            val plan = EditorMultiTrackCompositionPlan.build(project)
+            assertTrue("Il piano video+audio deve essere supportato: ${plan.unsupportedReasons}", plan.isSupported)
+            val composition = buildMultiTrackMedia3Composition(
+                project, plan, assets,
+                mapOf(video.assetId to videoFile, audio.assetId to audioFile)
+            )
+            assertEquals(
+                listOf(setOf(C.TRACK_TYPE_VIDEO), setOf(C.TRACK_TYPE_AUDIO)),
+                composition.sequences.map { it.trackTypes.toSet() }
+            )
+
+            exportAndWait(context, composition, output)
+
+            assertTrue("L'export MP4 video+audio deve essere non vuoto.", output.isFile && output.length() > 0L)
+            assertTrue("La durata video+audio deve essere vicina a due secondi.",
+                readDurationMs(output) in 1_800L..2_200L)
+            val extractor = android.media.MediaExtractor()
+            try {
+                extractor.setDataSource(output.absolutePath)
+                val mimeTypes = (0 until extractor.trackCount).mapNotNull { index ->
+                    extractor.getTrackFormat(index).getString(android.media.MediaFormat.KEY_MIME)
+                }
+                assertTrue("L'MP4 deve contenere video: $mimeTypes", mimeTypes.any { it.startsWith("video/") })
+                assertTrue("L'MP4 deve contenere audio: $mimeTypes", mimeTypes.any { it.startsWith("audio/") })
+            } finally {
+                extractor.release()
+            }
+        } finally {
+            listOf(videoFile, audioFile, output).forEach(File::delete)
+            directory.delete()
+        }
+    }
+
+    private fun writePcm16MonoWav(file: File, durationMs: Int) {
+        val sampleRate = 44_100
+        val sampleCount = sampleRate * durationMs / 1_000
+        val dataSize = sampleCount * 2
+        file.outputStream().use { stream ->
+            fun writeAscii(value: String) = stream.write(value.toByteArray(Charsets.US_ASCII))
+            fun writeShortLe(value: Int) {
+                stream.write(value and 0xff)
+                stream.write((value shr 8) and 0xff)
+            }
+            fun writeIntLe(value: Int) {
+                stream.write(value and 0xff)
+                stream.write((value shr 8) and 0xff)
+                stream.write((value shr 16) and 0xff)
+                stream.write((value shr 24) and 0xff)
+            }
+            writeAscii("RIFF")
+            writeIntLe(36 + dataSize)
+            writeAscii("WAVE")
+            writeAscii("fmt ")
+            writeIntLe(16)
+            writeShortLe(1)
+            writeShortLe(1)
+            writeIntLe(sampleRate)
+            writeIntLe(sampleRate * 2)
+            writeShortLe(2)
+            writeShortLe(16)
+            writeAscii("data")
+            writeIntLe(dataSize)
+            repeat(sampleCount) { index ->
+                val sample = (kotlin.math.sin(2.0 * Math.PI * 440.0 * index / sampleRate) * 4_000.0).toInt()
+                writeShortLe(sample)
+            }
+        }
+    }
+
+
 }
