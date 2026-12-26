@@ -124,9 +124,17 @@ internal fun buildMultiTrackMedia3Composition(
             .build()
     }
 
-    return Composition.Builder(sequences)
-        .setVideoCompositorSettings(EditorVideoCompositorSettings(project.width, project.height, plan))
-        .build()
+    val visualSequenceCount = orderMedia3CompositionTracks(plan.tracks).count { it.isVisual }
+    val compositionBuilder = Composition.Builder(sequences)
+    // Media3's SingleInputVideoGraph has no VideoCompositor and rejects even
+    // harmless compositor settings. Only configure the compositor when two
+    // or more visual sequences actually need composition.
+    if (visualSequenceCount > 1) {
+        compositionBuilder.setVideoCompositorSettings(
+            EditorVideoCompositorSettings(project.width, project.height, plan)
+        )
+    }
+    return compositionBuilder.build()
 }
 
 
