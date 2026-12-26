@@ -446,6 +446,55 @@ class EditorCrossfadePrototypeInstrumentedTest {
 
 
     @Test
+    fun exportsSingleVideoWithPcmAudioUsingDirectMedia3Sequences() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val directory = File(context.cacheDir, "direct-video-audio-control").apply {
+            check(exists() || mkdirs()) { "Impossibile creare la cartella di controllo audio." }
+        }
+        val videoFile = File(directory, "video.mp4")
+        val audioFile = File(directory, "audio.wav")
+        val output = File(directory, "direct-video-audio-output.mp4")
+        listOf(videoFile, audioFile, output).forEach(File::delete)
+
+        try {
+            copyTestAsset(instrumentation.context, "crossfade/outgoing-red.mp4", videoFile)
+            writePcm16MonoWav(audioFile, 2_000)
+            val video = EditedMediaItem.Builder(MediaItem.fromUri(videoFile.toURI().toString()))
+                .setRemoveAudio(true)
+                .build()
+            val audio = EditedMediaItem.Builder(MediaItem.fromUri(audioFile.toURI().toString()))
+                .setRemoveVideo(true)
+                .build()
+            val videoSequence = androidx.media3.transformer.EditedMediaItemSequence.Builder(
+                setOf(C.TRACK_TYPE_VIDEO)
+            ).addItem(video).build()
+            val audioSequence = androidx.media3.transformer.EditedMediaItemSequence.Builder(
+                setOf(C.TRACK_TYPE_AUDIO)
+            ).addItem(audio).build()
+            val composition = Composition.Builder(listOf(videoSequence, audioSequence)).build()
+
+            exportAndWait(context, composition, output)
+
+            assertTrue("Il controllo diretto video+audio deve produrre un MP4.", output.isFile && output.length() > 0L)
+            val extractor = android.media.MediaExtractor()
+            try {
+                extractor.setDataSource(output.absolutePath)
+                val mimeTypes = (0 until extractor.trackCount).mapNotNull { index ->
+                    extractor.getTrackFormat(index).getString(android.media.MediaFormat.KEY_MIME)
+                }
+                assertTrue("Il controllo diretto deve contenere video: $mimeTypes", mimeTypes.any { it.startsWith("video/") })
+                assertTrue("Il controllo diretto deve contenere audio: $mimeTypes", mimeTypes.any { it.startsWith("audio/") })
+            } finally {
+                extractor.release()
+            }
+        } finally {
+            listOf(videoFile, audioFile, output).forEach(File::delete)
+            directory.delete()
+        }
+    }
+
+    @Test
     fun productionBuilderExportsSingleVideoWithPcmAudioTrack() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
