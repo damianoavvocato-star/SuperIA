@@ -106,6 +106,12 @@ object AgentTaskMachine {
         if (next !in allowedTransitions.getValue(task.status)) {
             throw InvalidTaskTransition(task.status, next)
         }
+        if (next == AgentTaskStatus.SUCCEEDED && task.steps.any {
+                it.status != AgentStepStatus.SUCCEEDED && it.status != AgentStepStatus.SKIPPED
+            }
+        ) {
+            throw IllegalStateException("Un'attività non può riuscire con passaggi ancora incompleti")
+        }
         return task.copy(
             status = next,
             failureReason = if (next == AgentTaskStatus.FAILED) {
@@ -126,6 +132,32 @@ object AgentTaskMachine {
         val existingIds = task.steps.map { it.id }.toSet()
         require(steps.none { it.id in existingIds }) { "ID passaggio duplicato" }
         return task.copy(steps = task.steps + steps)
+    }
+}
+
+
+class InvalidStepTransition(
+    current: AgentStepStatus,
+    requested: AgentStepStatus
+) : IllegalStateException("Transizione passaggio non valida: $current -> $requested")
+
+/** Enforces an explicit lifecycle for every executable step. */
+object AgentStepMachine {
+    private val allowedTransitions = mapOf(
+        AgentStepStatus.PENDING to setOf(AgentStepStatus.RUNNING, AgentStepStatus.SKIPPED),
+        AgentStepStatus.RUNNING to setOf(AgentStepStatus.SUCCEEDED, AgentStepStatus.FAILED),
+        AgentStepStatus.SUCCEEDED to emptySet(),
+        AgentStepStatus.FAILED to emptySet(),
+        AgentStepStatus.SKIPPED to emptySet()
+    )
+
+    fun transition(step: AgentStep, next: AgentStepStatus): AgentStep {
+        require(step.id.isNotBlank()) { "L'identificativo del passaggio è obbligatorio" }
+        require(step.toolId.isNotBlank()) { "Lo strumento del passaggio è obbligatorio" }
+        if (next !in allowedTransitions.getValue(step.status)) {
+            throw InvalidStepTransition(step.status, next)
+        }
+        return step.copy(status = next)
     }
 }
 
