@@ -18,7 +18,10 @@ class AgentCoreTest {
 
         val planned = AgentTaskMachine.transition(withSteps, AgentTaskStatus.PLANNED)
         val running = AgentTaskMachine.transition(planned, AgentTaskStatus.RUNNING)
-        val completed = AgentTaskMachine.transition(running, AgentTaskStatus.SUCCEEDED)
+        val executingStep = AgentStepMachine.transition(withSteps.steps.single(), AgentStepStatus.RUNNING)
+        val finishedStep = AgentStepMachine.transition(executingStep, AgentStepStatus.SUCCEEDED)
+        val readyToComplete = running.copy(steps = listOf(finishedStep))
+        val completed = AgentTaskMachine.transition(readyToComplete, AgentTaskStatus.SUCCEEDED)
 
         assertEquals(AgentTaskStatus.SUCCEEDED, completed.status)
         assertNull(completed.failureReason)
@@ -87,6 +90,35 @@ class AgentCoreTest {
         assertEquals("Formato non supportato", failed.failureReason)
         assertEquals(AgentTaskStatus.PLANNED, retried.status)
         assertNull(retried.failureReason)
+    }
+
+    @Test
+    fun taskCannotSucceedWhileAnyStepIsPendingOrRunning() {
+        val task = AgentTask(
+            id = "task-steps",
+            goal = "Completa i passaggi",
+            status = AgentTaskStatus.RUNNING,
+            steps = listOf(AgentStep("step-1", "files.read", "Leggi il file"))
+        )
+
+        assertThrows(IllegalStateException::class.java) {
+            AgentTaskMachine.transition(task, AgentTaskStatus.SUCCEEDED)
+        }
+    }
+
+    @Test
+    fun stepMustFollowPendingRunningTerminalLifecycle() {
+        val pending = AgentStep("step-2", "notes.write", "Salva la nota")
+        val running = AgentStepMachine.transition(pending, AgentStepStatus.RUNNING)
+        val succeeded = AgentStepMachine.transition(running, AgentStepStatus.SUCCEEDED)
+
+        assertEquals(AgentStepStatus.SUCCEEDED, succeeded.status)
+        assertThrows(InvalidStepTransition::class.java) {
+            AgentStepMachine.transition(succeeded, AgentStepStatus.RUNNING)
+        }
+        assertThrows(InvalidStepTransition::class.java) {
+            AgentStepMachine.transition(pending, AgentStepStatus.SUCCEEDED)
+        }
     }
 
     @Test
