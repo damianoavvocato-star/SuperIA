@@ -80,6 +80,38 @@ class AgentPersistentStore(context: Context, archiveName: String = ARCHIVE_NAME)
     }
 
     /**
+     * Marks in-flight work as interrupted after process death. It is never
+     * silently reset to PENDING: a local or external side effect may already
+     * have happened, so the user must inspect the result before retrying.
+     */
+    @Synchronized
+    fun recoverInterruptedTasks(nowEpochMs: Long): List<AgentTask> {
+        require(nowEpochMs >= 0L) { "Data di ripristino non valida." }
+        val recovered = mutableListOf<AgentTask>()
+        listTasks().filter { it.status == AgentTaskStatus.RUNNING }.forEach { task ->
+            val interruptedSteps = task.steps.map { step ->
+                if (step.status == AgentStepStatus.RUNNING) {
+                    AgentStepMachine.transition(step, AgentStepStatus.FAILED)
+                } else step
+            }
+            val failed = AgentTaskMachine.transition(
+                task.copy(steps = interruptedSteps),
+                AgentTaskStatus.FAILED,
+                "Esecuzione interrotta dalla chiusura dell'app. Verificare eventuali effetti prima di riprovare."
+            )
+            val event = AuditEvent(
+                taskId = task.id,
+                action = "execution_interrupted",
+                detail = "Ripristino sicuro: esito dell'ultimo passaggio non determinabile.",
+                timestampEpochMs = nowEpochMs
+            )
+            saveTask(failed, event)
+            recovered += failed
+        }
+        return recovered
+    }
+
+    /**
      * Reads audit events without exposing a mutation or deletion API.
      * A null taskId returns the complete local audit history.
      */
