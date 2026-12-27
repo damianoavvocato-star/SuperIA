@@ -83,3 +83,20 @@ La documentazione o una ricerca di mercato non valgono come implementazione. Non
 Questa politica si applica a tutte le capacità ispirate a Freevee, Google Docs, Perplexity, Playground, Fotor, CapCut, Anytype, Polarr (se era il prodotto inteso con “Pollar”), MiniMax H3, DeepSeek e ogni altro prodotto analizzato in seguito.
 
 Non modifica main, non unisce pull request e non autorizza la cancellazione del repository sorgente di MagicIAedit. Tali operazioni restano subordinate a verifica e approvazione esplicita.
+
+## 9. Nomenclatura e identità originali
+
+Ogni funzione destinata all'utente deve avere un nome SuperIA originale. I nomi dei prodotti esterni presenti nella documentazione di ricerca servono esclusivamente a identificare la categoria di capacità studiata e non devono diventare nomi di menu, moduli, pulsanti, modalità, preset o funzioni dell'app.
+
+Prima di adottare un nome:
+- creare una denominazione originale, semanticamente chiara e non derivata dal nome del prodotto di riferimento;
+- evitare imitazioni, varianti ortografiche, traduzioni troppo riconoscibili, assonanze intenzionali o combinazioni che possano suggerire affiliazione;
+- verificare i nomi distintivi tramite ricerche di marchi e nomi commerciali nei territori di distribuzione previsti;
+- documentare la ricerca, la decisione e l'eventuale parere legale nel registro di provenienza;
+- se emerge un rischio concreto di confusione, scartare il nome e sceglierne un altro.
+
+La regola vale per nomi visibili e, quando distintivi o esposti all'esterno, per identificatori di moduli, classi, servizi, pacchetti, API e formati. Gli identificatori tecnici generici e gli standard obbligatori possono mantenere la terminologia tecnica necessaria.
+
+Anche logo, icone, simboli, palette, tipografia, illustrazioni, microtesti, schermate e flussi devono essere progettati autonomamente. Non basta rinominare un elemento copiato: un elemento non originale o di provenienza dubbia va escluso e ricreato da una specifica astratta indipendente.
+
+Nessun nome viene considerato legalmente disponibile per il solo fatto di essere stato inventato internamente o di non comparire in una ricerca rapida. Prima della distribuzione servono verifiche aggiornate di marchi, domini e possibili conflitti nelle giurisdizioni pertinenti.
