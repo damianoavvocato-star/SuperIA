@@ -25,10 +25,10 @@ import javax.crypto.spec.GCMParameterSpec
  * Callers must not put passwords, access tokens, raw document contents, or
  * other secrets in task descriptions or audit details.
  */
-class AgentPersistentStore(context: Context) {
+class AgentPersistentStore(context: Context, archiveName: String = ARCHIVE_NAME) {
     private val appContext = context.applicationContext
     private val directory = File(appContext.filesDir, DIRECTORY_NAME)
-    private val archive = AtomicFile(File(directory, ARCHIVE_NAME))
+    private val archive = AtomicFile(File(directory, archiveName))
 
     init {
         check(directory.exists() || directory.mkdirs()) {
