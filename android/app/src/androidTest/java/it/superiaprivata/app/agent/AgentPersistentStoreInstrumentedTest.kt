@@ -126,6 +126,39 @@ class AgentPersistentStoreInstrumentedTest {
         }
     }
 
+    @Test
+    fun persistentExecutorStoresCheckpointAndFinalResult() {
+        val archiveName = testArchiveName()
+        try {
+            val store = AgentPersistentStore(context, archiveName)
+            val spec = ToolSpec("local.echo", "Restituisce un testo", ToolRisk.READ_ONLY)
+            val registry = LocalToolRegistry(listOf(spec))
+            val executor = LocalToolExecutor(
+                registry,
+                mapOf(spec.id to LocalToolHandler { "eseguito" }),
+                { 300L }
+            )
+            val persistent = PersistentLocalToolExecutor(store, registry, executor) { 300L }
+            val task = AgentTask(
+                id = "task-persistent-exec",
+                goal = "Esegui e conserva il risultato",
+                status = AgentTaskStatus.RUNNING,
+                steps = listOf(AgentStep("step-1", spec.id, "Esegui echo"))
+            )
+
+            val result = persistent.executeStep(task, "step-1", emptySet())
+
+            assertEquals(AgentStepStatus.SUCCEEDED, result.task.steps.single().status)
+            assertEquals(result.task, store.loadTask(task.id))
+            assertEquals(
+                listOf("step_execution_started", "step_succeeded"),
+                store.readAuditEvents(task.id).map { it.action }
+            )
+        } finally {
+            deleteTestArchive(archiveName)
+        }
+    }
+
     private fun testArchiveName() = "agent-test-" + UUID.randomUUID() + ".enc"
 
     private fun deleteTestArchive(name: String) {
