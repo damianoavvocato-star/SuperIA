@@ -1,0 +1,99 @@
+package it.superiaprivata.app.agent
+
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import android.content.Context
+import java.io.File
+import java.util.UUID
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class AgentPersistentStoreInstrumentedTest {
+    private val context: Context
+        get() = ApplicationProvider.getApplicationContext()
+
+    @Test
+    fun taskAndAuditSurviveStoreRecreation() {
+        val archiveName = testArchiveName()
+        try {
+            val task = AgentTask(
+                id = "task-persist-1",
+                goal = "Ripristina una sessione di lavoro",
+                status = AgentTaskStatus.RUNNING,
+                steps = listOf(
+                    AgentStep("step-1", "notes.read", "Leggi la nota", AgentStepStatus.SUCCEEDED),
+                    AgentStep("step-2", "notes.write", "Salva il riepilogo", AgentStepStatus.PENDING)
+                )
+            )
+            val event = AuditEvent(task.id, "step_succeeded", "notes.read; step-1", 123456L)
+
+            AgentPersistentStore(context, archiveName).saveTask(task, event)
+            val restoredStore = AgentPersistentStore(context, archiveName)
+
+            assertEquals(task, restoredStore.loadTask(task.id))
+            assertEquals(listOf(task), restoredStore.listTasks())
+            assertEquals(listOf(event), restoredStore.readAuditEvents(task.id))
+            assertNull(restoredStore.loadTask("missing-task"))
+        } finally {
+            deleteTestArchive(archiveName)
+        }
+    }
+
+    @Test
+    fun auditAppendIsIdempotentAndDoesNotReplaceEarlierEvents() {
+        val archiveName = testArchiveName()
+        try {
+            val store = AgentPersistentStore(context, archiveName)
+            val task = AgentTask(
+                id = "task-audit-1",
+                goal = "Verifica cronologia",
+                status = AgentTaskStatus.PLANNED
+            )
+            val first = AuditEvent(task.id, "task_planned", "Piano creato", 100L)
+            val second = AuditEvent(task.id, "approval_required", "share.send", 200L)
+
+            store.saveTask(task, first)
+            store.saveTask(task, first)
+            store.saveTask(task, second)
+
+            assertEquals(listOf(first, second), store.readAuditEvents(task.id))
+        } finally {
+            deleteTestArchive(archiveName)
+        }
+    }
+
+    @Test
+    fun persistedArchiveDoesNotExposeTaskTextInCleartext() {
+        val archiveName = testArchiveName()
+        try {
+            val privateText = "obiettivo-riservato-" + UUID.randomUUID()
+            val task = AgentTask(
+                id = "task-encrypted-1",
+                goal = privateText,
+                status = AgentTaskStatus.CREATED
+            )
+            AgentPersistentStore(context, archiveName).saveTask(task)
+
+            val file = File(File(context.filesDir, "agent"), archiveName)
+            assertTrue(file.isFile)
+            val storedBytes = String(file.readBytes(), Charsets.ISO_8859_1)
+            assertFalse(storedBytes.contains(privateText))
+            assertEquals(task, AgentPersistentStore(context, archiveName).loadTask(task.id))
+        } finally {
+            deleteTestArchive(archiveName)
+        }
+    }
+
+    private fun testArchiveName() = "agent-test-" + UUID.randomUUID() + ".enc"
+
+    private fun deleteTestArchive(name: String) {
+        val directory = File(context.filesDir, "agent")
+        File(directory, name).delete()
+        File(directory, "$name.bak").delete()
+    }
+}
