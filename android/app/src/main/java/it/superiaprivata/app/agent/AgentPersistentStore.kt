@@ -7,7 +7,7 @@ import android.util.AtomicFile
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.security.KeyGenerator
+import javax.crypto.KeyGenerator
 import java.security.KeyStore
 import java.security.MessageDigest
 import javax.crypto.Cipher
