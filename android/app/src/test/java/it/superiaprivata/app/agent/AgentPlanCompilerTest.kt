@@ -51,10 +51,14 @@ class AgentPlanCompilerTest {
 
     @Test
     fun enforcesMaximumPlanLength() {
-        val tooMany = List(33) { "media.inspect" }
-        // Duplicate validation may reject first; the invariant is that no oversized plan is accepted.
+        val manyTools = (1..33).map { index ->
+            ToolSpec("tool.$index", "Strumento $index", ToolRisk.READ_ONLY)
+        }
+        val largeRegistry = LocalToolRegistry(manyTools)
+        val tooMany = manyTools.map { it.id }
+
         assertTrue(runCatching {
-            AgentPlanCompiler.compile("task-5", "Obiettivo", tooMany, registry)
-        }.isFailure)
+            AgentPlanCompiler.compile("task-5", "Obiettivo", tooMany, largeRegistry)
+        }.exceptionOrNull() is IllegalArgumentException)
     }
 }
