@@ -260,26 +260,29 @@ class EditorCrossfadePrototypeInstrumentedTest {
         context: android.content.Context,
         composition: Composition,
         output: File,
-        decoderSelector: MediaCodecSelector = MediaCodecSelector.PREFER_SOFTWARE
+        decoderSelector: MediaCodecSelector? = MediaCodecSelector.PREFER_SOFTWARE
     ) {
         val completed = CountDownLatch(1)
         val failure = AtomicReference<ExportException?>()
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             // GitHub-hosted TCG emulators can expose a flaky goldfish H.264 decoder.
             // Prefer Android's software decoder for this deterministic composition test.
-            val decoderFactory = DefaultDecoderFactory.Builder(context)
-                .setMediaCodecSelector(decoderSelector)
-                .setEnableDecoderFallback(true)
-                .build()
-            val assetLoaderFactory = DefaultAssetLoaderFactory(
-                context,
-                decoderFactory,
-                Clock.DEFAULT,
-                null
-            )
-            val transformer = Transformer.Builder(context)
-                .setAssetLoaderFactory(assetLoaderFactory)
+            val transformerBuilder = Transformer.Builder(context)
                 .setVideoMimeType(MimeTypes.VIDEO_H264)
+            if (decoderSelector != null) {
+                val decoderFactory = DefaultDecoderFactory.Builder(context)
+                    .setMediaCodecSelector(decoderSelector)
+                    .setEnableDecoderFallback(true)
+                    .build()
+                val assetLoaderFactory = DefaultAssetLoaderFactory(
+                    context,
+                    decoderFactory,
+                    Clock.DEFAULT,
+                    null
+                )
+                transformerBuilder.setAssetLoaderFactory(assetLoaderFactory)
+            }
+            val transformer = transformerBuilder
                 .addListener(object : Transformer.Listener {
                     override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                         completed.countDown()
@@ -623,7 +626,7 @@ class EditorCrossfadePrototypeInstrumentedTest {
                 composition.sequences.map { it.trackTypes.toSet() }
             )
 
-            exportAndWait(context, composition, output)
+            exportAndWait(context, composition, output, decoderSelector = null)
 
             assertTrue("L'export MP4 video+AAC deve essere non vuoto.", output.isFile && output.length() > 0L)
             assertTrue("La durata video+AAC deve essere vicina a due secondi.",
