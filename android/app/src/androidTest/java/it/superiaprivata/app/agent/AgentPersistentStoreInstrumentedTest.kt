@@ -89,6 +89,43 @@ class AgentPersistentStoreInstrumentedTest {
         }
     }
 
+    @Test
+    fun interruptedRunningTaskIsFailedAndNeverResetForAutomaticReplay() {
+        val archiveName = testArchiveName()
+        try {
+            val store = AgentPersistentStore(context, archiveName)
+            val task = AgentTask(
+                id = "task-interrupted-1",
+                goal = "Operazione interrotta",
+                status = AgentTaskStatus.RUNNING,
+                steps = listOf(
+                    AgentStep("step-running", "files.write", "Scrittura in corso", AgentStepStatus.RUNNING),
+                    AgentStep("step-pending", "notes.read", "Passaggio successivo", AgentStepStatus.PENDING)
+                )
+            )
+            store.saveTask(
+                task,
+                AuditEvent(task.id, "step_execution_started", "files.write", 100L)
+            )
+
+            val recovered = AgentPersistentStore(context, archiveName)
+                .recoverInterruptedTasks(200L)
+
+            assertEquals(1, recovered.size)
+            assertEquals(AgentTaskStatus.FAILED, recovered.single().status)
+            assertEquals(AgentStepStatus.FAILED, recovered.single().steps[0].status)
+            assertEquals(AgentStepStatus.PENDING, recovered.single().steps[1].status)
+            assertEquals(recovered.single(), store.loadTask(task.id))
+            assertEquals(
+                listOf("step_execution_started", "execution_interrupted"),
+                store.readAuditEvents(task.id).map { it.action }
+            )
+            assertTrue(recovered.single().failureReason.orEmpty().contains("Verificare"))
+        } finally {
+            deleteTestArchive(archiveName)
+        }
+    }
+
     private fun testArchiveName() = "agent-test-" + UUID.randomUUID() + ".enc"
 
     private fun deleteTestArchive(name: String) {
