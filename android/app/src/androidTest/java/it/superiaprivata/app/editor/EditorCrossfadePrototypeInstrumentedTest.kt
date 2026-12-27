@@ -573,6 +573,79 @@ class EditorCrossfadePrototypeInstrumentedTest {
     }
 
     @Test
+    fun productionBuilderExportsSingleVideoWithEmbeddedAacAudioTrack() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val directory = File(context.cacheDir, "production-video-with-aac-audio").apply {
+            check(exists() || mkdirs()) { "Impossibile creare la cartella export AAC." }
+        }
+        val workspaceId = UUID.randomUUID().toString()
+        val videoFile = File(directory, "video.mp4")
+        val audioContainerFile = File(directory, "audio-with-aac.mp4")
+        val output = File(directory, "video-with-aac-audio-output.mp4")
+        listOf(videoFile, audioContainerFile, output).forEach(File::delete)
+
+        try {
+            copyTestAsset(instrumentation.context, "crossfade/outgoing-red.mp4", videoFile)
+            copyTestAsset(instrumentation.context, "crossfade/outgoing-red-with-aac.mp4", audioContainerFile)
+            val video = EditorClip(
+                id = "e2e-video-aac-video", assetId = "asset-e2e-video-aac-video",
+                kind = EditorMediaKind.VIDEO, startMs = 0L, durationMs = 2_000L
+            )
+            val audio = EditorClip(
+                id = "e2e-video-aac-audio", assetId = "asset-e2e-video-aac-audio",
+                kind = EditorMediaKind.AUDIO, startMs = 0L, durationMs = 2_000L
+            )
+            val project = EditorProject(
+                id = "production-video-aac-project",
+                name = "Production video with AAC audio",
+                width = 160,
+                height = 90,
+                tracks = listOf(
+                    EditorTrack("video-track", "Video", EditorMediaKind.VIDEO, listOf(video)),
+                    EditorTrack("audio-track", "Audio", EditorMediaKind.AUDIO, listOf(audio))
+                )
+            )
+            val assets = listOf(
+                MediaAsset(video.assetId, workspaceId, "content://test/video", "video/mp4",
+                    videoFile.length(), 1L, MediaAssetSource.IMPORTED),
+                MediaAsset(audio.assetId, workspaceId, "content://test/audio-aac", "audio/mp4",
+                    audioContainerFile.length(), 1L, MediaAssetSource.IMPORTED)
+            )
+            val plan = EditorMultiTrackCompositionPlan.build(project)
+            assertTrue("Il piano video+AAC deve essere supportato: ${plan.unsupportedReasons}", plan.isSupported)
+            val composition = buildMultiTrackMedia3Composition(
+                project, plan, assets,
+                mapOf(video.assetId to videoFile, audio.assetId to audioContainerFile)
+            )
+            assertEquals(
+                listOf(setOf(C.TRACK_TYPE_VIDEO), setOf(C.TRACK_TYPE_AUDIO)),
+                composition.sequences.map { it.trackTypes.toSet() }
+            )
+
+            exportAndWait(context, composition, output)
+
+            assertTrue("L'export MP4 video+AAC deve essere non vuoto.", output.isFile && output.length() > 0L)
+            assertTrue("La durata video+AAC deve essere vicina a due secondi.",
+                readDurationMs(output) in 1_800L..2_200L)
+            val extractor = android.media.MediaExtractor()
+            try {
+                extractor.setDataSource(output.absolutePath)
+                val mimeTypes = (0 until extractor.trackCount).mapNotNull { index ->
+                    extractor.getTrackFormat(index).getString(android.media.MediaFormat.KEY_MIME)
+                }
+                assertTrue("L'MP4 deve contenere video: $mimeTypes", mimeTypes.any { it.startsWith("video/") })
+                assertTrue("L'MP4 deve contenere audio AAC: $mimeTypes", mimeTypes.any { it == "audio/mp4a-latm" })
+            } finally {
+                extractor.release()
+            }
+        } finally {
+            listOf(videoFile, audioContainerFile, output).forEach(File::delete)
+            directory.delete()
+        }
+    }
+
+    @Test
     fun productionBuilderExportsSingleVideoWithPcmAudioTrack() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
