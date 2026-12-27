@@ -590,7 +590,7 @@ class EditorCrossfadePrototypeInstrumentedTest {
 
         try {
             copyTestAsset(instrumentation.context, "crossfade/outgoing-red.mp4", videoFile)
-            copyTestAsset(instrumentation.context, "crossfade/outgoing-red-with-aac.mp4", audioContainerFile)
+            copyTestAsset(instrumentation.context, "crossfade/audio-only-aac.m4a", audioContainerFile)
             val video = EditorClip(
                 id = "e2e-video-aac-video", assetId = "asset-e2e-video-aac-video",
                 kind = EditorMediaKind.VIDEO, startMs = 0L, durationMs = 2_000L
