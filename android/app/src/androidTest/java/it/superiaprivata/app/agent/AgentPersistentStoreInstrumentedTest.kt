@@ -159,6 +159,15 @@ class AgentPersistentStoreInstrumentedTest {
         }
     }
 
+    @Test
+    fun rejectsArchiveNamesThatCouldEscapePrivateAgentDirectory() {
+        val invalidNames = listOf("../outside.enc", "/tmp/outside.enc", "nested/file.enc")
+        invalidNames.forEach { name ->
+            val failure = runCatching { AgentPersistentStore(context, name) }.exceptionOrNull()
+            assertTrue("Il nome non valido deve essere rifiutato: $name", failure is IllegalArgumentException)
+        }
+    }
+
     private fun testArchiveName() = "agent-test-" + UUID.randomUUID() + ".enc"
 
     private fun deleteTestArchive(name: String) {
