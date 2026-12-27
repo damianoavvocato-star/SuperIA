@@ -67,6 +67,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import it.superiaprivata.app.agent.AgentPersistentStore
 import it.superiaprivata.app.documents.DocumentTextExtractor
 import it.superiaprivata.app.documents.LocalDocumentContextBuilder
 import it.superiaprivata.app.documents.LocalDocumentRepository
@@ -213,6 +214,36 @@ fun AssistantChatPanel(
 
     val migrationResult = remember(context) {
         runCatching { ChatWorkspaceMigration.migrate(context) }
+    }
+
+    // Restore the durable agent journal as soon as the chat opens. Any task
+    // left RUNNING by process death is marked interrupted and is never replayed.
+    LaunchedEffect(context.applicationContext) {
+        val recovery = withContext(Dispatchers.IO) {
+            runCatching {
+                AgentPersistentStore(context.applicationContext)
+                    .recoverInterruptedTasks(System.currentTimeMillis())
+            }
+        }
+        recovery.onSuccess { interrupted ->
+            if (interrupted.isNotEmpty()) {
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(
+                        context,
+                        "Ripristinate ${interrupted.size} attività interrotte: controlla il risultato prima di riprovare.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }.onFailure { failure ->
+            withContext(Dispatchers.Main) {
+                Toast.makeText(
+                    context,
+                    "Impossibile verificare le attività salvate: ${failure.message ?: "errore archivio"}.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
     }
     val workspaceStore = remember(context) { ChatWorkspaceStore(context) }
     val projectHierarchy = remember(context) {
