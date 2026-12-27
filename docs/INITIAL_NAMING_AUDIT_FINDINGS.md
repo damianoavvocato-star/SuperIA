@@ -33,3 +33,10 @@ Sono stati letti i file principali della chat, editor, documenti e multimedia e 
 5. Solo dopo l'inventario, eseguire rinomine atomiche con aggiornamento dei riferimenti, migrazioni e test.
 
 Nessuna funzione è stata rinominata nel codice in questa fase e nessuna capacità multimediale è stata dichiarata completata.
+
+
+## Modifiche applicate dopo l'audit iniziale
+
+- `DocumentsPanel.kt`: il comando specifico verso Google Docs è stato trasformato in condivisione Android generica. Il chooser, l'etichetta e i messaggi non promuovono più un singolo provider.
+- `multimedia/RenderforestPanel.kt`: rimosso dal branch di lavoro perché era un pannello di collegamenti a un servizio esterno, non un motore nativo SuperIA. La rimozione non implementa ancora le capacità creative che quel pannello descriveva; tali capacità restano da progettare e sviluppare autonomamente.
+- Il commit della condivisione generica ha avviato la CI #480. Al momento dell'aggiornamento, i job Android validation e instrumentation risultano ancora in esecuzione; il job APK firmato associato al commit è stato saltato. La rimozione del pannello è un commit successivo e non è inclusa in quella specifica esecuzione CI.
