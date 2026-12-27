@@ -255,18 +255,18 @@ fun DocumentsPanel(onContextChanged: (String?) -> Unit) {
                         }
                         runCatching {
                             context.startActivity(
-                                Intent.createChooser(shareIntent, "Invia il testo a Google Docs")
+                                Intent.createChooser(shareIntent, "Condividi il testo estratto")
                             )
                         }.onSuccess {
-                            status = "Scegli Google Docs nel pannello Android per creare un documento con il testo estratto. Nessun account o costo SuperIA viene attivato."
+                            status = "Testo pronto per essere condiviso con un’app compatibile. Nessun account o servizio esterno viene collegato automaticamente."
                         }.onFailure {
                             status = "Non è disponibile un'app compatibile per condividere il testo."
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Invia a Google Docs") }
+                ) { Text("Condividi testo") }
                 Text(
-                    "Si apre il menu di condivisione Android: seleziona Google Docs se installato. Questa modalità trasferisce il testo scelto, senza collegare automaticamente l'account Google.",
+                    "Si apre il menu di condivisione Android: scegli liberamente un’app compatibile. Questa modalità trasferisce soltanto il testo selezionato e non collega account esterni.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
