@@ -31,6 +31,9 @@ class AgentPersistentStore(context: Context, archiveName: String = ARCHIVE_NAME)
     private val archive = AtomicFile(File(directory, archiveName))
 
     init {
+        require(archiveName.matches(Regex("[a-zA-Z0-9_.-]{1,80}")) && archiveName != "." && archiveName != "..") {
+            "Nome archivio attività non valido."
+        }
         check(directory.exists() || directory.mkdirs()) {
             "Impossibile creare l'archivio attività."
         }
