@@ -160,7 +160,7 @@ class AiHordeImageProvider(
         return body
     }
 
-    private fun encodeSourceImageAsWebp(sourceBytes: ByteArray): ByteArray {
+    internal fun encodeSourceImageAsWebp(sourceBytes: ByteArray): ByteArray {
         require(sourceBytes.isNotEmpty() && sourceBytes.size <= MAX_SOURCE_ASSET_BYTES) {
             "La foto sorgente supera il limite di elaborazione SuperIA."
         }
