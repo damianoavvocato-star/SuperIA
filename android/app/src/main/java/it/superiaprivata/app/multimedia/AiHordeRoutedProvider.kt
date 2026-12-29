@@ -25,14 +25,21 @@ class AiHordeRoutedProvider(
                 val permanent = error is SecurityException ||
                     error is UnsupportedOperationException ||
                     error is IllegalArgumentException
-                val transientNetwork = error is IOException ||
-                    error is SocketException ||
-                    error is SocketTimeoutException ||
-                    error is UnknownHostException
+                val transientNetwork = when (error) {
+                    is AiHordeHttpException -> error.statusCode == 408 ||
+                        error.statusCode == 429 || error.statusCode in 500..599
+                    is IOException, is SocketException, is SocketTimeoutException,
+                    is UnknownHostException -> true
+                    else -> false
+                }
+                val authenticationFailure = error is AiHordeHttpException &&
+                    error.statusCode in setOf(401, 403)
                 MediaAiAttempt.Failure(
                     MediaAiProviderFailure(
                         providerId = descriptor.id,
-                        availability = if (permanent) {
+                        availability = if (authenticationFailure) {
+                            MediaAiAvailability.AUTHENTICATION_REQUIRED
+                        } else if (permanent || error is AiHordeHttpException && !transientNetwork) {
                             when (error) {
                                 is SecurityException -> MediaAiAvailability.DISABLED_BY_USER
                                 else -> MediaAiAvailability.NOT_SUPPORTED
