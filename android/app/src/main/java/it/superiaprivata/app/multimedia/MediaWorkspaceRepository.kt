@@ -7,6 +7,8 @@ import android.net.Uri
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
+import androidx.core.content.FileProvider
+import java.io.FileOutputStream
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -102,6 +104,51 @@ class MediaWorkspaceRepository(context: Context, workspaceId: String) {
             throw error
         }
         return MediaAsset(id, workspaceId, sourceUri.toString(), mime, size, createdAt, source, durationMs = durationMs)
+    }
+
+    /**
+     * Imports an AI-produced image into this workspace's encrypted archive.
+     * A short-lived FileProvider URI reuses the same validated import path;
+     * the temporary cleartext staging file is deleted immediately afterwards.
+     */
+    fun importGenerated(output: MediaAiOutput): MediaAsset {
+        require(output.mimeType in SUPPORTED_IMAGE_MIME_TYPES) {
+            "Il risultato generato deve essere un'immagine PNG, JPEG o WebP."
+        }
+        require(output.bytes.size <= MAX_GENERATED_IMAGE_BYTES) {
+            "L'immagine generata supera il limite di 12 MB."
+        }
+        val stagingRoot = File(appContext.filesDir, "editor-exports")
+        check(stagingRoot.exists() || stagingRoot.mkdirs()) {
+            "Impossibile creare l'area temporanea per l'immagine generata."
+        }
+        val canonicalStagingRoot = stagingRoot.canonicalFile
+        require(canonicalStagingRoot.parentFile == appContext.filesDir.canonicalFile) {
+            "Percorso temporaneo non valido."
+        }
+        val extension = when (output.mimeType) {
+            "image/png" -> "png"
+            "image/jpeg" -> "jpg"
+            "image/webp" -> "webp"
+            else -> error("Formato immagine non supportato.")
+        }
+        val stagedFile = File.createTempFile("superia-generated-", ".$extension", canonicalStagingRoot)
+        try {
+            FileOutputStream(stagedFile).use { stream ->
+                stream.write(output.bytes)
+                stream.fd.sync()
+            }
+            val contentUri = FileProvider.getUriForFile(
+                appContext,
+                "${appContext.packageName}.fileprovider",
+                stagedFile
+            )
+            return import(contentUri, MediaAssetSource.GENERATED)
+        } finally {
+            check(!stagedFile.exists() || stagedFile.delete()) {
+                "Impossibile eliminare la copia temporanea dell'immagine generata."
+            }
+        }
     }
 
     fun list(): List<MediaAsset> = metadataFiles().map { file ->
@@ -247,5 +294,7 @@ class MediaWorkspaceRepository(context: Context, workspaceId: String) {
         const val IV_BYTES = 12
         const val TAG_BITS = 128
         const val MAX_ASSET_BYTES = 500L * 1024L * 1024L
+        const val MAX_GENERATED_IMAGE_BYTES = 12 * 1024 * 1024
+        val SUPPORTED_IMAGE_MIME_TYPES = setOf("image/png", "image/jpeg", "image/webp")
     }
 }
