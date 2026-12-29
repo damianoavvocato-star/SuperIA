@@ -58,7 +58,6 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           width, height, frames = 160, 90, 60
-          root = Path("android/app/src/androidTest/assets/crossfade")
           for name, background, reverse in (
               ("red", (255, 0, 0), False),
               ("blue", (0, 0, 255), True),
@@ -72,10 +71,9 @@ jobs:
                   for y in range(30, 60):
                       for px in range(x, x + 20):
                           offset = (y * width + px) * 3
-                          pixels[offset:offset + 3] = b"\\xff\\xff\\xff"
-                  (folder / f"frame-{n:03d}.ppm").write_bytes(
-                      f"P6\\n{width} {height}\\n255\\n".encode() + pixels
-                  )
+                          pixels[offset:offset + 3] = bytes((255, 255, 255))
+                  header = b"P6" + bytes((10,)) + f"{width} {height}".encode() + bytes((10,)) + b"255" + bytes((10,))
+                  (folder / f"frame-{n:03d}.ppm").write_bytes(header + pixels)
           PY
           ffmpeg -hide_banner -loglevel error -y -framerate 30 -i /tmp/superia-crossfade/red/frame-%03d.ppm -frames:v 60 -an -c:v libx264 -pix_fmt yuv420p -movflags +faststart android/app/src/androidTest/assets/crossfade/outgoing-red.mp4
           ffmpeg -hide_banner -loglevel error -y -framerate 30 -i /tmp/superia-crossfade/blue/frame-%03d.ppm -frames:v 60 -an -c:v libx264 -pix_fmt yuv420p -movflags +faststart android/app/src/androidTest/assets/crossfade/incoming-blue.mp4
