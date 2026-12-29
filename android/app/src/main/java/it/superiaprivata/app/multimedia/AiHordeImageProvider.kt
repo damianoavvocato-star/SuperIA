@@ -194,10 +194,19 @@ class AiHordeImageProvider(
 
     internal fun fitDimensions(sourceWidth: Int, sourceHeight: Int): Pair<Int, Int> {
         require(sourceWidth > 0 && sourceHeight > 0)
-        val scale = minOf(
-            MAX_IMAGE_SIZE.toDouble() / maxOf(sourceWidth, sourceHeight),
-            MIN_IMAGE_SIZE.toDouble() / minOf(sourceWidth, sourceHeight)
-        )
+        val longestSide = maxOf(sourceWidth, sourceHeight)
+        val shortestSide = minOf(sourceWidth, sourceHeight)
+        // Fit large images to the provider's maximum edge. Only upscale when
+        // the shorter edge is below the provider minimum; do not shrink normal
+        // landscape/portrait photos merely to force their shorter edge to 256.
+        val scale = if (shortestSide < MIN_IMAGE_SIZE) {
+            maxOf(
+                MAX_IMAGE_SIZE.toDouble() / longestSide,
+                MIN_IMAGE_SIZE.toDouble() / shortestSide
+            ).coerceAtMost(MAX_IMAGE_SIZE.toDouble() / shortestSide)
+        } else {
+            minOf(1.0, MAX_IMAGE_SIZE.toDouble() / longestSide)
+        }
         val width = (sourceWidth * scale).toInt()
             .coerceAtLeast(MIN_IMAGE_SIZE)
             .coerceAtMost(MAX_IMAGE_SIZE)
