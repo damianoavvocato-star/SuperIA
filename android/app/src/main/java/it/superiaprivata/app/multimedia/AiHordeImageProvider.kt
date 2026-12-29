@@ -200,10 +200,10 @@ class AiHordeImageProvider(
         // the shorter edge is below the provider minimum; do not shrink normal
         // landscape/portrait photos merely to force their shorter edge to 256.
         val scale = if (shortestSide < MIN_IMAGE_SIZE) {
-            maxOf(
+            minOf(
                 MAX_IMAGE_SIZE.toDouble() / longestSide,
                 MIN_IMAGE_SIZE.toDouble() / shortestSide
-            ).coerceAtMost(MAX_IMAGE_SIZE.toDouble() / shortestSide)
+            )
         } else {
             minOf(1.0, MAX_IMAGE_SIZE.toDouble() / longestSide)
         }
