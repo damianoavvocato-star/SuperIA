@@ -145,9 +145,9 @@ class MediaWorkspaceRepository(context: Context, workspaceId: String) {
             )
             return import(contentUri, MediaAssetSource.GENERATED)
         } finally {
-            check(!stagedFile.exists() || stagedFile.delete()) {
-                "Impossibile eliminare la copia temporanea dell'immagine generata."
-            }
+            // Cleanup is best-effort: a successful encrypted import must not be
+            // reported as failed merely because the temporary file could not be removed.
+            if (stagedFile.exists()) stagedFile.delete()
         }
     }
 
