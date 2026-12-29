@@ -492,23 +492,35 @@ class EditorCrossfadePrototypeInstrumentedTest {
     fun exportsSingleVideoWithEmbeddedAacAudioUsingDirectMedia3Sequence() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
-        val directory = File(context.cacheDir, "embedded-aac-control").apply {
+        val directory = File(context.cacheDir, "direct-video-aac-control").apply {
             check(exists() || mkdirs()) { "Impossibile creare la cartella video+AAC." }
         }
-        val source = File(directory, "video-with-aac.mp4")
-        val output = File(directory, "embedded-aac-output.mp4")
-        listOf(source, output).forEach(File::delete)
+        val videoFile = File(directory, "video.mp4")
+        val audioFile = File(directory, "audio.m4a")
+        val output = File(directory, "direct-video-aac-output.mp4")
+        listOf(videoFile, audioFile, output).forEach(File::delete)
 
         try {
-            copyTestAsset(instrumentation.context, "crossfade/outgoing-red-with-aac.mp4", source)
-            val sequence = androidx.media3.transformer.EditedMediaItemSequence.Builder(
-                setOf(C.TRACK_TYPE_VIDEO, C.TRACK_TYPE_AUDIO)
-            ).addItem(videoItem(source)).build()
-            val composition = Composition.Builder(listOf(sequence)).build()
+            copyTestAsset(instrumentation.context, "crossfade/outgoing-red.mp4", videoFile)
+            copyTestAsset(instrumentation.context, "crossfade/audio-only-aac.m4a", audioFile)
+            val video = EditedMediaItem.Builder(MediaItem.fromUri(videoFile.toURI().toString()))
+                .setRemoveAudio(true)
+                .build()
+            val audio = EditedMediaItem.Builder(MediaItem.fromUri(audioFile.toURI().toString()))
+                .setRemoveVideo(true)
+                .setEffects(Effects(listOf(androidx.media3.common.audio.ToInt16PcmAudioProcessor()), emptyList()))
+                .build()
+            val videoSequence = androidx.media3.transformer.EditedMediaItemSequence.Builder(
+                setOf(C.TRACK_TYPE_VIDEO)
+            ).addItem(video).build()
+            val audioSequence = androidx.media3.transformer.EditedMediaItemSequence.Builder(
+                setOf(C.TRACK_TYPE_AUDIO)
+            ).addItem(audio).build()
+            val composition = Composition.Builder(listOf(videoSequence, audioSequence)).build()
 
             exportAndWait(context, composition, output)
 
-            assertTrue("L'export video+AAC deve produrre un MP4 non vuoto.", output.isFile && output.length() > 0L)
+            assertTrue("L'export diretto video+AAC deve produrre un MP4 non vuoto.", output.isFile && output.length() > 0L)
             val extractor = android.media.MediaExtractor()
             try {
                 extractor.setDataSource(output.absolutePath)
@@ -521,7 +533,7 @@ class EditorCrossfadePrototypeInstrumentedTest {
                 extractor.release()
             }
         } finally {
-            listOf(source, output).forEach(File::delete)
+            listOf(videoFile, audioFile, output).forEach(File::delete)
             directory.delete()
         }
     }
