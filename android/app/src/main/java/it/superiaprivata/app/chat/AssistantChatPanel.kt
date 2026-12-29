@@ -81,6 +81,7 @@ import it.superiaprivata.app.editor.EditorMediaKind
 import it.superiaprivata.app.editor.EditorProject
 import it.superiaprivata.app.editor.EditorTrack
 import it.superiaprivata.app.editor.EditorTimelineScreen
+import it.superiaprivata.app.editor.PhotoEditorScreen
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Dispatchers
@@ -401,6 +402,9 @@ fun AssistantChatPanel(
     var pendingMediaWorkspaceId by remember { mutableStateOf<String?>(null) }
     var showAttachmentMenu by remember { mutableStateOf(false) }
     var showTimelineEditor by rememberSaveable { mutableStateOf(false) }
+    var showPhotoEditor by rememberSaveable { mutableStateOf(false) }
+    var photoSourceBitmap by remember(selectedWorkspaceId) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var pendingPhotoExportBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     var mediaAssets by remember(selectedWorkspaceId) { mutableStateOf<List<MediaAsset>>(emptyList()) }
     var editorProject by remember(selectedWorkspaceId) { mutableStateOf<EditorProject?>(null) }
     var editorSaveStatus by remember(selectedWorkspaceId) { mutableStateOf<String?>(null) }
@@ -414,12 +418,13 @@ fun AssistantChatPanel(
 
     // Handle Android Back inside SuperIA before allowing the activity to close.
     BackHandler(
-        enabled = showTimelineEditor || showSettings || showResearchTools ||
+        enabled = showPhotoEditor || showTimelineEditor || showSettings || showResearchTools ||
             showArchivedWorkspaces || showWorkspaceActions || renameWorkspace ||
             showProjects || showMainMenu || showAttachmentMenu
     ) {
         when {
             showAttachmentMenu -> showAttachmentMenu = false
+            showPhotoEditor -> showPhotoEditor = false
             showMainMenu -> showMainMenu = false
             showProjects -> showProjects = false
             showTimelineEditor -> showTimelineEditor = false
@@ -503,6 +508,93 @@ fun AssistantChatPanel(
                     importingDocument = false
                 }
             }
+        }
+    }
+
+    val photoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        val targetWorkspaceId = pendingMediaWorkspaceId
+        pendingMediaWorkspaceId = null
+        selectingDocument = false
+        if (uri != null && targetWorkspaceId != null) {
+            scope.launch {
+                importingDocument = true
+                attachmentStatus = "Importazione della foto nell'archivio protetto…"
+                try {
+                    val repository = MediaWorkspaceRepository(context, targetWorkspaceId)
+                    val imported = withContext(Dispatchers.IO) {
+                        val asset = repository.import(uri, MediaAssetSource.PHOTO_PICKER)
+                        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        repository.openDecrypted(asset.id).use { stream ->
+                            android.graphics.BitmapFactory.decodeStream(stream, null, bounds)
+                        }
+                        require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Il file selezionato non è un'immagine leggibile." }
+                        var sample = 1
+                        while (bounds.outWidth / sample > 2048 || bounds.outHeight / sample > 2048) sample *= 2
+                        val decoded = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888 }
+                        val bitmap = repository.openDecrypted(asset.id).use { stream ->
+                            android.graphics.BitmapFactory.decodeStream(stream, null, decoded)
+                        } ?: error("Impossibile decodificare la fotografia selezionata.")
+                        asset to bitmap
+                    }
+                    if (selectedWorkspaceId == targetWorkspaceId) {
+                        mediaAssets = withContext(Dispatchers.IO) { repository.list() }
+                        photoSourceBitmap?.takeIf { !it.isRecycled }?.recycle()
+                        photoSourceBitmap = imported.second
+                        showPhotoEditor = true
+                        attachmentStatus = "Foto importata e conservata in modo cifrato. Modifica e salva la copia finale."
+                    } else {
+                        imported.second.recycle()
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    attachmentStatus = error.message ?: "Impossibile aprire la fotografia."
+                } finally {
+                    importingDocument = false
+                }
+            }
+        }
+    }
+
+    val photoExportPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("image/jpeg")
+    ) { uri: Uri? ->
+        val bitmap = pendingPhotoExportBitmap
+        pendingPhotoExportBitmap = null
+        if (uri != null && bitmap != null) {
+            scope.launch {
+                importingDocument = true
+                attachmentStatus = "Salvataggio della fotografia modificata…"
+                try {
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri)?.use { output ->
+                            check(bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, output)) {
+                                "Codifica JPEG non riuscita."
+                            }
+                        } ?: error("Impossibile creare il file di destinazione.")
+                    }
+                    val repository = MediaWorkspaceRepository(context, selectedWorkspaceId)
+                    val saved = withContext(Dispatchers.IO) {
+                        repository.import(uri, MediaAssetSource.GENERATED)
+                    }
+                    mediaAssets = withContext(Dispatchers.IO) { repository.list() }
+                    attachmentStatus = "Foto modificata salvata e archiviata in modo cifrato (${saved.mimeType})."
+                    showPhotoEditor = false
+                    photoSourceBitmap?.takeIf { !it.isRecycled }?.recycle()
+                    photoSourceBitmap = null
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    attachmentStatus = error.message ?: "Salvataggio della foto non riuscito."
+                } finally {
+                    if (!bitmap.isRecycled) bitmap.recycle()
+                    importingDocument = false
+                }
+            }
+        } else {
+            bitmap?.takeIf { !it.isRecycled }?.recycle()
         }
     }
 
@@ -733,6 +825,19 @@ fun AssistantChatPanel(
     }
 
 
+
+    if (showPhotoEditor && photoSourceBitmap != null) {
+        PhotoEditorScreen(
+            sourceBitmap = photoSourceBitmap!!,
+            modifier = modifier.fillMaxSize(),
+            onClose = { showPhotoEditor = false },
+            onSave = { bitmap ->
+                pendingPhotoExportBitmap = bitmap.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+                photoExportPicker.launch("SuperIA-foto-modificata.jpg")
+            }
+        )
+        return
+    }
 
     if (showTimelineEditor && editorProject != null) {
         EditorTimelineScreen(
@@ -2280,6 +2385,12 @@ fun AssistantChatPanel(
                                 }
                             }
                         )
+                        DropdownMenuItem(text = { Text("Modifica una foto") }, enabled = !importingDocument && !selectingDocument, onClick = {
+                            showAttachmentMenu = false
+                            pendingMediaWorkspaceId = selectedWorkspaceId
+                            selectingDocument = true
+                            photoPicker.launch(arrayOf("image/*"))
+                        })
                         DropdownMenuItem(text = { Text("Foto e video") }, onClick = {
                             showAttachmentMenu = false
                             pendingMediaWorkspaceId = selectedWorkspaceId
