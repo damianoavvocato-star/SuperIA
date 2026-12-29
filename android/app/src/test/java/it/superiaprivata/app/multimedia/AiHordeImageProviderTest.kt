@@ -49,13 +49,13 @@ class AiHordeImageProviderTest {
     }
 
     @Test
-    fun refusesImageEditUntilSourceImageTransportIsImplemented() = runBlocking {
+    fun refusesImageEditWhenNoWorkspaceSourceResolverIsInjected() = runBlocking {
         val result = provider.execute(
             request(operation = MediaAiOperation.IMAGE_EDIT, approved = true)
         )
 
         assertTrue(result.isFailure)
-        assertTrue(result.exceptionOrNull() is UnsupportedOperationException)
+        assertTrue(result.exceptionOrNull() is IllegalArgumentException)
     }
 
     @Test
@@ -75,6 +75,6 @@ class AiHordeImageProviderTest {
         )
 
         assertTrue(result.isFailure)
-        assertTrue(result.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(result.exceptionOrNull() is UnsupportedOperationException)
     }
 }
