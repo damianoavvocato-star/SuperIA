@@ -76,6 +76,11 @@ import it.superiaprivata.app.multimedia.MediaAsset
 import it.superiaprivata.app.multimedia.MediaAssetState
 import it.superiaprivata.app.multimedia.MediaKind
 import it.superiaprivata.app.multimedia.MediaWorkspaceRepository
+import it.superiaprivata.app.multimedia.AiHordeRoutedProvider
+import it.superiaprivata.app.multimedia.MediaAiOperation
+import it.superiaprivata.app.multimedia.MediaAiOrchestrator
+import it.superiaprivata.app.multimedia.MediaAiOrchestrationResult
+import it.superiaprivata.app.multimedia.MediaAiRequest
 import it.superiaprivata.app.editor.EditorClip
 import it.superiaprivata.app.editor.EditorMediaKind
 import it.superiaprivata.app.editor.EditorProject
@@ -403,6 +408,9 @@ fun AssistantChatPanel(
     var showAttachmentMenu by remember { mutableStateOf(false) }
     var showTimelineEditor by rememberSaveable { mutableStateOf(false) }
     var showPhotoEditor by rememberSaveable { mutableStateOf(false) }
+    var showImageGenerationDialog by rememberSaveable { mutableStateOf(false) }
+    var imageGenerationPrompt by rememberSaveable { mutableStateOf("") }
+    var imageGenerationBusy by remember { mutableStateOf(false) }
     var photoSourceBitmap by remember(selectedWorkspaceId) { mutableStateOf<android.graphics.Bitmap?>(null) }
     var pendingPhotoExportBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     var mediaAssets by remember(selectedWorkspaceId) { mutableStateOf<List<MediaAsset>>(emptyList()) }
@@ -418,12 +426,13 @@ fun AssistantChatPanel(
 
     // Handle Android Back inside SuperIA before allowing the activity to close.
     BackHandler(
-        enabled = showPhotoEditor || showTimelineEditor || showSettings || showResearchTools ||
+        enabled = showPhotoEditor || showImageGenerationDialog || showTimelineEditor || showSettings || showResearchTools ||
             showArchivedWorkspaces || showWorkspaceActions || renameWorkspace ||
             showProjects || showMainMenu || showAttachmentMenu
     ) {
         when {
             showAttachmentMenu -> showAttachmentMenu = false
+            showImageGenerationDialog -> if (!imageGenerationBusy) showImageGenerationDialog = false
             showPhotoEditor -> showPhotoEditor = false
             showMainMenu -> showMainMenu = false
             showProjects -> showProjects = false
@@ -825,6 +834,133 @@ fun AssistantChatPanel(
     }
 
 
+
+    if (showImageGenerationDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                if (!imageGenerationBusy) showImageGenerationDialog = false
+            },
+            title = { Text("Genera immagine con AI") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Il testo della richiesta verrà inviato ad AI Horde, un servizio comunitario gratuito. " +
+                            "L'elaborazione dipende dalla disponibilità dei volontari e può richiedere tempo."
+                    )
+                    OutlinedTextField(
+                        value = imageGenerationPrompt,
+                        onValueChange = { imageGenerationPrompt = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Descrivi l'immagine") },
+                        minLines = 3,
+                        maxLines = 6,
+                        enabled = !imageGenerationBusy
+                    )
+                    Text(
+                        "Informativa: https://aihorde.net/api/v2/documents/privacy · " +
+                            "Condizioni: https://aihorde.net/api/v2/documents/terms",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = imageGenerationPrompt.isNotBlank() && !imageGenerationBusy,
+                    onClick = {
+                        val prompt = imageGenerationPrompt.trim()
+                        if (prompt.isNotEmpty()) {
+                            val targetWorkspaceId = selectedWorkspaceId
+                            showImageGenerationDialog = false
+                            imageGenerationBusy = true
+                            attachmentStatus = "Invio della descrizione ad AI Horde e attesa della generazione…"
+                            scope.launch {
+                                var generatedBitmap: android.graphics.Bitmap? = null
+                                try {
+                                    val request = MediaAiRequest(
+                                        requestId = java.util.UUID.randomUUID().toString(),
+                                        operation = MediaAiOperation.TEXT_TO_IMAGE,
+                                        prompt = prompt,
+                                        userApprovedOnlineTransfer = true
+                                    )
+                                    val outcome = withContext(Dispatchers.IO) {
+                                        MediaAiOrchestrator(
+                                            listOf(AiHordeRoutedProvider())
+                                        ).execute(request)
+                                    }
+                                    when (outcome) {
+                                        is MediaAiOrchestrationResult.Success -> {
+                                            val output = outcome.result.outputs.first()
+                                            generatedBitmap = withContext(Dispatchers.IO) {
+                                                val bounds = android.graphics.BitmapFactory.Options().apply {
+                                                    inJustDecodeBounds = true
+                                                }
+                                                android.graphics.BitmapFactory.decodeByteArray(
+                                                    output.bytes, 0, output.bytes.size, bounds
+                                                )
+                                                require(bounds.outWidth > 0 && bounds.outHeight > 0) {
+                                                    "AI Horde ha restituito un'immagine non leggibile."
+                                                }
+                                                var sample = 1
+                                                while (bounds.outWidth / sample > 2048 ||
+                                                    bounds.outHeight / sample > 2048
+                                                ) sample *= 2
+                                                android.graphics.BitmapFactory.decodeByteArray(
+                                                    output.bytes,
+                                                    0,
+                                                    output.bytes.size,
+                                                    android.graphics.BitmapFactory.Options().apply {
+                                                        inSampleSize = sample
+                                                        inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888
+                                                    }
+                                                ) ?: error("Impossibile decodificare l'immagine generata.")
+                                            }
+                                            val repository = MediaWorkspaceRepository(context, targetWorkspaceId)
+                                            val saved = withContext(Dispatchers.IO) {
+                                                repository.importGenerated(output)
+                                            }
+                                            if (selectedWorkspaceId == targetWorkspaceId) {
+                                                mediaAssets = withContext(Dispatchers.IO) { repository.list() }
+                                                photoSourceBitmap?.takeIf { !it.isRecycled }?.recycle()
+                                                photoSourceBitmap = generatedBitmap
+                                                generatedBitmap = null
+                                                showPhotoEditor = true
+                                                attachmentStatus =
+                                                    "Immagine generata da ${outcome.result.modelLabel ?: "AI Horde"} " +
+                                                        "e salvata nell'archivio cifrato della chat (${saved.mimeType})."
+                                            } else {
+                                                attachmentStatus =
+                                                    "Immagine generata e salvata nella chat di origine; workspace attuale diverso."
+                                            }
+                                        }
+                                        is MediaAiOrchestrationResult.NoCompatibleProvider -> {
+                                            attachmentStatus = outcome.reason
+                                        }
+                                        is MediaAiOrchestrationResult.AllProvidersFailed -> {
+                                            attachmentStatus = outcome.failures.joinToString("; ") { it.message }
+                                                .ifBlank { "Il servizio AI non è riuscito a generare l'immagine." }
+                                        }
+                                    }
+                                } catch (error: CancellationException) {
+                                    throw error
+                                } catch (error: Exception) {
+                                    attachmentStatus = error.message ?: "Generazione immagine non riuscita."
+                                } finally {
+                                    generatedBitmap?.takeIf { !it.isRecycled }?.recycle()
+                                    imageGenerationBusy = false
+                                }
+                            }
+                        }
+                    }
+                ) { Text("Invia richiesta e genera") }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !imageGenerationBusy,
+                    onClick = { showImageGenerationDialog = false }
+                ) { Text("Annulla") }
+            }
+        )
+    }
 
     if (showPhotoEditor && photoSourceBitmap != null) {
         PhotoEditorScreen(
@@ -2383,6 +2519,15 @@ fun AssistantChatPanel(
                                     editorSaveStatus = "Progetto editor salvato in modo cifrato."
                                     showTimelineEditor = true
                                 }
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Genera immagine con AI") },
+                            enabled = !importingDocument && !selectingDocument && !imageGenerationBusy,
+                            onClick = {
+                                showAttachmentMenu = false
+                                imageGenerationPrompt = ""
+                                showImageGenerationDialog = true
                             }
                         )
                         DropdownMenuItem(text = { Text("Modifica una foto") }, enabled = !importingDocument && !selectingDocument, onClick = {
