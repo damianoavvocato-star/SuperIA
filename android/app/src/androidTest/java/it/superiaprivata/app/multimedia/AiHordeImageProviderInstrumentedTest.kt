@@ -37,6 +37,27 @@ class AiHordeImageProviderInstrumentedTest {
     }
 
     @Test
+    fun downsamplesModernHighResolutionCameraPhotoBeforeEncoding() {
+        val bitmap = Bitmap.createBitmap(4000, 3000, Bitmap.Config.ARGB_8888)
+        try {
+            bitmap.eraseColor(android.graphics.Color.rgb(90, 130, 170))
+            val source = ByteArrayOutputStream().also {
+                assertTrue(bitmap.compress(Bitmap.CompressFormat.JPEG, 92, it))
+            }.toByteArray()
+
+            val encoded = AiHordeImageProvider().encodeSourceImageAsWebp(source)
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(encoded, 0, encoded.size, bounds)
+
+            assertTrue(encoded.size <= AiHordeImageProvider.MAX_SOURCE_IMAGE_BYTES)
+            assertEquals(2000, bounds.outWidth)
+            assertEquals(1500, bounds.outHeight)
+        } finally {
+            if (!bitmap.isRecycled) bitmap.recycle()
+        }
+    }
+
+    @Test
     fun rejectsNonImageSourceBytes() {
         val result = runCatching {
             AiHordeImageProvider().encodeSourceImageAsWebp(byteArrayOf(1, 2, 3, 4))
