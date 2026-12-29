@@ -55,8 +55,30 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ffmpeg
           mkdir -p android/app/src/androidTest/assets/crossfade
-          ffmpeg -hide_banner -loglevel error -y -f lavfi -i "color=c=red:s=160x90:r=30,drawbox=x='mod(t*60,160)':y=30:w=20:h=30:color=white:t=fill" -t 2 -an -c:v libx264 -pix_fmt yuv420p -movflags +faststart android/app/src/androidTest/assets/crossfade/outgoing-red.mp4
-          ffmpeg -hide_banner -loglevel error -y -f lavfi -i "color=c=blue:s=160x90:r=30,drawbox=x='160-mod(t*60,160)':y=30:w=20:h=30:color=white:t=fill" -t 2 -an -c:v libx264 -pix_fmt yuv420p -movflags +faststart android/app/src/androidTest/assets/crossfade/incoming-blue.mp4
+          python3 - <<'PY'
+          from pathlib import Path
+          width, height, frames = 160, 90, 60
+          root = Path("android/app/src/androidTest/assets/crossfade")
+          for name, background, reverse in (
+              ("red", (255, 0, 0), False),
+              ("blue", (0, 0, 255), True),
+          ):
+              folder = Path("/tmp/superia-crossfade") / name
+              folder.mkdir(parents=True, exist_ok=True)
+              for n in range(frames):
+                  pixels = bytearray(background * (width * height))
+                  x = (width - 20 - n * 2) if reverse else (n * 2)
+                  x = max(0, min(width - 20, x))
+                  for y in range(30, 60):
+                      for px in range(x, x + 20):
+                          offset = (y * width + px) * 3
+                          pixels[offset:offset + 3] = b"\\xff\\xff\\xff"
+                  (folder / f"frame-{n:03d}.ppm").write_bytes(
+                      f"P6\\n{width} {height}\\n255\\n".encode() + pixels
+                  )
+          PY
+          ffmpeg -hide_banner -loglevel error -y -framerate 30 -i /tmp/superia-crossfade/red/frame-%03d.ppm -frames:v 60 -an -c:v libx264 -pix_fmt yuv420p -movflags +faststart android/app/src/androidTest/assets/crossfade/outgoing-red.mp4
+          ffmpeg -hide_banner -loglevel error -y -framerate 30 -i /tmp/superia-crossfade/blue/frame-%03d.ppm -frames:v 60 -an -c:v libx264 -pix_fmt yuv420p -movflags +faststart android/app/src/androidTest/assets/crossfade/incoming-blue.mp4
           ffmpeg -hide_banner -loglevel error -y -f lavfi -i "sine=frequency=440:sample_rate=44100" -t 2 -vn -c:a aac -b:a 96k -movflags +faststart android/app/src/androidTest/assets/crossfade/audio-only-aac.m4a
           test -s android/app/src/androidTest/assets/crossfade/outgoing-red.mp4
           test -s android/app/src/androidTest/assets/crossfade/incoming-blue.mp4
