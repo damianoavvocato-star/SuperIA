@@ -64,6 +64,7 @@ class MediaWorkspaceRepositoryInstrumentedTest {
         assertEquals("image/png", saved.mimeType)
         assertEquals(1, repository.list().size)
         assertArrayEquals(png, repository.openDecrypted(saved.id).use { it.readBytes() })
+        assertArrayEquals(png, repository.readImageForAi(saved.id))
         assertTrue(File(context.filesDir, "editor-exports").listFiles().orEmpty().isEmpty())
     }
 
