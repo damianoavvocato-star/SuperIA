@@ -6,6 +6,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
@@ -13,6 +14,11 @@ import java.util.Base64
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
+
+class AiHordeHttpException(
+    val statusCode: Int,
+    message: String
+) : IOException(message)
 
 /**
  * Free community-compute image generation adapter for AI Horde.
@@ -173,6 +179,9 @@ class AiHordeImageProvider(
             return readUrl(value)
         }
         val encoded = value.substringAfter("base64,", value)
+        require(encoded.length <= MAX_BASE64_IMAGE_CHARS) {
+            "AI Horde base64 image exceeds the size limit."
+        }
         return try {
             Base64.getMimeDecoder().decode(encoded)
         } catch (error: IllegalArgumentException) {
@@ -214,7 +223,8 @@ class AiHordeImageProvider(
             val text = stream?.use { it.readUtf8() }.orEmpty()
             if (statusCode !in 200..299) {
                 val errorJson = runCatching { JSONObject(text) }.getOrNull()
-                throw IllegalStateException(
+                throw AiHordeHttpException(
+                    statusCode,
                     errorJson?.optString("message")?.takeIf { it.isNotBlank() }
                         ?: "AI Horde returned HTTP $statusCode."
                 )
@@ -237,7 +247,10 @@ class AiHordeImageProvider(
         try {
             val statusCode = connection.responseCode
             if (statusCode !in 200..299) {
-                throw IllegalStateException("Unable to download AI Horde image (HTTP $statusCode).")
+                throw AiHordeHttpException(
+                    statusCode,
+                    "Unable to download AI Horde image (HTTP $statusCode)."
+                )
             }
             return connection.inputStream.use { input ->
                 val output = ByteArrayOutputStream()
@@ -288,5 +301,6 @@ class AiHordeImageProvider(
         const val CONNECT_TIMEOUT_MILLIS = 20_000
         const val READ_TIMEOUT_MILLIS = 60_000
         const val MAX_IMAGE_BYTES = 12 * 1024 * 1024
+        const val MAX_BASE64_IMAGE_CHARS = ((MAX_IMAGE_BYTES + 2) / 3) * 4 + 16
     }
 }
