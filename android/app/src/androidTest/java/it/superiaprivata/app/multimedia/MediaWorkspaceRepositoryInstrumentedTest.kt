@@ -69,6 +69,44 @@ class MediaWorkspaceRepositoryInstrumentedTest {
     }
 
     @Test
+    fun encryptedWorkspacePhotoCanBePreparedForAiWithoutChangingOriginal() {
+        val workspaceId = UUID.randomUUID().toString()
+        val repository = MediaWorkspaceRepository(context, workspaceId)
+        val bitmap = android.graphics.Bitmap.createBitmap(
+            96, 64, android.graphics.Bitmap.Config.ARGB_8888
+        )
+        val png = try {
+            bitmap.eraseColor(android.graphics.Color.rgb(90, 130, 170))
+            java.io.ByteArrayOutputStream().also {
+                assertTrue(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+            }.toByteArray()
+        } finally {
+            bitmap.recycle()
+        }
+        val saved = repository.importGenerated(
+            MediaAiOutput(
+                mimeType = "image/png",
+                bytes = png,
+                width = 96,
+                height = 64,
+                providerOperationId = "workspace-ai-source-test"
+            )
+        )
+        val provider = AiHordeImageProvider(sourceAssetReader = repository::readImageForAi)
+
+        val sourceBytes = repository.readImageForAi(saved.id)
+        val encoded = provider.encodeSourceImageAsWebp(sourceBytes)
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeByteArray(encoded, 0, encoded.size, bounds)
+
+        assertEquals(96, bounds.outWidth)
+        assertEquals(64, bounds.outHeight)
+        assertEquals("WEBP", String(encoded, 8, 4, Charsets.US_ASCII))
+        assertArrayEquals(png, repository.openDecrypted(saved.id).use { it.readBytes() })
+        assertEquals(1, repository.list().size)
+    }
+
+    @Test
     fun cleanupRefusesUnknownFilesAndPreservesThem() {
         val workspaceId = UUID.randomUUID().toString()
         val repository = MediaWorkspaceRepository(context, workspaceId)
