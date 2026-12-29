@@ -41,6 +41,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.TextButton
@@ -415,6 +416,7 @@ fun AssistantChatPanel(
     var showImageEditDialog by rememberSaveable { mutableStateOf(false) }
     var imageEditPrompt by rememberSaveable { mutableStateOf("") }
     var selectedAiSourceAssetId by rememberSaveable { mutableStateOf<String?>(null) }
+    var imageEditDatasetConsent by rememberSaveable { mutableStateOf(false) }
     var imageGenerationBusy by remember { mutableStateOf(false) }
     var photoSourceBitmap by remember(selectedWorkspaceId) { mutableStateOf<android.graphics.Bitmap?>(null) }
     var pendingPhotoExportBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
@@ -850,8 +852,8 @@ fun AssistantChatPanel(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "Il testo della richiesta verrà inviato ad AI Horde, un servizio comunitario gratuito. " +
-                            "L'elaborazione dipende dalla disponibilità dei volontari e può richiedere tempo."
+                        "Il testo verrà inviato ad AI Horde. Con richieste anonime, le immagini generate possono essere condivise con LAION per migliorare il dataset. " +
+                            "Il servizio è comunitario: tempi e disponibilità dipendono dai volontari."
                     )
                     OutlinedTextField(
                         value = imageGenerationPrompt,
@@ -1007,17 +1009,29 @@ fun AssistantChatPanel(
                         enabled = !imageGenerationBusy
                     )
                     Text(
-                        "AI Horde è un servizio comunitario gratuito; tempi e disponibilità dipendono dai volontari. " +
+                        "AI Horde usa elaborazione comunitaria. Per le richieste anonime, la foto e il risultato possono essere condivisi con LAION per migliorare il dataset. " +
+                            "La foto originale resta nell'archivio SuperIA e non viene sovrascritta. " +
                             "Informativa: https://aihorde.net/api/v2/documents/privacy · " +
                             "Condizioni: https://aihorde.net/api/v2/documents/terms",
                         style = MaterialTheme.typography.bodySmall
                     )
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = imageEditDatasetConsent,
+                            onCheckedChange = { imageEditDatasetConsent = it },
+                            enabled = !imageGenerationBusy
+                        )
+                        Text(
+                            "Accetto la possibile condivisione della foto con LAION per il dataset.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
                 }
             },
             confirmButton = {
                 TextButton(
                     enabled = selectedAiSourceAssetId != null &&
-                        imageEditPrompt.isNotBlank() && !imageGenerationBusy,
+                        imageEditPrompt.isNotBlank() && imageEditDatasetConsent && !imageGenerationBusy,
                     onClick = {
                         val prompt = imageEditPrompt.trim()
                         val sourceAssetId = selectedAiSourceAssetId
@@ -1110,7 +1124,7 @@ fun AssistantChatPanel(
                             }
                         }
                     }
-                ) { Text("Invia foto e modifica") }
+                ) { Text("Accetto e invia foto") }
             },
             dismissButton = {
                 TextButton(
@@ -2700,6 +2714,7 @@ fun AssistantChatPanel(
                                     }
                                     selectedAiSourceAssetId = latestImage?.id
                                     imageEditPrompt = ""
+                                    imageEditDatasetConsent = false
                                     showImageEditDialog = latestImage != null
                                 }
                             )
