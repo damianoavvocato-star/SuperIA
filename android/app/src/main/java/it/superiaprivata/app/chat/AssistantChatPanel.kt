@@ -853,7 +853,7 @@ fun AssistantChatPanel(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "Il testo verrà inviato ad AI Horde. Con richieste anonime, le immagini generate possono essere condivise con LAION per migliorare il dataset. " +
+                        "Il testo verrà inviato ad AI Horde. Con accesso anonimo, l'immagine generata è condivisa con LAION per contribuire al dataset. " +
                             "Il servizio è comunitario: tempi e disponibilità dipendono dai volontari."
                     )
                     OutlinedTextField(
@@ -877,7 +877,7 @@ fun AssistantChatPanel(
                             enabled = !imageGenerationBusy
                         )
                         Text(
-                            "Accetto la possibile condivisione dell'immagine generata con LAION per il dataset.",
+                            "Acconsento alla condivisione dell'immagine generata con LAION.",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
