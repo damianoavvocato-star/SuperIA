@@ -60,4 +60,6 @@ jobs:
           ram-size: 2048M
           heap-size: 512M
           disable-animations: true
+          emulator-boot-timeout: 900
+          env: ANDROID_I_WANT_MY_TCG=yes
           script: cd android && gradle --no-daemon connectedDebugAndroidTest
