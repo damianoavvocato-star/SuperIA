@@ -95,6 +95,14 @@ class AiHordeRoutedProviderTest {
     }
 
     @Test
+    fun fitsPhotoDimensionsWithoutSquaringPortraitOrLandscapeImages() {
+        assertEquals(1024 to 768, AiHordeImageProvider.fitDimensions(4000, 3000))
+        assertEquals(768 to 1024, AiHordeImageProvider.fitDimensions(3000, 4000))
+        assertEquals(1024 to 576, AiHordeImageProvider.fitDimensions(1920, 1080))
+        assertTrue(AiHordeImageProvider.MAX_SOURCE_IMAGE_PIXELS >= 50_000_000L)
+    }
+
+    @Test
     fun textToImagePayloadDoesNotContainSourceImage() {
         val request = MediaAiRequest(
             requestId = "text-image-test",
