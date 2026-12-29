@@ -37,8 +37,8 @@ class AiHordeImageProvider(
         mode = MediaAiExecutionMode.ONLINE,
         supportedOperations = setOf(MediaAiOperation.TEXT_TO_IMAGE),
         requiresUserAuthentication = false,
-        termsUrl = "https://aihorde.net/terms",
-        privacyUrl = "https://aihorde.net/privacy"
+        termsUrl = "https://aihorde.net/api/v2/documents/terms",
+        privacyUrl = "https://aihorde.net/api/v2/documents/privacy"
     )
 
     override suspend fun execute(request: MediaAiRequest): Result<MediaAiExecutionResult> {
