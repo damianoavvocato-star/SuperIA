@@ -59,7 +59,7 @@ class AiHordeImageProvider(
             request.operation == MediaAiOperation.IMAGE_VARIATION
         if (!isTextToImage && !isImageEdit) {
             return Result.failure(UnsupportedOperationException(
-                "AI Horde adapter currently supports text-to-image only."
+                "AI Horde adapter does not support this requested image operation."
             ))
         }
         if (!request.userApprovedOnlineTransfer) {
@@ -195,8 +195,8 @@ class AiHordeImageProvider(
     internal fun fitDimensions(sourceWidth: Int, sourceHeight: Int): Pair<Int, Int> {
         require(sourceWidth > 0 && sourceHeight > 0)
         val scale = minOf(
-            MAX_IMAGE_SIZE.toDouble() / sourceWidth,
-            MAX_IMAGE_SIZE.toDouble() / sourceHeight
+            MAX_IMAGE_SIZE.toDouble() / maxOf(sourceWidth, sourceHeight),
+            MIN_IMAGE_SIZE.toDouble() / minOf(sourceWidth, sourceHeight)
         )
         val width = (sourceWidth * scale).toInt()
             .coerceAtLeast(MIN_IMAGE_SIZE)
