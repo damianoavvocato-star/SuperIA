@@ -27,28 +27,37 @@ class AiHordeHttpException(
  * priority and shared concurrency limits. It does not rotate keys/accounts,
  * purchase kudos, or bypass the service's quotas.
  *
- * First implementation intentionally supports text-to-image only. Image
- * editing/inpainting will be added only after the asset transport contract
- * and request-size limits are implemented and tested.
+ * Image editing reads only SuperIA-owned encrypted workspace assets through
+ * an injected resolver. Source images are converted to bounded WebP payloads.
  */
 class AiHordeImageProvider(
     private val apiBaseUrl: String = DEFAULT_API_BASE_URL,
     private val anonymousApiKey: String = ANONYMOUS_API_KEY,
-    private val maximumWaitMillis: Long = DEFAULT_MAXIMUM_WAIT_MILLIS
+    private val maximumWaitMillis: Long = DEFAULT_MAXIMUM_WAIT_MILLIS,
+    private val sourceAssetReader: (suspend (String) -> ByteArray)? = null
 ) : MediaAiProvider {
 
     override val descriptor = MediaAiProviderDescriptor(
         id = PROVIDER_ID,
         displayName = "AI Horde – community image generation",
         mode = MediaAiExecutionMode.ONLINE,
-        supportedOperations = setOf(MediaAiOperation.TEXT_TO_IMAGE),
+        supportedOperations = buildSet {
+            add(MediaAiOperation.TEXT_TO_IMAGE)
+            if (sourceAssetReader != null) {
+                add(MediaAiOperation.IMAGE_EDIT)
+                add(MediaAiOperation.IMAGE_VARIATION)
+            }
+        },
         requiresUserAuthentication = false,
         termsUrl = "https://aihorde.net/api/v2/documents/terms",
         privacyUrl = "https://aihorde.net/api/v2/documents/privacy"
     )
 
     override suspend fun execute(request: MediaAiRequest): Result<MediaAiExecutionResult> {
-        if (request.operation != MediaAiOperation.TEXT_TO_IMAGE) {
+        val isTextToImage = request.operation == MediaAiOperation.TEXT_TO_IMAGE
+        val isImageEdit = request.operation == MediaAiOperation.IMAGE_EDIT ||
+            request.operation == MediaAiOperation.IMAGE_VARIATION
+        if (!isTextToImage && !isImageEdit) {
             return Result.failure(UnsupportedOperationException(
                 "AI Horde adapter currently supports text-to-image only."
             ))
@@ -58,15 +67,27 @@ class AiHordeImageProvider(
                 "Online image generation requires explicit user approval."
             ))
         }
-        if (request.inputAssetIds.isNotEmpty() || request.maskAssetId != null) {
+        if (request.maskAssetId != null) {
+            return Result.failure(UnsupportedOperationException(
+                "Mask editing is not enabled yet; use an unmasked photo edit."
+            ))
+        }
+        if (isTextToImage && request.inputAssetIds.isNotEmpty()) {
+            return Result.failure(IllegalArgumentException("Text-to-image cannot include source assets."))
+        }
+        if (isImageEdit && (sourceAssetReader == null || request.inputAssetIds.size != 1)) {
             return Result.failure(IllegalArgumentException(
-                "This adapter version does not upload source images or masks."
+                "Photo editing requires exactly one image stored in this SuperIA workspace."
             ))
         }
 
         return try {
             val result = withContext(Dispatchers.IO) {
-                val requestId = submit(request)
+                val sourceImage = if (isImageEdit) {
+                    val sourceBytes = sourceAssetReader!!.invoke(request.inputAssetIds.single())
+                    Base64.getEncoder().encodeToString(encodeSourceImageAsWebp(sourceBytes))
+                } else null
+                val requestId = submit(request, sourceImage)
                 awaitResult(requestId)
             }
             Result.success(result)
@@ -77,7 +98,7 @@ class AiHordeImageProvider(
         }
     }
 
-    private suspend fun submit(request: MediaAiRequest): String {
+    private suspend fun submit(request: MediaAiRequest, sourceImageBase64: String?): String {
         val width = (request.requestedWidth ?: DEFAULT_IMAGE_SIZE)
             .coerceIn(MIN_IMAGE_SIZE, MAX_IMAGE_SIZE)
             .let { it - (it % IMAGE_SIZE_STEP) }
@@ -85,18 +106,7 @@ class AiHordeImageProvider(
             .coerceIn(MIN_IMAGE_SIZE, MAX_IMAGE_SIZE)
             .let { it - (it % IMAGE_SIZE_STEP) }
 
-        val body = JSONObject()
-            .put("prompt", request.prompt)
-            .put("params", JSONObject()
-                .put("width", width)
-                .put("height", height)
-                .put("steps", DEFAULT_STEPS)
-                .put("cfg_scale", DEFAULT_CFG_SCALE)
-                .put("n", 1)
-                .put("karras", true))
-            .put("nsfw", false)
-            .put("censor_nsfw", true)
-            .put("models", org.json.JSONArray())
+        val body = buildGenerationPayload(request, sourceImageBase64, width, height)
 
         val response = requestJson(
             path = "/generate/async",
@@ -107,6 +117,76 @@ class AiHordeImageProvider(
             ?: throw IllegalStateException(
                 response.optString("message", "AI Horde did not return a request id.")
             )
+    }
+
+    internal fun buildGenerationPayload(
+        request: MediaAiRequest,
+        sourceImageBase64: String? = null,
+        width: Int = DEFAULT_IMAGE_SIZE,
+        height: Int = DEFAULT_IMAGE_SIZE
+    ): JSONObject {
+        val params = JSONObject()
+            .put("width", width)
+            .put("height", height)
+            .put("steps", DEFAULT_STEPS)
+            .put("cfg_scale", DEFAULT_CFG_SCALE)
+            .put("n", 1)
+            .put("karras", true)
+        val body = JSONObject()
+            .put("prompt", request.prompt)
+            .put("params", params)
+            .put("nsfw", false)
+            .put("censor_nsfw", true)
+            .put("models", org.json.JSONArray())
+        if (request.operation == MediaAiOperation.IMAGE_EDIT ||
+            request.operation == MediaAiOperation.IMAGE_VARIATION
+        ) {
+            require(request.inputAssetIds.size == 1 && sourceImageBase64 != null) {
+                "Photo editing requires one encoded source image."
+            }
+            body.put("source_image", sourceImageBase64)
+                .put("source_processing", "img2img")
+            params.put("denoising_strength", DEFAULT_DENOISING_STRENGTH)
+        }
+        return body
+    }
+
+    private fun encodeSourceImageAsWebp(sourceBytes: ByteArray): ByteArray {
+        require(sourceBytes.isNotEmpty() && sourceBytes.size <= MAX_SOURCE_ASSET_BYTES) {
+            "La foto sorgente supera il limite di elaborazione SuperIA."
+        }
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(sourceBytes, 0, sourceBytes.size, bounds)
+        require(bounds.outWidth > 0 && bounds.outHeight > 0) {
+            "La foto sorgente non è un'immagine leggibile."
+        }
+        require(bounds.outWidth.toLong() * bounds.outHeight <= MAX_SOURCE_IMAGE_PIXELS) {
+            "La foto sorgente supera il limite di risoluzione AI Horde."
+        }
+        var sample = 1
+        while (bounds.outWidth / sample > MAX_SOURCE_DIMENSION ||
+            bounds.outHeight / sample > MAX_SOURCE_DIMENSION
+        ) sample *= 2
+        val bitmap = BitmapFactory.decodeByteArray(
+            sourceBytes, 0, sourceBytes.size,
+            BitmapFactory.Options().apply {
+                inSampleSize = sample
+                inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888
+            }
+        ) ?: error("Impossibile decodificare la foto sorgente.")
+        try {
+            for (quality in intArrayOf(90, 82, 74, 66, 58)) {
+                val output = ByteArrayOutputStream()
+                check(bitmap.compress(android.graphics.Bitmap.CompressFormat.WEBP, quality, output)) {
+                    "Conversione WebP della foto non riuscita."
+                }
+                val encoded = output.toByteArray()
+                if (encoded.size <= MAX_SOURCE_IMAGE_BYTES) return encoded
+            }
+            throw IllegalArgumentException("La foto compressa supera il limite di 5 MiB del servizio.")
+        } finally {
+            if (!bitmap.isRecycled) bitmap.recycle()
+        }
     }
 
     private suspend fun awaitResult(requestId: String): MediaAiExecutionResult {
@@ -293,6 +373,11 @@ class AiHordeImageProvider(
         const val MAX_IMAGE_SIZE = 1024
         const val IMAGE_SIZE_STEP = 64
         const val DEFAULT_STEPS = 20
+        const val DEFAULT_DENOISING_STRENGTH = 0.6
+        const val MAX_SOURCE_ASSET_BYTES = 12 * 1024 * 1024
+        const val MAX_SOURCE_IMAGE_BYTES = 5 * 1024 * 1024
+        const val MAX_SOURCE_DIMENSION = 3_072
+        const val MAX_SOURCE_IMAGE_PIXELS = 3_072L * 3_072L
         const val DEFAULT_CFG_SCALE = 7.5
         const val DEFAULT_POLL_SECONDS = 4
         const val MIN_POLL_SECONDS = 2
