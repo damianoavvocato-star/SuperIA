@@ -83,20 +83,25 @@ class AiHordeImageProvider(
 
         return try {
             val result = withContext(Dispatchers.IO) {
-                val sourceImage = if (isImageEdit) {
+                val source = if (isImageEdit) {
                     val sourceBytes = sourceAssetReader!!.invoke(request.inputAssetIds.single())
-                    val webpBytes = try {
-                        encodeSourceImageAsWebp(sourceBytes)
+                    try {
+                        val dimensions = readSourceDimensions(sourceBytes)
+                        val webpBytes = encodeSourceImageAsWebp(sourceBytes)
+                        try {
+                            EncodedSourceImage(
+                                base64 = Base64.getEncoder().encodeToString(webpBytes),
+                                width = dimensions.first,
+                                height = dimensions.second
+                            )
+                        } finally {
+                            webpBytes.fill(0)
+                        }
                     } finally {
                         sourceBytes.fill(0)
                     }
-                    try {
-                        Base64.getEncoder().encodeToString(webpBytes)
-                    } finally {
-                        webpBytes.fill(0)
-                    }
                 } else null
-                val requestId = submit(request, sourceImage)
+                val requestId = submit(request, source)
                 awaitResult(requestId)
             }
             Result.success(result)
@@ -107,15 +112,23 @@ class AiHordeImageProvider(
         }
     }
 
-    private suspend fun submit(request: MediaAiRequest, sourceImageBase64: String?): String {
-        val width = (request.requestedWidth ?: DEFAULT_IMAGE_SIZE)
-            .coerceIn(MIN_IMAGE_SIZE, MAX_IMAGE_SIZE)
-            .let { it - (it % IMAGE_SIZE_STEP) }
-        val height = (request.requestedHeight ?: DEFAULT_IMAGE_SIZE)
-            .coerceIn(MIN_IMAGE_SIZE, MAX_IMAGE_SIZE)
-            .let { it - (it % IMAGE_SIZE_STEP) }
-
-        val body = buildGenerationPayload(request, sourceImageBase64, width, height)
+    private suspend fun submit(request: MediaAiRequest, source: EncodedSourceImage?): String {
+        val requestedDimensions = if (source != null &&
+            request.requestedWidth == null && request.requestedHeight == null
+        ) {
+            fitDimensions(source.width, source.height)
+        } else {
+            fitDimensions(
+                request.requestedWidth ?: source?.width ?: DEFAULT_IMAGE_SIZE,
+                request.requestedHeight ?: source?.height ?: DEFAULT_IMAGE_SIZE
+            )
+        }
+        val body = buildGenerationPayload(
+            request,
+            source?.base64,
+            requestedDimensions.first,
+            requestedDimensions.second
+        )
 
         val response = requestJson(
             path = "/generate/async",
@@ -161,10 +174,13 @@ class AiHordeImageProvider(
         return body
     }
 
-    internal fun encodeSourceImageAsWebp(sourceBytes: ByteArray): ByteArray {
-        require(sourceBytes.isNotEmpty() && sourceBytes.size <= MAX_SOURCE_ASSET_BYTES) {
-            "La foto sorgente supera il limite di elaborazione SuperIA."
-        }
+    private data class EncodedSourceImage(
+        val base64: String,
+        val width: Int,
+        val height: Int
+    )
+
+    private fun readSourceDimensions(sourceBytes: ByteArray): Pair<Int, Int> {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(sourceBytes, 0, sourceBytes.size, bounds)
         require(bounds.outWidth > 0 && bounds.outHeight > 0) {
@@ -173,9 +189,36 @@ class AiHordeImageProvider(
         require(bounds.outWidth.toLong() * bounds.outHeight <= MAX_SOURCE_IMAGE_PIXELS) {
             "La foto sorgente supera il limite di risoluzione AI Horde."
         }
+        return bounds.outWidth to bounds.outHeight
+    }
+
+    internal fun fitDimensions(sourceWidth: Int, sourceHeight: Int): Pair<Int, Int> {
+        require(sourceWidth > 0 && sourceHeight > 0)
+        val scale = minOf(
+            MAX_IMAGE_SIZE.toDouble() / sourceWidth,
+            MAX_IMAGE_SIZE.toDouble() / sourceHeight
+        )
+        val width = (sourceWidth * scale).toInt()
+            .coerceAtLeast(MIN_IMAGE_SIZE)
+            .coerceAtMost(MAX_IMAGE_SIZE)
+            .let { (it / IMAGE_SIZE_STEP) * IMAGE_SIZE_STEP }
+            .coerceAtLeast(MIN_IMAGE_SIZE)
+        val height = (sourceHeight * scale).toInt()
+            .coerceAtLeast(MIN_IMAGE_SIZE)
+            .coerceAtMost(MAX_IMAGE_SIZE)
+            .let { (it / IMAGE_SIZE_STEP) * IMAGE_SIZE_STEP }
+            .coerceAtLeast(MIN_IMAGE_SIZE)
+        return width to height
+    }
+
+    internal fun encodeSourceImageAsWebp(sourceBytes: ByteArray): ByteArray {
+        require(sourceBytes.isNotEmpty() && sourceBytes.size <= MAX_SOURCE_ASSET_BYTES) {
+            "La foto sorgente supera il limite di elaborazione SuperIA."
+        }
+        val (sourceWidth, sourceHeight) = readSourceDimensions(sourceBytes)
         var sample = 1
-        while (bounds.outWidth / sample > MAX_SOURCE_DIMENSION ||
-            bounds.outHeight / sample > MAX_SOURCE_DIMENSION
+        while (sourceWidth / sample > MAX_SOURCE_DIMENSION ||
+            sourceHeight / sample > MAX_SOURCE_DIMENSION
         ) sample *= 2
         val bitmap = BitmapFactory.decodeByteArray(
             sourceBytes, 0, sourceBytes.size,
@@ -387,7 +430,7 @@ class AiHordeImageProvider(
         const val MAX_SOURCE_ASSET_BYTES = 12 * 1024 * 1024
         const val MAX_SOURCE_IMAGE_BYTES = 5 * 1024 * 1024
         const val MAX_SOURCE_DIMENSION = 3_072
-        const val MAX_SOURCE_IMAGE_PIXELS = 3_072L * 3_072L
+        const val MAX_SOURCE_IMAGE_PIXELS = 100_000_000L
         const val DEFAULT_CFG_SCALE = 7.5
         const val DEFAULT_POLL_SECONDS = 4
         const val MIN_POLL_SECONDS = 2
