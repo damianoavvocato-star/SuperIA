@@ -1,10 +1,12 @@
 package it.superiaprivata.app.multimedia
 
 import android.content.Context
+import android.util.Base64
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.File
 import java.util.UUID
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -38,6 +40,31 @@ class MediaWorkspaceRepositoryInstrumentedTest {
 
         assertFalse(File(mediaRoot, firstId).exists())
         assertTrue(File(mediaRoot, secondId).isDirectory)
+    }
+
+    @Test
+    fun generatedImageIsEncryptedAndPersistedInWorkspace() {
+        val workspaceId = UUID.randomUUID().toString()
+        val repository = MediaWorkspaceRepository(context, workspaceId)
+        val png = Base64.decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/Z8sAAAAASUVORK5CYII=",
+            Base64.DEFAULT
+        )
+        val output = MediaAiOutput(
+            mimeType = "image/png",
+            bytes = png,
+            width = 1,
+            height = 1,
+            providerOperationId = "test-generation"
+        )
+
+        val saved = repository.importGenerated(output)
+
+        assertEquals(MediaAssetSource.GENERATED, saved.source)
+        assertEquals("image/png", saved.mimeType)
+        assertEquals(1, repository.list().size)
+        assertArrayEquals(png, repository.openDecrypted(saved.id).use { it.readBytes() })
+        assertTrue(File(context.filesDir, "editor-exports").listFiles().orEmpty().isEmpty())
     }
 
     @Test
