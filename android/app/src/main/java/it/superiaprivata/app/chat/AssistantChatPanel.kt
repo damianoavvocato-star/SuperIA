@@ -1022,7 +1022,7 @@ fun AssistantChatPanel(
                         enabled = !imageGenerationBusy
                     )
                     Text(
-                        "AI Horde usa elaborazione comunitaria. Per le richieste anonime, la foto e il risultato possono essere condivisi con LAION per migliorare il dataset. " +
+                        "AI Horde usa elaborazione comunitaria. Con l'accesso anonimo, la foto inviata e il risultato sono condivisi con LAION per contribuire al dataset. Non inviare immagini che non vuoi condividere. " +
                             "La foto originale resta nell'archivio SuperIA e non viene sovrascritta. " +
                             "Informativa: https://aihorde.net/api/v2/documents/privacy · " +
                             "Condizioni: https://aihorde.net/api/v2/documents/terms",
@@ -1035,7 +1035,7 @@ fun AssistantChatPanel(
                             enabled = !imageGenerationBusy
                         )
                         Text(
-                            "Accetto la possibile condivisione della foto con LAION per il dataset.",
+                            "Acconsento alla condivisione della foto e del risultato con LAION.",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
