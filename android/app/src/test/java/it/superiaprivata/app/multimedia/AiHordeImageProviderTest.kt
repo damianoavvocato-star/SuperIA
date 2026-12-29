@@ -24,10 +24,14 @@ class AiHordeImageProviderTest {
     )
 
     @Test
-    fun descriptorOnlyAdvertisesTextToImage() {
+    fun descriptorAdvertisesOnlyCapabilitiesWithRequiredPhotoReader() {
         assertTrue(provider.descriptor.supports(MediaAiOperation.TEXT_TO_IMAGE))
         assertFalse(provider.descriptor.supports(MediaAiOperation.IMAGE_EDIT))
         assertFalse(provider.descriptor.supports(MediaAiOperation.OBJECT_REMOVE))
+
+        val imageEditor = AiHordeImageProvider(sourceAssetReader = { byteArrayOf(1) })
+        assertTrue(imageEditor.descriptor.supports(MediaAiOperation.IMAGE_EDIT))
+        assertTrue(imageEditor.descriptor.supports(MediaAiOperation.IMAGE_VARIATION))
     }
 
     @Test
@@ -51,7 +55,11 @@ class AiHordeImageProviderTest {
     @Test
     fun refusesImageEditWhenNoWorkspaceSourceResolverIsInjected() = runBlocking {
         val result = provider.execute(
-            request(operation = MediaAiOperation.IMAGE_EDIT, approved = true)
+            request(
+                operation = MediaAiOperation.IMAGE_EDIT,
+                approved = true,
+                inputAssets = listOf("private-photo-asset")
+            )
         )
 
         assertTrue(result.isFailure)
