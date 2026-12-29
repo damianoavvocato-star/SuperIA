@@ -85,7 +85,16 @@ class AiHordeImageProvider(
             val result = withContext(Dispatchers.IO) {
                 val sourceImage = if (isImageEdit) {
                     val sourceBytes = sourceAssetReader!!.invoke(request.inputAssetIds.single())
-                    Base64.getEncoder().encodeToString(encodeSourceImageAsWebp(sourceBytes))
+                    val webpBytes = try {
+                        encodeSourceImageAsWebp(sourceBytes)
+                    } finally {
+                        sourceBytes.fill(0)
+                    }
+                    try {
+                        Base64.getEncoder().encodeToString(webpBytes)
+                    } finally {
+                        webpBytes.fill(0)
+                    }
                 } else null
                 val requestId = submit(request, sourceImage)
                 awaitResult(requestId)
@@ -249,7 +258,7 @@ class AiHordeImageProvider(
             delay(suggestedWaitSeconds * 1_000L)
         }
         throw IllegalStateException(
-            "AI Horde queue exceeded the SuperIA waiting limit. The request may still expire on the provider."
+            "AI Horde queue exceeded the SuperIA waiting limit; its documented request lifetime is about 10 minutes."
         )
     }
 
@@ -382,7 +391,7 @@ class AiHordeImageProvider(
         const val DEFAULT_POLL_SECONDS = 4
         const val MIN_POLL_SECONDS = 2
         const val MAX_POLL_SECONDS = 10
-        const val DEFAULT_MAXIMUM_WAIT_MILLIS = 20 * 60 * 1_000L
+        const val DEFAULT_MAXIMUM_WAIT_MILLIS = 10 * 60 * 1_000L
         const val CONNECT_TIMEOUT_MILLIS = 20_000
         const val READ_TIMEOUT_MILLIS = 60_000
         const val MAX_IMAGE_BYTES = 12 * 1024 * 1024
