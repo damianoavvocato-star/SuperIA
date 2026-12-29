@@ -71,6 +71,44 @@ class AiHordeRoutedProviderTest {
     }
 
     @Test
+    fun imageEditPayloadIncludesWebpSourceAndImg2ImgMode() {
+        val request = MediaAiRequest(
+            requestId = "image-edit-test",
+            operation = MediaAiOperation.IMAGE_EDIT,
+            prompt = "Make the sky warmer",
+            inputAssetIds = listOf("source-asset"),
+            userApprovedOnlineTransfer = true
+        )
+        val provider = AiHordeImageProvider(sourceAssetReader = { byteArrayOf(1) })
+
+        val payload = provider.buildGenerationPayload(request, "d2VicA==")
+
+        assertEquals("d2VicA==", payload.getString("source_image"))
+        assertEquals("img2img", payload.getString("source_processing"))
+        assertEquals(
+            AiHordeImageProvider.DEFAULT_DENOISING_STRENGTH,
+            payload.getJSONObject("params").getDouble("denoising_strength"),
+            0.0001
+        )
+        assertTrue(MediaAiOperation.IMAGE_EDIT in provider.descriptor.supportedOperations)
+    }
+
+    @Test
+    fun textToImagePayloadDoesNotContainSourceImage() {
+        val request = MediaAiRequest(
+            requestId = "text-image-test",
+            operation = MediaAiOperation.TEXT_TO_IMAGE,
+            prompt = "A quiet mountain lake",
+            userApprovedOnlineTransfer = true
+        )
+        val payload = AiHordeImageProvider().buildGenerationPayload(request)
+
+        assertFalse(payload.has("source_image"))
+        assertFalse(payload.has("source_processing"))
+        assertFalse(MediaAiOperation.IMAGE_EDIT in AiHordeImageProvider().descriptor.supportedOperations)
+    }
+
+    @Test
     fun neverRetriesMissingConsent() = runBlocking {
         val routed = AiHordeRoutedProvider(
             FakeProvider(Result.failure(SecurityException("approval required")))
