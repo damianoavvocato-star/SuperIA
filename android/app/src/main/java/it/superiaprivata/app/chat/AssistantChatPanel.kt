@@ -413,6 +413,7 @@ fun AssistantChatPanel(
     var showPhotoEditor by rememberSaveable { mutableStateOf(false) }
     var showImageGenerationDialog by rememberSaveable { mutableStateOf(false) }
     var imageGenerationPrompt by rememberSaveable { mutableStateOf("") }
+    var imageGenerationDatasetConsent by rememberSaveable { mutableStateOf(false) }
     var showImageEditDialog by rememberSaveable { mutableStateOf(false) }
     var imageEditPrompt by rememberSaveable { mutableStateOf("") }
     var selectedAiSourceAssetId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -869,11 +870,23 @@ fun AssistantChatPanel(
                             "Condizioni: https://aihorde.net/api/v2/documents/terms",
                         style = MaterialTheme.typography.bodySmall
                     )
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = imageGenerationDatasetConsent,
+                            onCheckedChange = { imageGenerationDatasetConsent = it },
+                            enabled = !imageGenerationBusy
+                        )
+                        Text(
+                            "Accetto la possibile condivisione dell'immagine generata con LAION per il dataset.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
                 }
             },
             confirmButton = {
                 TextButton(
-                    enabled = imageGenerationPrompt.isNotBlank() && !imageGenerationBusy,
+                    enabled = imageGenerationPrompt.isNotBlank() &&
+                        imageGenerationDatasetConsent && !imageGenerationBusy,
                     onClick = {
                         val prompt = imageGenerationPrompt.trim()
                         if (prompt.isNotEmpty()) {
@@ -959,7 +972,7 @@ fun AssistantChatPanel(
                             }
                         }
                     }
-                ) { Text("Invia richiesta e genera") }
+                ) { Text("Accetto e genera") }
             },
             dismissButton = {
                 TextButton(
@@ -2700,6 +2713,7 @@ fun AssistantChatPanel(
                             onClick = {
                                 showAttachmentMenu = false
                                 imageGenerationPrompt = ""
+                                imageGenerationDatasetConsent = false
                                 showImageGenerationDialog = true
                             }
                         )
