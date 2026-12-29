@@ -197,6 +197,36 @@ class MediaWorkspaceRepository(context: Context, workspaceId: String) {
         }
     }
 
+    /**
+     * Reads one READY image from this workspace's encrypted archive for an
+     * explicitly approved online edit. The original URI is never opened.
+     */
+    fun readImageForAi(id: String): ByteArray {
+        val asset = list().firstOrNull { it.id == id }
+            ?: throw IllegalArgumentException("La foto non appartiene a questo workspace.")
+        require(asset.state == MediaAssetState.READY && asset.mediaKind == MediaKind.IMAGE) {
+            "È possibile inviare all'AI soltanto una foto pronta."
+        }
+        require(asset.sizeBytes in 1..MAX_AI_SOURCE_IMAGE_BYTES.toLong()) {
+            "La foto supera il limite di 12 MB per l'elaborazione AI."
+        }
+        return openDecrypted(id).use { input ->
+            val output = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+            var total = 0
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                total += count
+                require(total <= MAX_AI_SOURCE_IMAGE_BYTES) {
+                    "La foto supera il limite di 12 MB per l'elaborazione AI."
+                }
+                output.write(buffer, 0, count)
+            }
+            output.toByteArray()
+        }
+    }
+
     /** Removes only this workspace's encrypted copies; original source URIs are never deleted. */
     fun deleteAll() {
         val canonicalRoot = root.canonicalFile
@@ -295,6 +325,7 @@ class MediaWorkspaceRepository(context: Context, workspaceId: String) {
         const val TAG_BITS = 128
         const val MAX_ASSET_BYTES = 500L * 1024L * 1024L
         const val MAX_GENERATED_IMAGE_BYTES = 12 * 1024 * 1024
+        const val MAX_AI_SOURCE_IMAGE_BYTES = 12 * 1024 * 1024
         val SUPPORTED_IMAGE_MIME_TYPES = setOf("image/png", "image/jpeg", "image/webp")
     }
 }
