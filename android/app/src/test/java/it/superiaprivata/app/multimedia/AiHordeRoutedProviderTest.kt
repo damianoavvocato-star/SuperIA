@@ -47,6 +47,30 @@ class AiHordeRoutedProviderTest {
     }
 
     @Test
+    fun retriesRateLimitAndServerErrorsButNotOtherClientErrors() = runBlocking {
+        val rateLimited = AiHordeRoutedProvider(
+            FakeProvider(Result.failure(AiHordeHttpException(429, "rate limited")))
+        ).executeSafely(request())
+        val serverError = AiHordeRoutedProvider(
+            FakeProvider(Result.failure(AiHordeHttpException(503, "service unavailable")))
+        ).executeSafely(request())
+        val badRequest = AiHordeRoutedProvider(
+            FakeProvider(Result.failure(AiHordeHttpException(400, "bad request")))
+        ).executeSafely(request())
+        val unauthorized = AiHordeRoutedProvider(
+            FakeProvider(Result.failure(AiHordeHttpException(401, "unauthorized")))
+        ).executeSafely(request())
+
+        assertTrue((rateLimited as MediaAiAttempt.Failure).failure.retryable)
+        assertTrue((serverError as MediaAiAttempt.Failure).failure.retryable)
+        assertFalse((badRequest as MediaAiAttempt.Failure).failure.retryable)
+        assertEquals(
+            MediaAiAvailability.AUTHENTICATION_REQUIRED,
+            (unauthorized as MediaAiAttempt.Failure).failure.availability
+        )
+    }
+
+    @Test
     fun neverRetriesMissingConsent() = runBlocking {
         val routed = AiHordeRoutedProvider(
             FakeProvider(Result.failure(SecurityException("approval required")))
