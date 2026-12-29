@@ -18,36 +18,33 @@ class AiHordeRoutedProvider(
         get() = delegate.descriptor
 
     override suspend fun executeSafely(request: MediaAiRequest): MediaAiAttempt {
-        return when (val result = delegate.execute(request)) {
-            is Result<*> -> {
-                result.fold(
-                    onSuccess = { output -> MediaAiAttempt.Success(output) },
-                    onFailure = { error ->
-                        val permanent = error is SecurityException ||
-                            error is UnsupportedOperationException ||
-                            error is IllegalArgumentException
-                        val transientNetwork = error is IOException ||
-                            error is SocketException ||
-                            error is SocketTimeoutException ||
-                            error is UnknownHostException
-                        MediaAiAttempt.Failure(
-                            MediaAiProviderFailure(
-                                providerId = descriptor.id,
-                                availability = if (permanent) {
-                                    when (error) {
-                                        is SecurityException -> MediaAiAvailability.DISABLED_BY_USER
-                                        else -> MediaAiAvailability.NOT_SUPPORTED
-                                    }
-                                } else {
-                                    MediaAiAvailability.TEMPORARILY_UNAVAILABLE
-                                },
-                                message = error.message ?: "AI Horde request failed.",
-                                retryable = transientNetwork
-                            )
-                        )
-                    }
+        val result = delegate.execute(request)
+        return result.fold(
+            onSuccess = { output -> MediaAiAttempt.Success(output) },
+            onFailure = { error ->
+                val permanent = error is SecurityException ||
+                    error is UnsupportedOperationException ||
+                    error is IllegalArgumentException
+                val transientNetwork = error is IOException ||
+                    error is SocketException ||
+                    error is SocketTimeoutException ||
+                    error is UnknownHostException
+                MediaAiAttempt.Failure(
+                    MediaAiProviderFailure(
+                        providerId = descriptor.id,
+                        availability = if (permanent) {
+                            when (error) {
+                                is SecurityException -> MediaAiAvailability.DISABLED_BY_USER
+                                else -> MediaAiAvailability.NOT_SUPPORTED
+                            }
+                        } else {
+                            MediaAiAvailability.TEMPORARILY_UNAVAILABLE
+                        },
+                        message = error.message ?: "AI Horde request failed.",
+                        retryable = transientNetwork
+                    )
                 )
             }
-        }
+        )
     }
 }
