@@ -421,7 +421,7 @@ fun AssistantChatPanel(
     var selectedAiMaskAssetId by rememberSaveable { mutableStateOf<String?>(null) }
     var imageEditPrompt by rememberSaveable { mutableStateOf("") }
     var selectedAiSourceAssetId by rememberSaveable { mutableStateOf<String?>(null) }
-    var imageEditDatasetConsent by rememberSaveable { mutableStateOf(false) }
+    var imageEditTransferConsent by rememberSaveable { mutableStateOf(false) }
     var imageGenerationBusy by remember { mutableStateOf(false) }
     var photoSourceBitmap by remember(selectedWorkspaceId) { mutableStateOf<android.graphics.Bitmap?>(null) }
     var pendingPhotoExportBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
@@ -1012,7 +1012,7 @@ fun AssistantChatPanel(
                         }
                         selectedAiMaskAssetId = maskAsset.id
                         imageEditPrompt = ""
-                        imageEditDatasetConsent = false
+                        imageEditTransferConsent = false
                         showInpaintingMaskEditor = false
                         inpaintingSourceBitmap?.takeIf { !it.isRecycled }?.recycle()
                         inpaintingSourceBitmap = null
@@ -1081,7 +1081,7 @@ fun AssistantChatPanel(
                         enabled = !imageGenerationBusy
                     )
                     Text(
-                        "AI Horde usa elaborazione comunitaria. Con l'accesso anonimo, la foto inviata, il prompt e il risultato sono condivisi con LAION per contribuire al dataset. Non inviare immagini o testi che non vuoi condividere. " +
+                        "AI Horde usa elaborazione comunitaria. La foto selezionata e il prompt vengono inviati ad AI Horde per l'elaborazione. Secondo le condizioni pubblicate per l'accesso anonimo, la condivisione con LAION riguarda le generazioni text-to-image, non le richieste di modifica img2img o inpainting. " +
                             "La foto originale resta nell'archivio SuperIA e non viene sovrascritta. " +
                             "Informativa: https://aihorde.net/api/v2/documents/privacy · " +
                             "Condizioni: https://aihorde.net/api/v2/documents/terms",
@@ -1089,12 +1089,12 @@ fun AssistantChatPanel(
                     )
                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Checkbox(
-                            checked = imageEditDatasetConsent,
-                            onCheckedChange = { imageEditDatasetConsent = it },
+                            checked = imageEditTransferConsent,
+                            onCheckedChange = { imageEditTransferConsent = it },
                             enabled = !imageGenerationBusy
                         )
                         Text(
-                            "Acconsento alla condivisione della foto inviata, del prompt e del risultato con LAION.",
+                            "Acconsento all'invio della foto selezionata e del prompt ad AI Horde per l'elaborazione.",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -1103,7 +1103,7 @@ fun AssistantChatPanel(
             confirmButton = {
                 TextButton(
                     enabled = selectedAiSourceAssetId != null &&
-                        imageEditPrompt.isNotBlank() && imageEditDatasetConsent && !imageGenerationBusy,
+                        imageEditPrompt.isNotBlank() && imageEditTransferConsent && !imageGenerationBusy,
                     onClick = {
                         val prompt = imageEditPrompt.trim()
                         val sourceAssetId = selectedAiSourceAssetId
@@ -2820,7 +2820,7 @@ fun AssistantChatPanel(
                                     selectedAiSourceAssetId = latestImage?.id
                                     selectedAiMaskAssetId = null
                                     imageEditPrompt = ""
-                                    imageEditDatasetConsent = false
+                                    imageEditTransferConsent = false
                                     showImageEditDialog = latestImage != null
                                 }
                             )
