@@ -116,6 +116,7 @@ class AiHordeImageProviderTest {
         assertEquals("c291cmNl", payload.getString("source_image"))
         assertEquals("bWFzaw==", payload.getString("source_mask"))
         assertEquals("inpainting", payload.getString("source_processing"))
+        assertFalse(payload.getBoolean("shared"))
         assertFalse(payload.getBoolean("worker_blacklist"))
         val workers = payload.getJSONArray("workers")
         assertEquals(2, workers.length())
