@@ -85,7 +85,7 @@ class AiHordeRoutedProviderTest {
 
         assertEquals("d2VicA==", payload.getString("source_image"))
         assertEquals("img2img", payload.getString("source_processing"))
-        assertTrue(payload.getBoolean("shared"))
+        assertFalse(payload.getBoolean("shared"))
         assertEquals(
             AiHordeImageProvider.DEFAULT_DENOISING_STRENGTH,
             payload.getJSONObject("params").getDouble("denoising_strength"),
@@ -116,7 +116,7 @@ class AiHordeRoutedProviderTest {
 
         assertFalse(payload.has("source_image"))
         assertFalse(payload.has("source_processing"))
-        assertTrue(payload.getBoolean("shared"))
+        assertFalse(payload.getBoolean("shared"))
         assertFalse(MediaAiOperation.IMAGE_EDIT in AiHordeImageProvider().descriptor.supportedOperations)
     }
 
