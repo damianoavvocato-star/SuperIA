@@ -34,7 +34,8 @@ class AiHordeImageProvider(
     private val apiBaseUrl: String = DEFAULT_API_BASE_URL,
     private val anonymousApiKey: String = ANONYMOUS_API_KEY,
     private val maximumWaitMillis: Long = DEFAULT_MAXIMUM_WAIT_MILLIS,
-    private val sourceAssetReader: (suspend (String) -> ByteArray)? = null
+    private val sourceAssetReader: (suspend (String) -> ByteArray)? = null,
+    private val sourceMaskReader: (suspend (String) -> ByteArray)? = null
 ) : MediaAiProvider {
 
     override val descriptor = MediaAiProviderDescriptor(
@@ -47,6 +48,9 @@ class AiHordeImageProvider(
                 add(MediaAiOperation.IMAGE_EDIT)
                 add(MediaAiOperation.IMAGE_VARIATION)
             }
+            if (sourceAssetReader != null && sourceMaskReader != null) {
+                add(MediaAiOperation.IMAGE_INPAINT)
+            }
         },
         requiresUserAuthentication = false,
         termsUrl = "https://aihorde.net/api/v2/documents/terms",
@@ -55,8 +59,9 @@ class AiHordeImageProvider(
 
     override suspend fun execute(request: MediaAiRequest): Result<MediaAiExecutionResult> {
         val isTextToImage = request.operation == MediaAiOperation.TEXT_TO_IMAGE
+        val isInpainting = request.operation == MediaAiOperation.IMAGE_INPAINT
         val isImageEdit = request.operation == MediaAiOperation.IMAGE_EDIT ||
-            request.operation == MediaAiOperation.IMAGE_VARIATION
+            request.operation == MediaAiOperation.IMAGE_VARIATION || isInpainting
         if (!isTextToImage && !isImageEdit) {
             return Result.failure(UnsupportedOperationException(
                 "AI Horde adapter does not support this requested image operation."
@@ -67,10 +72,11 @@ class AiHordeImageProvider(
                 "Online image generation requires explicit user approval."
             ))
         }
-        if (request.maskAssetId != null) {
-            return Result.failure(UnsupportedOperationException(
-                "Mask editing is not enabled yet; use an unmasked photo edit."
-            ))
+        if (isInpainting && request.maskAssetId.isNullOrBlank()) {
+            return Result.failure(IllegalArgumentException("L'inpainting richiede una maschera salvata nel workspace."))
+        }
+        if (!isInpainting && request.maskAssetId != null) {
+            return Result.failure(IllegalArgumentException("La maschera è ammessa soltanto per IMAGE_INPAINT."))
         }
         if (isTextToImage && request.inputAssetIds.isNotEmpty()) {
             return Result.failure(IllegalArgumentException("Text-to-image cannot include source assets."))
@@ -79,6 +85,10 @@ class AiHordeImageProvider(
             return Result.failure(IllegalArgumentException(
                 "Photo editing requires exactly one image stored in this SuperIA workspace."
             ))
+        }
+
+        if (isInpainting && sourceMaskReader == null) {
+            return Result.failure(IllegalArgumentException("L'inpainting richiede il lettore della maschera cifrata del workspace."))
         }
 
         return try {
@@ -101,7 +111,14 @@ class AiHordeImageProvider(
                         sourceBytes.fill(0)
                     }
                 } else null
-                val requestId = submit(request, source)
+                val mask = if (isInpainting) {
+                    val maskBytes = sourceMaskReader!!.invoke(request.maskAssetId!!)
+                    try {
+                        val encodedMask = encodeMaskAsWebp(maskBytes, source!!.width, source.height)
+                        try { Base64.getEncoder().encodeToString(encodedMask) } finally { encodedMask.fill(0) }
+                    } finally { maskBytes.fill(0) }
+                } else null
+                val requestId = submit(request, source, mask)
                 awaitResult(requestId)
             }
             Result.success(result)
@@ -112,7 +129,7 @@ class AiHordeImageProvider(
         }
     }
 
-    private suspend fun submit(request: MediaAiRequest, source: EncodedSourceImage?): String {
+    private suspend fun submit(request: MediaAiRequest, source: EncodedSourceImage?, maskBase64: String?): String {
         val requestedDimensions = if (source != null &&
             request.requestedWidth == null && request.requestedHeight == null
         ) {
@@ -123,11 +140,17 @@ class AiHordeImageProvider(
                 request.requestedHeight ?: source?.height ?: DEFAULT_IMAGE_SIZE
             )
         }
+        val paintingWorkers = if (request.operation == MediaAiOperation.IMAGE_INPAINT) fetchPaintingWorkerNames() else null
+        if (request.operation == MediaAiOperation.IMAGE_INPAINT && paintingWorkers.isNullOrEmpty()) {
+            throw UnsupportedOperationException("AI Horde non segnala worker online compatibili con le maschere inpainting.")
+        }
         val body = buildGenerationPayload(
             request,
             source?.base64,
             requestedDimensions.first,
-            requestedDimensions.second
+            requestedDimensions.second,
+            maskBase64,
+            paintingWorkers
         )
 
         val response = requestJson(
@@ -145,7 +168,9 @@ class AiHordeImageProvider(
         request: MediaAiRequest,
         sourceImageBase64: String? = null,
         width: Int = DEFAULT_IMAGE_SIZE,
-        height: Int = DEFAULT_IMAGE_SIZE
+        height: Int = DEFAULT_IMAGE_SIZE,
+        sourceMaskBase64: String? = null,
+        paintingWorkers: List<String>? = null
     ): JSONObject {
         val params = JSONObject()
             .put("width", width)
@@ -162,13 +187,24 @@ class AiHordeImageProvider(
             .put("shared", true)
             .put("models", org.json.JSONArray())
         if (request.operation == MediaAiOperation.IMAGE_EDIT ||
-            request.operation == MediaAiOperation.IMAGE_VARIATION
+            request.operation == MediaAiOperation.IMAGE_VARIATION ||
+            request.operation == MediaAiOperation.IMAGE_INPAINT
         ) {
             require(request.inputAssetIds.size == 1 && sourceImageBase64 != null) {
                 "Photo editing requires one encoded source image."
             }
             body.put("source_image", sourceImageBase64)
-                .put("source_processing", "img2img")
+            if (request.operation == MediaAiOperation.IMAGE_INPAINT) {
+                require(!sourceMaskBase64.isNullOrBlank() && !paintingWorkers.isNullOrEmpty()) {
+                    "Inpainting requires an encoded mask and at least one compatible worker."
+                }
+                body.put("source_processing", "inpainting")
+                    .put("source_mask", sourceMaskBase64)
+                    .put("workers", org.json.JSONArray(paintingWorkers))
+                    .put("worker_blacklist", false)
+            } else {
+                body.put("source_processing", "img2img")
+            }
             params.put("denoising_strength", DEFAULT_DENOISING_STRENGTH)
         }
         return body
@@ -179,6 +215,58 @@ class AiHordeImageProvider(
         val width: Int,
         val height: Int
     )
+
+    private fun fetchPaintingWorkerNames(): List<String> {
+        val connection = (URL(apiBaseUrl.trimEnd('/') + "/workers?type=image").openConnection()
+            as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = CONNECT_TIMEOUT_MILLIS
+            readTimeout = READ_TIMEOUT_MILLIS
+            setRequestProperty("apikey", anonymousApiKey)
+            setRequestProperty("Client-Agent", "SuperIA:0.1.0:https://github.com/damianoavvocato-star/SuperIA")
+            setRequestProperty("Accept", "application/json")
+        }
+        try {
+            val statusCode = connection.responseCode
+            val stream = if (statusCode in 200..299) connection.inputStream else connection.errorStream
+            val text = stream?.use { it.readUtf8() }.orEmpty()
+            if (statusCode !in 200..299) throw AiHordeHttpException(statusCode, "AI Horde worker discovery returned HTTP $statusCode.")
+            val workers = org.json.JSONArray(text)
+            return buildList {
+                for (index in 0 until workers.length()) {
+                    val worker = workers.optJSONObject(index) ?: continue
+                    val name = worker.optString("name").trim()
+                    if (name.isNotEmpty() && worker.optBoolean("painting", false)) add(name)
+                }
+            }.distinct()
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun encodeMaskAsWebp(maskBytes: ByteArray, expectedWidth: Int, expectedHeight: Int): ByteArray {
+        require(maskBytes.isNotEmpty() && maskBytes.size <= MAX_SOURCE_ASSET_BYTES) {
+            "La maschera supera il limite di elaborazione SuperIA."
+        }
+        val bitmap = BitmapFactory.decodeByteArray(maskBytes, 0, maskBytes.size)
+            ?: throw IllegalArgumentException("La maschera salvata non è un'immagine leggibile.")
+        try {
+            require(bitmap.width == expectedWidth && bitmap.height == expectedHeight) {
+                "La maschera deve avere le stesse dimensioni della foto sorgente."
+            }
+            val output = ByteArrayOutputStream()
+            check(bitmap.compress(android.graphics.Bitmap.CompressFormat.WEBP, 100, output)) {
+                "Conversione WebP della maschera non riuscita."
+            }
+            val encoded = output.toByteArray()
+            require(encoded.size <= MAX_SOURCE_IMAGE_BYTES) {
+                "La maschera compressa supera il limite di 5 MiB del servizio."
+            }
+            return encoded
+        } finally {
+            bitmap.recycle()
+        }
+    }
 
     private fun readSourceDimensions(sourceBytes: ByteArray): Pair<Int, Int> {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
