@@ -988,6 +988,38 @@ fun AssistantChatPanel(
         )
     }
 
+    if (showInpaintingMaskEditor && inpaintingSourceBitmap != null) {
+        InpaintingMaskEditor(
+            sourceBitmap = inpaintingSourceBitmap!!,
+            modifier = modifier.fillMaxSize(),
+            onClose = {
+                showInpaintingMaskEditor = false
+                inpaintingSourceBitmap?.takeIf { !it.isRecycled }?.recycle()
+                inpaintingSourceBitmap = null
+            },
+            onMaskReady = { maskBitmap ->
+                val targetWorkspaceId = selectedWorkspaceId
+                scope.launch {
+                    try {
+                        val maskAsset = withContext(Dispatchers.IO) {
+                            MediaWorkspaceRepository(context, targetWorkspaceId).importAiMask(maskBitmap)
+                        }
+                        selectedAiMaskAssetId = maskAsset.id
+                        imageEditPrompt = ""
+                        imageEditDatasetConsent = false
+                        showInpaintingMaskEditor = false
+                        showImageEditDialog = true
+                    } catch (error: Exception) {
+                        attachmentStatus = error.message ?: "Salvataggio maschera non riuscito."
+                    } finally {
+                        maskBitmap.takeIf { !it.isRecycled }?.recycle()
+                    }
+                }
+            }
+        )
+        return
+    }
+
     if (showImageEditDialog) {
         val editableImages = mediaAssets.filter {
             it.mediaKind == MediaKind.IMAGE && it.state == MediaAssetState.READY
