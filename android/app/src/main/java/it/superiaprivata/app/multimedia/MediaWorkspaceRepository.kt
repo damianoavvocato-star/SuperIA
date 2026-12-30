@@ -271,7 +271,21 @@ class MediaWorkspaceRepository(context: Context, workspaceId: String) {
         require(asset.sizeBytes in 1..MAX_AI_SOURCE_IMAGE_BYTES.toLong()) {
             "La maschera supera il limite di 12 MB per l'elaborazione AI."
         }
-        return openDecrypted(id).use { it.readBytes() }
+        return openDecrypted(id).use { input ->
+            val output = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+            var total = 0
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                total += count
+                require(total <= MAX_AI_SOURCE_IMAGE_BYTES) {
+                    "La maschera supera il limite di 12 MB per l'elaborazione AI."
+                }
+                output.write(buffer, 0, count)
+            }
+            output.toByteArray()
+        }
     }
 
     /** Deletes one asset owned by this workspace, including internal AI masks only. */
