@@ -238,7 +238,7 @@ class AiHordeImageProvider(
         try {
             val statusCode = connection.responseCode
             val stream = if (statusCode in 200..299) connection.inputStream else connection.errorStream
-            val text = stream?.use { it.readUtf8() }.orEmpty()
+            val text = stream?.use { it.readUtf8(MAX_WORKER_LIST_RESPONSE_BYTES) }.orEmpty()
             if (statusCode !in 200..299) throw AiHordeHttpException(statusCode, "AI Horde worker discovery returned HTTP $statusCode.")
             val workers = org.json.JSONArray(text)
             return buildList {
@@ -598,5 +598,6 @@ class AiHordeImageProvider(
         const val MAX_IMAGE_BYTES = 12 * 1024 * 1024
         const val MAX_BASE64_IMAGE_CHARS = ((MAX_IMAGE_BYTES + 2) / 3) * 4 + 16
         const val MAX_JSON_RESPONSE_BYTES = MAX_BASE64_IMAGE_CHARS + 1 * 1024 * 1024
+        const val MAX_WORKER_LIST_RESPONSE_BYTES = 2 * 1024 * 1024
     }
 }
