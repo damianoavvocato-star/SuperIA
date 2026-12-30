@@ -1200,7 +1200,7 @@ fun AssistantChatPanel(
                                 } finally {
                                     generatedBitmap?.takeIf { !it.isRecycled }?.recycle()
                                     if (maskAssetId != null) {
-                                        scope.launch(Dispatchers.IO) {
+                                        withContext(NonCancellable + Dispatchers.IO) {
                                             runCatching {
                                                 MediaWorkspaceRepository(context, targetWorkspaceId).deleteAsset(maskAssetId)
                                             }
