@@ -83,18 +83,8 @@ class MediaAiWorkspaceFlowInstrumentedTest {
         } finally {
             maskBitmap.recycle()
         }
-        val maskBitmapForImport = Bitmap.createBitmap(80, 60, Bitmap.Config.ARGB_8888)
-        val mask = try {
-            val decoded = android.graphics.BitmapFactory.decodeByteArray(maskBytes, 0, maskBytes.size)
-                ?: error("Unable to decode fixture mask")
-            try {
-                decoded.copy(Bitmap.Config.ARGB_8888, false)
-            } finally {
-                decoded.recycle()
-            }
-        } finally {
-            maskBitmapForImport.recycle()
-        }
+        val mask = android.graphics.BitmapFactory.decodeByteArray(maskBytes, 0, maskBytes.size)
+            ?: error("Unable to decode fixture mask")
         val savedMask = try { repository.importAiMask(mask) } finally { mask.recycle() }
 
         val fakeProvider = FakeOnlineImageProvider(
@@ -116,7 +106,7 @@ class MediaAiWorkspaceFlowInstrumentedTest {
         val success = routed as MediaAiOrchestrationResult.Success
         assertEquals(listOf("instrumented-fake-online"), success.attemptedProviderIds)
         assertEquals(MediaAiOperation.IMAGE_INPAINT, fakeProvider.lastOperation)
-        assertArrayEquals(originalBytes, fakeProvider.readSourceBytes)
+        assertArrayEquals(originalBytes, fakeProvider.readSourceBytes!!)
         assertTrue(fakeProvider.readMaskBytes!!.isNotEmpty())
 
         val generated = repository.importGenerated(success.result.outputs.single())
