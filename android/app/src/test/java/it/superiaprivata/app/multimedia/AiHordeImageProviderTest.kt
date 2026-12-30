@@ -200,4 +200,23 @@ class AiHordeImageProviderTest {
         assertTrue(error is IllegalArgumentException)
     }
 
+
+    @Test
+    fun acceptsOnlyPlainHttpsImageUrls() {
+        assertEquals(
+            "https://images.example.org/generated.webp",
+            provider.validatedImageUrl("https://images.example.org/generated.webp").toExternalForm()
+        )
+        for (unsafe in listOf(
+            "http://images.example.org/generated.webp",
+            "https://user:password@images.example.org/generated.webp",
+            "https://images.example.org:8443/generated.webp",
+            "not a url"
+        )) {
+            assertTrue(
+                "Expected URL to be rejected: $unsafe",
+                runCatching { provider.validatedImageUrl(unsafe) }.isFailure
+            )
+        }
+    }
 }
