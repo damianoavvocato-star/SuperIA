@@ -90,6 +90,7 @@ import it.superiaprivata.app.editor.EditorProject
 import it.superiaprivata.app.editor.EditorTrack
 import it.superiaprivata.app.editor.EditorTimelineScreen
 import it.superiaprivata.app.editor.PhotoEditorScreen
+import it.superiaprivata.app.editor.InpaintingMaskEditor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Dispatchers
@@ -415,6 +416,9 @@ fun AssistantChatPanel(
     var imageGenerationPrompt by rememberSaveable { mutableStateOf("") }
     var imageGenerationDatasetConsent by rememberSaveable { mutableStateOf(false) }
     var showImageEditDialog by rememberSaveable { mutableStateOf(false) }
+    var showInpaintingMaskEditor by remember { mutableStateOf(false) }
+    var inpaintingSourceBitmap by remember(selectedWorkspaceId) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var selectedAiMaskAssetId by rememberSaveable { mutableStateOf<String?>(null) }
     var imageEditPrompt by rememberSaveable { mutableStateOf("") }
     var selectedAiSourceAssetId by rememberSaveable { mutableStateOf<String?>(null) }
     var imageEditDatasetConsent by rememberSaveable { mutableStateOf(false) }
@@ -434,7 +438,7 @@ fun AssistantChatPanel(
 
     // Handle Android Back inside SuperIA before allowing the activity to close.
     BackHandler(
-        enabled = showPhotoEditor || showImageGenerationDialog || showImageEditDialog || showTimelineEditor || showSettings || showResearchTools ||
+        enabled = showPhotoEditor || showImageGenerationDialog || showImageEditDialog || showInpaintingMaskEditor || showTimelineEditor || showSettings || showResearchTools ||
             showArchivedWorkspaces || showWorkspaceActions || renameWorkspace ||
             showProjects || showMainMenu || showAttachmentMenu
     ) {
@@ -442,6 +446,7 @@ fun AssistantChatPanel(
             showAttachmentMenu -> showAttachmentMenu = false
             showImageGenerationDialog -> if (!imageGenerationBusy) showImageGenerationDialog = false
             showImageEditDialog -> if (!imageGenerationBusy) showImageEditDialog = false
+            showInpaintingMaskEditor -> { showInpaintingMaskEditor = false; inpaintingSourceBitmap?.recycle(); inpaintingSourceBitmap = null }
             showPhotoEditor -> showPhotoEditor = false
             showMainMenu -> showMainMenu = false
             showProjects -> showProjects = false
