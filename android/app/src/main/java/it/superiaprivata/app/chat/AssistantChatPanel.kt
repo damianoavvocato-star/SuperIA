@@ -1011,6 +1011,8 @@ fun AssistantChatPanel(
                         imageEditPrompt = ""
                         imageEditDatasetConsent = false
                         showInpaintingMaskEditor = false
+                        inpaintingSourceBitmap?.takeIf { !it.isRecycled }?.recycle()
+                        inpaintingSourceBitmap = null
                         showImageEditDialog = true
                     } catch (error: Exception) {
                         attachmentStatus = error.message ?: "Salvataggio maschera non riuscito."
@@ -1029,7 +1031,12 @@ fun AssistantChatPanel(
         }
         AlertDialog(
             onDismissRequest = {
-                if (!imageGenerationBusy) showImageEditDialog = false
+                if (!imageGenerationBusy) {
+                    showImageEditDialog = false
+                    selectedAiMaskAssetId = null
+                    inpaintingSourceBitmap?.takeIf { !it.isRecycled }?.recycle()
+                    inpaintingSourceBitmap = null
+                }
             },
             title = { Text(if (selectedAiMaskAssetId != null) "Modifica la zona selezionata con AI" else "Modifica una foto con AI") },
             text = {
@@ -1158,6 +1165,9 @@ fun AssistantChatPanel(
                                                 photoSourceBitmap = generatedBitmap
                                                 generatedBitmap = null
                                                 showPhotoEditor = true
+                                                selectedAiMaskAssetId = null
+                                                inpaintingSourceBitmap?.takeIf { !it.isRecycled }?.recycle()
+                                                inpaintingSourceBitmap = null
                                                 attachmentStatus =
                                                     "Modifica AI completata: originale conservato, nuova foto salvata nell'archivio cifrato (${saved.mimeType})."
                                             } else {
