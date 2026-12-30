@@ -44,8 +44,9 @@ class MediaAiWorkspaceFlowInstrumentedTest {
 
         val routed = MediaAiOrchestrator(listOf(fakeProvider)).execute(request)
         assertTrue(routed is MediaAiOrchestrationResult.Success)
-        val result = (routed as MediaAiOrchestrationResult.Success).result
-        assertEquals(listOf("instrumented-fake-online"), routed.attemptedProviderIds)
+        val success = routed as MediaAiOrchestrationResult.Success
+        val result = success.result
+        assertEquals(listOf("instrumented-fake-online"), success.attemptedProviderIds)
 
         val generated = repository.importGenerated(result.outputs.single())
         val reopened = repository.list()
