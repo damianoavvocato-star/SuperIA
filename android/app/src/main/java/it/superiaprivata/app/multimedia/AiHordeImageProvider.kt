@@ -538,8 +538,24 @@ class AiHordeImageProvider(
         else -> throw IllegalStateException("AI Horde returned an unsupported image format.")
     }
 
-    private fun InputStream.readUtf8(): String =
-        bufferedReader(Charsets.UTF_8).use { it.readText() }
+    /**
+     * Bound provider JSON responses before decoding them into Strings/JSON trees.
+     * Worker listings and queue status are public remote input and must not be
+     * allowed to consume unbounded memory on the device.
+     */
+    private fun InputStream.readUtf8(maxBytes: Int = MAX_JSON_RESPONSE_BYTES): String {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        var total = 0
+        while (true) {
+            val count = read(buffer)
+            if (count < 0) break
+            total += count
+            require(total <= maxBytes) { "AI Horde response exceeds the SuperIA safety limit." }
+            output.write(buffer, 0, count)
+        }
+        return output.toString(Charsets.UTF_8.name())
+    }
 
     companion object {
         const val PROVIDER_ID = "ai-horde-community"
@@ -564,5 +580,6 @@ class AiHordeImageProvider(
         const val READ_TIMEOUT_MILLIS = 60_000
         const val MAX_IMAGE_BYTES = 12 * 1024 * 1024
         const val MAX_BASE64_IMAGE_CHARS = ((MAX_IMAGE_BYTES + 2) / 3) * 4 + 16
+        const val MAX_JSON_RESPONSE_BYTES = 4 * 1024 * 1024
     }
 }
