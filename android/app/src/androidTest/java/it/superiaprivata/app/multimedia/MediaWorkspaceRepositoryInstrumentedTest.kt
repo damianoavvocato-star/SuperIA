@@ -69,6 +69,59 @@ class MediaWorkspaceRepositoryInstrumentedTest {
     }
 
     @Test
+    fun generatedImageImportRejectsUnreadableBytesBeforeCreatingStagingFiles() {
+        val repository = MediaWorkspaceRepository(context, UUID.randomUUID().toString())
+        val result = runCatching {
+            repository.importGenerated(
+                MediaAiOutput(
+                    mimeType = "image/png",
+                    bytes = byteArrayOf(1, 2, 3, 4),
+                    width = 1,
+                    height = 1
+                )
+            )
+        }
+
+        assertTrue(result.isFailure)
+        assertTrue(repository.list().isEmpty())
+        assertTrue(File(context.filesDir, "editor-exports").listFiles().orEmpty().isEmpty())
+    }
+
+    @Test
+    fun generatedImageImportRejectsMimeAndDimensionMetadataMismatch() {
+        val repository = MediaWorkspaceRepository(context, UUID.randomUUID().toString())
+        val png = Base64.decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/Z8sAAAAASUVORK5CYII=",
+            Base64.DEFAULT
+        )
+        val wrongMime = runCatching {
+            repository.importGenerated(
+                MediaAiOutput(
+                    mimeType = "image/jpeg",
+                    bytes = png,
+                    width = 1,
+                    height = 1
+                )
+            )
+        }
+        val wrongDimensions = runCatching {
+            repository.importGenerated(
+                MediaAiOutput(
+                    mimeType = "image/png",
+                    bytes = png,
+                    width = 2,
+                    height = 1
+                )
+            )
+        }
+
+        assertTrue(wrongMime.isFailure)
+        assertTrue(wrongDimensions.isFailure)
+        assertTrue(repository.list().isEmpty())
+        assertTrue(File(context.filesDir, "editor-exports").listFiles().orEmpty().isEmpty())
+    }
+
+    @Test
     fun encryptedWorkspacePhotoCanBePreparedForAiWithoutChangingOriginal() {
         val workspaceId = UUID.randomUUID().toString()
         val repository = MediaWorkspaceRepository(context, workspaceId)
