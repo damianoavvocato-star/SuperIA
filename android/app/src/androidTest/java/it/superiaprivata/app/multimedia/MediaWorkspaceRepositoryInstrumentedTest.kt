@@ -184,9 +184,19 @@ class MediaWorkspaceRepositoryInstrumentedTest {
         assertEquals(MediaAssetSource.AI_MASK, saved.source)
         assertTrue(repository.list().isEmpty())
         assertEquals(1, repository.list(includeInternal = true).size)
-        assertArrayEquals(png, repository.readMaskForAi(saved.id))
+        val encryptedMaskBytes = repository.readMaskForAi(saved.id)
+        assertArrayEquals(encryptedMaskBytes, repository.openDecrypted(saved.id).use { it.readBytes() })
+        val reopenedMask = android.graphics.BitmapFactory.decodeByteArray(
+            encryptedMaskBytes, 0, encryptedMaskBytes.size
+        )
+        try {
+            assertEquals(android.graphics.Color.WHITE, reopenedMask.getPixel(12, 10))
+            assertEquals(android.graphics.Color.BLACK, reopenedMask.getPixel(40, 28))
+        } finally {
+            reopenedMask.recycle()
+            encryptedMaskBytes.fill(0)
+        }
         assertTrue(runCatching { repository.readImageForAi(saved.id) }.isFailure)
-        assertArrayEquals(png, repository.openDecrypted(saved.id).use { it.readBytes() })
     }
 
     @Test
