@@ -111,7 +111,8 @@ class MediaWorkspaceRepository(context: Context, workspaceId: String) {
      * A short-lived FileProvider URI reuses the same validated import path;
      * the temporary cleartext staging file is deleted immediately afterwards.
      */
-    fun importGenerated(output: MediaAiOutput): MediaAsset {
+    fun importGenerated(output: MediaAiOutput, source: MediaAssetSource = MediaAssetSource.GENERATED): MediaAsset {
+        require(source == MediaAssetSource.GENERATED || source == MediaAssetSource.AI_MASK) { "Sorgente non valida per un'immagine AI." }
         require(output.mimeType in SUPPORTED_IMAGE_MIME_TYPES) {
             "Il risultato generato deve essere un'immagine PNG, JPEG o WebP."
         }
@@ -161,7 +162,7 @@ class MediaWorkspaceRepository(context: Context, workspaceId: String) {
                 "${appContext.packageName}.fileprovider",
                 stagedFile
             )
-            return import(contentUri, MediaAssetSource.GENERATED)
+            return import(contentUri, source)
         } finally {
             // Cleanup is best-effort: a successful encrypted import must not be
             // reported as failed merely because the temporary file could not be removed.
@@ -169,7 +170,7 @@ class MediaWorkspaceRepository(context: Context, workspaceId: String) {
         }
     }
 
-    fun list(): List<MediaAsset> = metadataFiles().map { file ->
+    fun list(includeInternal: Boolean = false): List<MediaAsset> = metadataFiles().map { file ->
         val item = JSONObject(String(readEncryptedMetadata(file), Charsets.UTF_8))
         val id = item.getString("id")
         require(file.name == "$id.meta.enc" && UUID.fromString(id).toString() == id) {
@@ -188,7 +189,8 @@ class MediaWorkspaceRepository(context: Context, workspaceId: String) {
             // Old encrypted metadata remains readable; missing duration means unknown.
             durationMs = if (item.has("durationMs") && !item.isNull("durationMs")) item.optLong("durationMs").takeIf { it > 0L } else null
         ).also { require(it.workspaceId == workspaceId) { "Asset appartenente a un altro progetto." } }
-    }.sortedByDescending { it.createdAtEpochMs }
+    }.filter { includeInternal || it.source != MediaAssetSource.AI_MASK }
+        .sortedByDescending { it.createdAtEpochMs }
 
     /** Opens the app-owned encrypted copy for processing without touching the original URI. */
     fun openDecrypted(id: String): InputStream {
