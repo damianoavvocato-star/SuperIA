@@ -1035,10 +1035,19 @@ fun AssistantChatPanel(
         AlertDialog(
             onDismissRequest = {
                 if (!imageGenerationBusy) {
+                    val maskAssetId = selectedAiMaskAssetId
+                    val targetWorkspaceId = selectedWorkspaceId
                     showImageEditDialog = false
                     selectedAiMaskAssetId = null
                     inpaintingSourceBitmap?.takeIf { !it.isRecycled }?.recycle()
                     inpaintingSourceBitmap = null
+                    if (maskAssetId != null) {
+                        scope.launch(Dispatchers.IO) {
+                            runCatching {
+                                MediaWorkspaceRepository(context, targetWorkspaceId).deleteAsset(maskAssetId)
+                            }
+                        }
+                    }
                 }
             },
             title = { Text(if (selectedAiMaskAssetId != null) "Modifica la zona selezionata con AI" else "Modifica una foto con AI") },
@@ -1190,6 +1199,11 @@ fun AssistantChatPanel(
                                     attachmentStatus = error.message ?: "Modifica AI non riuscita."
                                 } finally {
                                     generatedBitmap?.takeIf { !it.isRecycled }?.recycle()
+                                    if (maskAssetId != null) {
+                                        scope.launch(Dispatchers.IO) {
+                                            runCatching { repository.deleteAsset(maskAssetId) }
+                                        }
+                                    }
                                     selectedAiMaskAssetId = null
                                     inpaintingSourceBitmap?.takeIf { !it.isRecycled }?.recycle()
                                     inpaintingSourceBitmap = null
@@ -1203,7 +1217,19 @@ fun AssistantChatPanel(
             dismissButton = {
                 TextButton(
                     enabled = !imageGenerationBusy,
-                    onClick = { showImageEditDialog = false; selectedAiMaskAssetId = null }
+                    onClick = {
+                        val maskAssetId = selectedAiMaskAssetId
+                        val targetWorkspaceId = selectedWorkspaceId
+                        showImageEditDialog = false
+                        selectedAiMaskAssetId = null
+                        if (maskAssetId != null) {
+                            scope.launch(Dispatchers.IO) {
+                                runCatching {
+                                    MediaWorkspaceRepository(context, targetWorkspaceId).deleteAsset(maskAssetId)
+                                }
+                            }
+                        }
+                    }
                 ) { Text("Annulla") }
             }
         )
