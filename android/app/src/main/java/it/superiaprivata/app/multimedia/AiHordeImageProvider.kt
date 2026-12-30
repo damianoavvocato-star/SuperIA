@@ -266,8 +266,11 @@ class AiHordeImageProvider(
         val bitmap = BitmapFactory.decodeByteArray(maskBytes, 0, maskBytes.size)
             ?: throw IllegalArgumentException("La maschera salvata non è un'immagine leggibile.")
         try {
-            require(bitmap.width == originalWidth && bitmap.height == originalHeight) {
-                "La maschera deve avere le stesse dimensioni originali della foto sorgente."
+            require(
+                (bitmap.width == originalWidth && bitmap.height == originalHeight) ||
+                    (bitmap.width == targetWidth && bitmap.height == targetHeight)
+            ) {
+                "La maschera deve avere le dimensioni originali o quelle della foto preparata per AI."
             }
             val scaled = if (bitmap.width == targetWidth && bitmap.height == targetHeight) {
                 bitmap
