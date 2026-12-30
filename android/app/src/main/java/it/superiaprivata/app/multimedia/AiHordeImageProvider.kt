@@ -492,7 +492,7 @@ class AiHordeImageProvider(
         }
     }
 
-    private fun readUrl(imageUrl: String): ByteArray {
+    internal fun validatedImageUrl(imageUrl: String): URL {
         val parsedUrl = try {
             URL(imageUrl)
         } catch (error: Exception) {
@@ -506,7 +506,11 @@ class AiHordeImageProvider(
         ) {
             "AI Horde image URL must be a plain HTTPS URL without credentials or a non-standard port."
         }
-        val connection = (parsedUrl.openConnection() as HttpURLConnection).apply {
+        return parsedUrl
+    }
+
+    private fun readUrl(imageUrl: String): ByteArray {
+        val connection = (validatedImageUrl(imageUrl).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = CONNECT_TIMEOUT_MILLIS
             readTimeout = READ_TIMEOUT_MILLIS
