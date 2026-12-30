@@ -15,6 +15,7 @@ enum class MediaAiExecutionMode {
 enum class MediaAiOperation {
     TEXT_TO_IMAGE,
     IMAGE_EDIT,
+    IMAGE_INPAINT,
     OBJECT_INSERT,
     OBJECT_REMOVE,
     BACKGROUND_REPLACE,
