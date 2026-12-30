@@ -975,6 +975,9 @@ fun AssistantChatPanel(
                                     attachmentStatus = error.message ?: "Generazione immagine non riuscita."
                                 } finally {
                                     generatedBitmap?.takeIf { !it.isRecycled }?.recycle()
+                                    selectedAiMaskAssetId = null
+                                    inpaintingSourceBitmap?.takeIf { !it.isRecycled }?.recycle()
+                                    inpaintingSourceBitmap = null
                                     imageGenerationBusy = false
                                 }
                             }
