@@ -445,7 +445,7 @@ fun AssistantChatPanel(
         when {
             showAttachmentMenu -> showAttachmentMenu = false
             showImageGenerationDialog -> if (!imageGenerationBusy) showImageGenerationDialog = false
-            showImageEditDialog -> if (!imageGenerationBusy) showImageEditDialog = false
+            showImageEditDialog -> if (!imageGenerationBusy) { showImageEditDialog = false; selectedAiMaskAssetId = null }
             showInpaintingMaskEditor -> { showInpaintingMaskEditor = false; inpaintingSourceBitmap?.recycle(); inpaintingSourceBitmap = null }
             showPhotoEditor -> showPhotoEditor = false
             showMainMenu -> showMainMenu = false
@@ -950,6 +950,9 @@ fun AssistantChatPanel(
                                                 photoSourceBitmap = generatedBitmap
                                                 generatedBitmap = null
                                                 showPhotoEditor = true
+                                                selectedAiMaskAssetId = null
+                                                inpaintingSourceBitmap?.takeIf { !it.isRecycled }?.recycle()
+                                                inpaintingSourceBitmap = null
                                                 attachmentStatus =
                                                     "Immagine generata da ${outcome.result.modelLabel ?: "AI Horde"} " +
                                                         "e salvata nell'archivio cifrato della chat (${saved.mimeType})."
@@ -1040,7 +1043,7 @@ fun AssistantChatPanel(
                     )
                     editableImages.take(10).forEachIndexed { index, asset ->
                         TextButton(
-                            enabled = !imageGenerationBusy,
+                            enabled = !imageGenerationBusy && selectedAiMaskAssetId == null,
                             onClick = { selectedAiSourceAssetId = asset.id }
                         ) {
                             Text(
@@ -1085,6 +1088,7 @@ fun AssistantChatPanel(
                     onClick = {
                         val prompt = imageEditPrompt.trim()
                         val sourceAssetId = selectedAiSourceAssetId
+                        val maskAssetId = selectedAiMaskAssetId
                         if (prompt.isNotEmpty() && sourceAssetId != null) {
                             val targetWorkspaceId = selectedWorkspaceId
                             showImageEditDialog = false
@@ -1096,10 +1100,10 @@ fun AssistantChatPanel(
                                     val repository = MediaWorkspaceRepository(context, targetWorkspaceId)
                                     val request = MediaAiRequest(
                                         requestId = java.util.UUID.randomUUID().toString(),
-                                        operation = if (selectedAiMaskAssetId != null) MediaAiOperation.IMAGE_INPAINT else MediaAiOperation.IMAGE_EDIT,
+                                        operation = if (maskAssetId != null) MediaAiOperation.IMAGE_INPAINT else MediaAiOperation.IMAGE_EDIT,
                                         prompt = prompt,
                                         inputAssetIds = listOf(sourceAssetId),
-                                        maskAssetId = selectedAiMaskAssetId,
+                                        maskAssetId = maskAssetId,
                                         userApprovedOnlineTransfer = true
                                     )
                                     val outcome = withContext(Dispatchers.IO) {
@@ -1183,7 +1187,7 @@ fun AssistantChatPanel(
             dismissButton = {
                 TextButton(
                     enabled = !imageGenerationBusy,
-                    onClick = { showImageEditDialog = false }
+                    onClick = { showImageEditDialog = false; selectedAiMaskAssetId = null }
                 ) { Text("Annulla") }
             }
         )
@@ -2768,6 +2772,7 @@ fun AssistantChatPanel(
                                         it.mediaKind == MediaKind.IMAGE && it.state == MediaAssetState.READY
                                     }
                                     selectedAiSourceAssetId = latestImage?.id
+                                    selectedAiMaskAssetId = null
                                     imageEditPrompt = ""
                                     imageEditDatasetConsent = false
                                     showImageEditDialog = latestImage != null
