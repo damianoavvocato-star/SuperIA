@@ -170,6 +170,20 @@ class MediaWorkspaceRepository(context: Context, workspaceId: String) {
         }
     }
 
+    fun importAiMask(mask: android.graphics.Bitmap): MediaAsset {
+        val bytes = java.io.ByteArrayOutputStream().use { output ->
+            check(mask.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output)) {
+                "Impossibile codificare la maschera AI."
+            }
+            output.toByteArray()
+        }
+        return try {
+            importGenerated(MediaAiOutput("image/png", bytes, mask.width, mask.height), MediaAssetSource.AI_MASK)
+        } finally {
+            bytes.fill(0)
+        }
+    }
+
     fun list(includeInternal: Boolean = false): List<MediaAsset> = metadataFiles().map { file ->
         val item = JSONObject(String(readEncryptedMetadata(file), Charsets.UTF_8))
         val id = item.getString("id")
@@ -245,6 +259,19 @@ class MediaWorkspaceRepository(context: Context, workspaceId: String) {
             }
             output.toByteArray()
         }
+    }
+
+    fun readMaskForAi(id: String): ByteArray {
+        val asset = list(includeInternal = true).firstOrNull { it.id == id }
+            ?: throw IllegalArgumentException("La maschera non appartiene a questo workspace.")
+        require(asset.source == MediaAssetSource.AI_MASK &&
+            asset.state == MediaAssetState.READY && asset.mediaKind == MediaKind.IMAGE) {
+            "L'asset selezionato non è una maschera AI valida."
+        }
+        require(asset.sizeBytes in 1..MAX_AI_SOURCE_IMAGE_BYTES.toLong()) {
+            "La maschera supera il limite di 12 MB per l'elaborazione AI."
+        }
+        return openDecrypted(id).use { it.readBytes() }
     }
 
     /** Removes only this workspace's encrypted copies; original source URIs are never deleted. */
