@@ -118,6 +118,24 @@ class MediaWorkspaceRepository(context: Context, workspaceId: String) {
         require(output.bytes.size <= MAX_GENERATED_IMAGE_BYTES) {
             "L'immagine generata supera il limite di 12 MB."
         }
+        // Validate the actual encoded image before writing any cleartext staging
+        // file. Provider metadata alone is not trusted: MIME and dimensions must
+        // agree with what Android's decoder reads from the image header.
+        val imageBounds = android.graphics.BitmapFactory.Options().apply {
+            inJustDecodeBounds = true
+        }
+        android.graphics.BitmapFactory.decodeByteArray(
+            output.bytes, 0, output.bytes.size, imageBounds
+        )
+        require(imageBounds.outWidth > 0 && imageBounds.outHeight > 0) {
+            "Il risultato AI non contiene un'immagine leggibile."
+        }
+        require(imageBounds.outMimeType == output.mimeType) {
+            "Il formato dichiarato dal provider non corrisponde all'immagine ricevuta."
+        }
+        require(imageBounds.outWidth == output.width && imageBounds.outHeight == output.height) {
+            "Le dimensioni dichiarate dal provider non corrispondono all'immagine ricevuta."
+        }
         val stagingRoot = File(appContext.filesDir, "editor-exports")
         check(stagingRoot.exists() || stagingRoot.mkdirs()) {
             "Impossibile creare l'area temporanea per l'immagine generata."
