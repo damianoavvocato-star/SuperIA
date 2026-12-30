@@ -200,6 +200,44 @@ class MediaWorkspaceRepositoryInstrumentedTest {
     }
 
     @Test
+    fun deleteAssetRemovesOnlySelectedInternalMaskAndKeepsOtherWorkspaceAssets() {
+        val repository = MediaWorkspaceRepository(context, UUID.randomUUID().toString())
+        val bitmap = android.graphics.Bitmap.createBitmap(
+            8, 8, android.graphics.Bitmap.Config.ARGB_8888
+        )
+        val mask = try {
+            bitmap.eraseColor(android.graphics.Color.WHITE)
+            bitmap
+        } catch (error: Exception) {
+            bitmap.recycle()
+            throw error
+        }
+        val savedMask = try { repository.importAiMask(mask) } finally { mask.recycle() }
+        val otherBitmap = android.graphics.Bitmap.createBitmap(
+            8, 8, android.graphics.Bitmap.Config.ARGB_8888
+        )
+        val otherImage = try {
+            otherBitmap.eraseColor(android.graphics.Color.BLUE)
+            java.io.ByteArrayOutputStream().also {
+                assertTrue(otherBitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+            }.toByteArray()
+        } finally {
+            otherBitmap.recycle()
+        }
+        val savedImage = repository.importGenerated(
+            MediaAiOutput("image/png", otherImage, 8, 8)
+        )
+
+        repository.deleteAsset(savedMask.id)
+
+        assertTrue(repository.list().any { it.id == savedImage.id })
+        assertFalse(repository.list(includeInternal = true).any { it.id == savedMask.id })
+        assertArrayEquals(otherImage, repository.openDecrypted(savedImage.id).use { it.readBytes() })
+        repository.deleteAsset(savedMask.id)
+        assertTrue(repository.list().any { it.id == savedImage.id })
+    }
+
+    @Test
     fun cleanupRefusesUnknownFilesAndPreservesThem() {
         val workspaceId = UUID.randomUUID().toString()
         val repository = MediaWorkspaceRepository(context, workspaceId)
