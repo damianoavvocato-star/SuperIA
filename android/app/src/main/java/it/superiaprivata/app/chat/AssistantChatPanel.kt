@@ -882,7 +882,7 @@ fun AssistantChatPanel(
                             enabled = !imageGenerationBusy
                         )
                         Text(
-                            "Acconsento alla condivisione dell'immagine generata con LAION.",
+                            "Acconsento alla condivisione del prompt e dell'immagine generata con LAION.",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -1094,7 +1094,7 @@ fun AssistantChatPanel(
                             enabled = !imageGenerationBusy
                         )
                         Text(
-                            "Acconsento alla condivisione della foto e del risultato con LAION.",
+                            "Acconsento alla condivisione della foto inviata, del prompt e del risultato con LAION.",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
