@@ -1190,6 +1190,9 @@ fun AssistantChatPanel(
                                     attachmentStatus = error.message ?: "Modifica AI non riuscita."
                                 } finally {
                                     generatedBitmap?.takeIf { !it.isRecycled }?.recycle()
+                                    selectedAiMaskAssetId = null
+                                    inpaintingSourceBitmap?.takeIf { !it.isRecycled }?.recycle()
+                                    inpaintingSourceBitmap = null
                                     imageGenerationBusy = false
                                 }
                             }
