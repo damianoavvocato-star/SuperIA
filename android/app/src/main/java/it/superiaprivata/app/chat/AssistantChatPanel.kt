@@ -858,7 +858,7 @@ fun AssistantChatPanel(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "Il testo verrà inviato ad AI Horde. Con accesso anonimo, l'immagine generata è condivisa con LAION per contribuire al dataset. " +
+                        "La descrizione che inserisci viene inviata ad AI Horde. Con accesso anonimo, sia il prompt sia l'immagine generata sono condivisi con LAION per contribuire al dataset. " +
                             "Il servizio è comunitario: tempi e disponibilità dipendono dai volontari."
                     )
                     OutlinedTextField(
