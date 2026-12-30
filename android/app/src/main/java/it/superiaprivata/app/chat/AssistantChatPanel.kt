@@ -2770,6 +2770,51 @@ fun AssistantChatPanel(
                                 }
                             )
                         }
+                        if (mediaAssets.any { it.mediaKind == MediaKind.IMAGE && it.state == MediaAssetState.READY && it.source != MediaAssetSource.AI_MASK }) {
+                            DropdownMenuItem(
+                                text = { Text("Modifica una zona con AI") },
+                                enabled = !importingDocument && !selectingDocument && !imageGenerationBusy,
+                                onClick = {
+                                    showAttachmentMenu = false
+                                    val sourceAsset = mediaAssets.firstOrNull {
+                                        it.mediaKind == MediaKind.IMAGE && it.state == MediaAssetState.READY && it.source != MediaAssetSource.AI_MASK
+                                    }
+                                    if (sourceAsset != null) {
+                                        selectedAiSourceAssetId = sourceAsset.id
+                                        selectedAiMaskAssetId = null
+                                        val targetWorkspaceId = selectedWorkspaceId
+                                        scope.launch {
+                                            try {
+                                                val bitmap = withContext(Dispatchers.IO) {
+                                                    val repository = MediaWorkspaceRepository(context, targetWorkspaceId)
+                                                    val bytes = repository.readImageForAi(sourceAsset.id)
+                                                    try {
+                                                        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                                                        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                                                        require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Foto sorgente non leggibile." }
+                                                        var sample = 1
+                                                        while (bounds.outWidth / sample > 3072 || bounds.outHeight / sample > 3072) sample *= 2
+                                                        android.graphics.BitmapFactory.decodeByteArray(
+                                                            bytes, 0, bytes.size,
+                                                            android.graphics.BitmapFactory.Options().apply {
+                                                                inSampleSize = sample
+                                                                inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888
+                                                            }
+                                                        ) ?: error("Impossibile aprire la foto per la maschera.")
+                                                    } finally {
+                                                        bytes.fill(0)
+                                                    }
+                                                }
+                                                inpaintingSourceBitmap = bitmap
+                                                showInpaintingMaskEditor = true
+                                            } catch (error: Exception) {
+                                                attachmentStatus = error.message ?: "Impossibile preparare la foto per la maschera."
+                                            }
+                                        }
+                                    }
+                                }
+                            )
+                        }
                         DropdownMenuItem(text = { Text("Modifica una foto") }, enabled = !importingDocument && !selectingDocument, onClick = {
                             showAttachmentMenu = false
                             pendingMediaWorkspaceId = selectedWorkspaceId
