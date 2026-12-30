@@ -1201,7 +1201,9 @@ fun AssistantChatPanel(
                                     generatedBitmap?.takeIf { !it.isRecycled }?.recycle()
                                     if (maskAssetId != null) {
                                         scope.launch(Dispatchers.IO) {
-                                            runCatching { repository.deleteAsset(maskAssetId) }
+                                            runCatching {
+                                                MediaWorkspaceRepository(context, targetWorkspaceId).deleteAsset(maskAssetId)
+                                            }
                                         }
                                     }
                                     selectedAiMaskAssetId = null
@@ -1222,6 +1224,8 @@ fun AssistantChatPanel(
                         val targetWorkspaceId = selectedWorkspaceId
                         showImageEditDialog = false
                         selectedAiMaskAssetId = null
+                        inpaintingSourceBitmap?.takeIf { !it.isRecycled }?.recycle()
+                        inpaintingSourceBitmap = null
                         if (maskAssetId != null) {
                             scope.launch(Dispatchers.IO) {
                                 runCatching {
