@@ -597,6 +597,6 @@ class AiHordeImageProvider(
         const val READ_TIMEOUT_MILLIS = 60_000
         const val MAX_IMAGE_BYTES = 12 * 1024 * 1024
         const val MAX_BASE64_IMAGE_CHARS = ((MAX_IMAGE_BYTES + 2) / 3) * 4 + 16
-        const val MAX_JSON_RESPONSE_BYTES = 4 * 1024 * 1024
+        const val MAX_JSON_RESPONSE_BYTES = MAX_BASE64_IMAGE_CHARS + 1 * 1024 * 1024
     }
 }
