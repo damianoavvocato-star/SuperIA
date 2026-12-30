@@ -493,13 +493,26 @@ class AiHordeImageProvider(
     }
 
     private fun readUrl(imageUrl: String): ByteArray {
-        require(imageUrl.startsWith("https://", ignoreCase = true)) {
-            "AI Horde image URL must use HTTPS."
+        val parsedUrl = try {
+            URL(imageUrl)
+        } catch (error: Exception) {
+            throw IllegalArgumentException("AI Horde returned an invalid image URL.", error)
         }
-        val connection = (URL(imageUrl).openConnection() as HttpURLConnection).apply {
+        require(
+            parsedUrl.protocol.equals("https", ignoreCase = true) &&
+                parsedUrl.host.isNotBlank() &&
+                parsedUrl.userInfo == null &&
+                (parsedUrl.port == -1 || parsedUrl.port == 443)
+        ) {
+            "AI Horde image URL must be a plain HTTPS URL without credentials or a non-standard port."
+        }
+        val connection = (parsedUrl.openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = CONNECT_TIMEOUT_MILLIS
             readTimeout = READ_TIMEOUT_MILLIS
+            // Do not let an image URL redirect this downloader to a different
+            // host or protocol. A redirect is surfaced as an HTTP error.
+            instanceFollowRedirects = false
         }
         try {
             val statusCode = connection.responseCode
