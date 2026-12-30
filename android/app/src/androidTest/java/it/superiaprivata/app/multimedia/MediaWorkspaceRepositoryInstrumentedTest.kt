@@ -160,6 +160,36 @@ class MediaWorkspaceRepositoryInstrumentedTest {
     }
 
     @Test
+    fun inpaintingMaskIsEncryptedHiddenFromGalleryListAndReadableOnlyAsMask() {
+        val repository = MediaWorkspaceRepository(context, UUID.randomUUID().toString())
+        val bitmap = android.graphics.Bitmap.createBitmap(
+            48, 32, android.graphics.Bitmap.Config.ARGB_8888
+        )
+        val png = try {
+            bitmap.eraseColor(android.graphics.Color.BLACK)
+            android.graphics.Canvas(bitmap).drawRect(
+                8f, 6f, 24f, 20f,
+                android.graphics.Paint().apply { color = android.graphics.Color.WHITE }
+            )
+            java.io.ByteArrayOutputStream().also {
+                assertTrue(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+            }.toByteArray()
+        } finally {
+            bitmap.recycle()
+        }
+
+        val mask = android.graphics.BitmapFactory.decodeByteArray(png, 0, png.size)
+        val saved = try { repository.importAiMask(mask) } finally { mask.recycle() }
+
+        assertEquals(MediaAssetSource.AI_MASK, saved.source)
+        assertTrue(repository.list().isEmpty())
+        assertEquals(1, repository.list(includeInternal = true).size)
+        assertArrayEquals(png, repository.readMaskForAi(saved.id))
+        assertTrue(runCatching { repository.readImageForAi(saved.id) }.isFailure)
+        assertArrayEquals(png, repository.openDecrypted(saved.id).use { it.readBytes() })
+    }
+
+    @Test
     fun cleanupRefusesUnknownFilesAndPreservesThem() {
         val workspaceId = UUID.randomUUID().toString()
         val repository = MediaWorkspaceRepository(context, workspaceId)
