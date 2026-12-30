@@ -191,7 +191,7 @@ class AiHordeImageProvider(
             .put("params", params)
             .put("nsfw", false)
             .put("censor_nsfw", true)
-            .put("shared", true)
+            .put("shared", false)
             .put("models", org.json.JSONArray())
         if (request.operation == MediaAiOperation.IMAGE_EDIT ||
             request.operation == MediaAiOperation.IMAGE_VARIATION ||
