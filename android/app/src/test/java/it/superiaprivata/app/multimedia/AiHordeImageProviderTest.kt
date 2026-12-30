@@ -85,4 +85,61 @@ class AiHordeImageProviderTest {
         assertTrue(result.isFailure)
         assertTrue(result.exceptionOrNull() is UnsupportedOperationException)
     }
+
+    @Test
+    fun textToImagePayloadDisclosesSharedGenerationAndKeepsSingleOutput() {
+        val payload = provider.buildGenerationPayload(
+            request(approved = true),
+            width = 512,
+            height = 512
+        )
+
+        assertEquals("A quiet mountain lake at sunrise", payload.getString("prompt"))
+        assertTrue(payload.getBoolean("shared"))
+        assertFalse(payload.getBoolean("nsfw"))
+        assertTrue(payload.getBoolean("censor_nsfw"))
+        assertEquals(1, payload.getJSONObject("params").getInt("n"))
+        assertEquals(512, payload.getJSONObject("params").getInt("width"))
+        assertEquals(512, payload.getJSONObject("params").getInt("height"))
+        assertFalse(payload.has("source_image"))
+        assertFalse(payload.has("source_processing"))
+    }
+
+    @Test
+    fun imageEditPayloadIncludesEncodedSourceAndImg2ImgProcessing() {
+        val payload = provider.buildGenerationPayload(
+            request(
+                operation = MediaAiOperation.IMAGE_EDIT,
+                approved = true,
+                inputAssets = listOf("private-photo-asset")
+            ),
+            sourceImageBase64 = "d2VicC1ieXRlcw==",
+            width = 768,
+            height = 512
+        )
+        val params = payload.getJSONObject("params")
+
+        assertEquals("d2VicC1ieXRlcw==", payload.getString("source_image"))
+        assertEquals("img2img", payload.getString("source_processing"))
+        assertEquals(0.6, params.getDouble("denoising_strength"), 0.0001)
+        assertEquals(768, params.getInt("width"))
+        assertEquals(512, params.getInt("height"))
+        assertTrue(payload.getBoolean("shared"))
+    }
+
+    @Test
+    fun imageEditPayloadRejectsMissingSourceImage() {
+        val error = runCatching {
+            provider.buildGenerationPayload(
+                request(
+                    operation = MediaAiOperation.IMAGE_EDIT,
+                    approved = true,
+                    inputAssets = listOf("private-photo-asset")
+                )
+            )
+        }.exceptionOrNull()
+
+        assertTrue(error is IllegalArgumentException)
+    }
+
 }
