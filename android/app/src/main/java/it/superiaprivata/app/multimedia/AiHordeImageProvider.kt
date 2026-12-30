@@ -99,10 +99,17 @@ class AiHordeImageProvider(
                         val dimensions = readSourceDimensions(sourceBytes)
                         val webpBytes = encodeSourceImageAsWebp(sourceBytes)
                         try {
+                            val encodedBounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                            BitmapFactory.decodeByteArray(webpBytes, 0, webpBytes.size, encodedBounds)
+                            require(encodedBounds.outWidth > 0 && encodedBounds.outHeight > 0) {
+                                "Impossibile verificare le dimensioni WebP della foto."
+                            }
                             EncodedSourceImage(
                                 base64 = Base64.getEncoder().encodeToString(webpBytes),
-                                width = dimensions.first,
-                                height = dimensions.second
+                                width = encodedBounds.outWidth,
+                                height = encodedBounds.outHeight,
+                                originalWidth = dimensions.first,
+                                originalHeight = dimensions.second
                             )
                         } finally {
                             webpBytes.fill(0)
@@ -114,7 +121,7 @@ class AiHordeImageProvider(
                 val mask = if (isInpainting) {
                     val maskBytes = sourceMaskReader!!.invoke(request.maskAssetId!!)
                     try {
-                        val encodedMask = encodeMaskAsWebp(maskBytes, source!!.width, source.height)
+                        val encodedMask = encodeMaskAsWebp(maskBytes, source!!.originalWidth, source.originalHeight, source.width, source.height)
                         try { Base64.getEncoder().encodeToString(encodedMask) } finally { encodedMask.fill(0) }
                     } finally { maskBytes.fill(0) }
                 } else null
@@ -213,7 +220,9 @@ class AiHordeImageProvider(
     private data class EncodedSourceImage(
         val base64: String,
         val width: Int,
-        val height: Int
+        val height: Int,
+        val originalWidth: Int,
+        val originalHeight: Int
     )
 
     private fun fetchPaintingWorkerNames(): List<String> {
@@ -244,19 +253,34 @@ class AiHordeImageProvider(
         }
     }
 
-    private fun encodeMaskAsWebp(maskBytes: ByteArray, expectedWidth: Int, expectedHeight: Int): ByteArray {
+    private fun encodeMaskAsWebp(
+        maskBytes: ByteArray,
+        originalWidth: Int,
+        originalHeight: Int,
+        targetWidth: Int,
+        targetHeight: Int
+    ): ByteArray {
         require(maskBytes.isNotEmpty() && maskBytes.size <= MAX_SOURCE_ASSET_BYTES) {
             "La maschera supera il limite di elaborazione SuperIA."
         }
         val bitmap = BitmapFactory.decodeByteArray(maskBytes, 0, maskBytes.size)
             ?: throw IllegalArgumentException("La maschera salvata non è un'immagine leggibile.")
         try {
-            require(bitmap.width == expectedWidth && bitmap.height == expectedHeight) {
-                "La maschera deve avere le stesse dimensioni della foto sorgente."
+            require(bitmap.width == originalWidth && bitmap.height == originalHeight) {
+                "La maschera deve avere le stesse dimensioni originali della foto sorgente."
+            }
+            val scaled = if (bitmap.width == targetWidth && bitmap.height == targetHeight) {
+                bitmap
+            } else {
+                android.graphics.Bitmap.createScaledBitmap(bitmap, targetWidth, targetHeight, false)
             }
             val output = ByteArrayOutputStream()
-            check(bitmap.compress(android.graphics.Bitmap.CompressFormat.WEBP, 100, output)) {
-                "Conversione WebP della maschera non riuscita."
+            try {
+                check(scaled.compress(android.graphics.Bitmap.CompressFormat.WEBP, 100, output)) {
+                    "Conversione WebP della maschera non riuscita."
+                }
+            } finally {
+                if (scaled !== bitmap) scaled.recycle()
             }
             val encoded = output.toByteArray()
             require(encoded.size <= MAX_SOURCE_IMAGE_BYTES) {
