@@ -32,6 +32,12 @@ class AiHordeImageProviderTest {
         val imageEditor = AiHordeImageProvider(sourceAssetReader = { byteArrayOf(1) })
         assertTrue(imageEditor.descriptor.supports(MediaAiOperation.IMAGE_EDIT))
         assertTrue(imageEditor.descriptor.supports(MediaAiOperation.IMAGE_VARIATION))
+        assertFalse(imageEditor.descriptor.supports(MediaAiOperation.IMAGE_INPAINT))
+        val maskedEditor = AiHordeImageProvider(
+            sourceAssetReader = { byteArrayOf(1) },
+            sourceMaskReader = { byteArrayOf(1) }
+        )
+        assertTrue(maskedEditor.descriptor.supports(MediaAiOperation.IMAGE_INPAINT))
     }
 
     @Test
@@ -77,13 +83,65 @@ class AiHordeImageProviderTest {
     }
 
     @Test
-    fun refusesMaskInsteadOfPretendingToPerformInpainting() = runBlocking {
+    fun refusesInpaintingWhenEncryptedMaskReaderIsMissingBeforeNetworkAccess() = runBlocking {
         val result = provider.execute(
-            request(approved = true, maskAssetId = "mask-asset")
+            request(
+                operation = MediaAiOperation.IMAGE_INPAINT,
+                approved = true,
+                inputAssets = listOf("private-photo-asset"),
+                maskAssetId = "mask-asset"
+            )
         )
 
         assertTrue(result.isFailure)
-        assertTrue(result.exceptionOrNull() is UnsupportedOperationException)
+        assertTrue(result.exceptionOrNull() is IllegalArgumentException)
+    }
+
+    @Test
+    fun inpaintingPayloadIncludesSourceMaskAndPaintingWorkerWhitelist() {
+        val payload = provider.buildGenerationPayload(
+            request(
+                operation = MediaAiOperation.IMAGE_INPAINT,
+                approved = true,
+                inputAssets = listOf("private-photo-asset"),
+                maskAssetId = "mask-asset"
+            ),
+            sourceImageBase64 = "c291cmNl",
+            width = 768,
+            height = 512,
+            sourceMaskBase64 = "bWFzaw==",
+            paintingWorkers = listOf("painting-worker-a", "painting-worker-b")
+        )
+
+        assertEquals("c291cmNl", payload.getString("source_image"))
+        assertEquals("bWFzaw==", payload.getString("source_mask"))
+        assertEquals("inpainting", payload.getString("source_processing"))
+        assertFalse(payload.getBoolean("worker_blacklist"))
+        val workers = payload.getJSONArray("workers")
+        assertEquals(2, workers.length())
+        assertEquals("painting-worker-a", workers.getString(0))
+        assertEquals("painting-worker-b", workers.getString(1))
+    }
+
+    @Test
+    fun inpaintingPayloadRejectsMissingMaskOrCompatibleWorkers() {
+        val error = runCatching {
+            provider.buildGenerationPayload(
+                request(
+                    operation = MediaAiOperation.IMAGE_INPAINT,
+                    approved = true,
+                    inputAssets = listOf("private-photo-asset"),
+                    maskAssetId = "mask-asset"
+                ),
+                sourceImageBase64 = "c291cmNl",
+                width = 512,
+                height = 512,
+                sourceMaskBase64 = null,
+                paintingWorkers = emptyList()
+            )
+        }.exceptionOrNull()
+
+        assertTrue(error is IllegalArgumentException)
     }
 
     @Test
