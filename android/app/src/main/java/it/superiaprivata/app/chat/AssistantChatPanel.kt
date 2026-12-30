@@ -1028,7 +1028,7 @@ fun AssistantChatPanel(
             onDismissRequest = {
                 if (!imageGenerationBusy) showImageEditDialog = false
             },
-            title = { Text("Modifica una foto con AI") },
+            title = { Text(if (selectedAiMaskAssetId != null) "Modifica la zona selezionata con AI" else "Modifica una foto con AI") },
             text = {
                 Column(
                     modifier = Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
@@ -1036,7 +1036,7 @@ fun AssistantChatPanel(
                 ) {
                     Text(
                         "Scegli una foto già conservata nell'archivio cifrato e descrivi la modifica. " +
-                            "La foto selezionata e il testo saranno inviati ad AI Horde per l'elaborazione."
+                            (if (selectedAiMaskAssetId != null) "Verrà rigenerata la zona dipinta in bianco; il resto viene preservato." else "La foto selezionata e il testo saranno inviati ad AI Horde per l'elaborazione.")
                     )
                     editableImages.take(10).forEachIndexed { index, asset ->
                         TextButton(
@@ -1096,9 +1096,10 @@ fun AssistantChatPanel(
                                     val repository = MediaWorkspaceRepository(context, targetWorkspaceId)
                                     val request = MediaAiRequest(
                                         requestId = java.util.UUID.randomUUID().toString(),
-                                        operation = MediaAiOperation.IMAGE_EDIT,
+                                        operation = if (selectedAiMaskAssetId != null) MediaAiOperation.IMAGE_INPAINT else MediaAiOperation.IMAGE_EDIT,
                                         prompt = prompt,
                                         inputAssetIds = listOf(sourceAssetId),
+                                        maskAssetId = selectedAiMaskAssetId,
                                         userApprovedOnlineTransfer = true
                                     )
                                     val outcome = withContext(Dispatchers.IO) {
@@ -1108,6 +1109,9 @@ fun AssistantChatPanel(
                                                     AiHordeImageProvider(
                                                         sourceAssetReader = { assetId ->
                                                             repository.readImageForAi(assetId)
+                                                        },
+                                                        sourceMaskReader = { maskId ->
+                                                            repository.readMaskForAi(maskId)
                                                         }
                                                     )
                                                 )
@@ -1174,7 +1178,7 @@ fun AssistantChatPanel(
                             }
                         }
                     }
-                ) { Text("Accetto e invia foto") }
+                ) { Text(if (selectedAiMaskAssetId != null) "Accetto e modifica zona" else "Accetto e invia foto") }
             },
             dismissButton = {
                 TextButton(
