@@ -274,6 +274,22 @@ class MediaWorkspaceRepository(context: Context, workspaceId: String) {
         return openDecrypted(id).use { it.readBytes() }
     }
 
+    /** Deletes one asset owned by this workspace, including internal AI masks only. */
+    fun deleteAsset(id: String) {
+        require(UUID.fromString(id).toString() == id) { "Identificativo multimediale non valido." }
+        val asset = list(includeInternal = true).firstOrNull { it.id == id }
+            ?: return
+        require(asset.workspaceId == workspaceId) { "Asset appartenente a un altro progetto." }
+        val mediaFile = File(root, "$id.media.enc")
+        val metadataFile = File(root, "$id.meta.enc")
+        AtomicFile(mediaFile).delete()
+        AtomicFile(metadataFile).delete()
+        check(!mediaFile.exists() && !File(mediaFile.absolutePath + ".bak").exists() &&
+            !metadataFile.exists() && !File(metadataFile.absolutePath + ".bak").exists()) {
+            "Impossibile eliminare completamente l'asset multimediale."
+        }
+    }
+
     /** Removes only this workspace's encrypted copies; original source URIs are never deleted. */
     fun deleteAll() {
         val canonicalRoot = root.canonicalFile
