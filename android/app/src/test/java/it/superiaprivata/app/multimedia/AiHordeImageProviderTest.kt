@@ -219,4 +219,16 @@ class AiHordeImageProviderTest {
             )
         }
     }
+
+    @Test
+    fun jsonResponseBoundCanContainMaximumAllowedBase64Image() {
+        assertTrue(
+            AiHordeImageProvider.MAX_JSON_RESPONSE_BYTES >
+                AiHordeImageProvider.MAX_BASE64_IMAGE_CHARS
+        )
+        assertTrue(
+            AiHordeImageProvider.MAX_JSON_RESPONSE_BYTES <=
+                AiHordeImageProvider.MAX_BASE64_IMAGE_CHARS + 1024 * 1024
+        )
+    }
 }
