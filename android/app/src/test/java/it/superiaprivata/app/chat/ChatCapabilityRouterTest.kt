@@ -14,6 +14,11 @@ class ChatCapabilityRouterTest {
     @Test fun recognizesVideoGenerationSeparatelyFromEditing() {
         assertEquals(ChatCapability.VIDEO_GENERATION, ChatCapabilityRouter.route("Genera un video da questo testo"))
     }
+    @Test fun recognizesPhotoEditingAndRestoration() {
+        assertEquals(ChatCapability.IMAGE_EDIT, ChatCapabilityRouter.route("Modifica questa foto e cambia lo sfondo"))
+        assertEquals(ChatCapability.IMAGE_EDIT, ChatCapabilityRouter.route("Restaura questa vecchia foto"))
+    }
+
     @Test fun recognizesImageGeneration() {
         assertEquals(ChatCapability.IMAGE_GENERATION, ChatCapabilityRouter.route("Crea un'immagine di un paesaggio"))
     }
