@@ -2,7 +2,7 @@ name: SuperIA stable signed APK
 
 on:
   push:
-    branches: [integration/magiciaedit-audit]
+    branches: [integration/magiciaedit-audit, feature/media-ai-workspace-bridge]
     paths:
       - ".github/workflows/android-stable-apk.yml"
       - "android/**"
