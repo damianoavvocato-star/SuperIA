@@ -17,6 +17,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -67,6 +68,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import it.superiaprivata.app.agent.AgentPersistentStore
@@ -2701,6 +2704,31 @@ fun AssistantChatPanel(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            val chatImageAssets = mediaAssets.filter {
+                it.workspaceId == selectedWorkspaceId &&
+                    it.mediaKind == MediaKind.IMAGE &&
+                    it.state == MediaAssetState.READY &&
+                    it.source != MediaAssetSource.AI_MASK
+            }.take(8)
+            if (chatImageAssets.isNotEmpty()) {
+                Text(
+                    "Foto nella chat",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    chatImageAssets.forEach { asset ->
+                        EncryptedChatImagePreview(
+                            workspaceId = selectedWorkspaceId,
+                            asset = asset,
+                            context = context
+                        )
+                    }
+                }
+            }
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(28.dp),
@@ -3260,6 +3288,85 @@ fun AssistantChatPanel(
     }
 }
 
+
+/**
+ * Renders a thumbnail from the encrypted workspace copy. The original picker
+ * URI is deliberately not reopened, so previews remain available after import.
+ */
+@Composable
+private fun EncryptedChatImagePreview(
+    workspaceId: String,
+    asset: MediaAsset,
+    context: android.content.Context
+) {
+    val bitmap by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(
+        initialValue = null,
+        key1 = workspaceId,
+        key2 = asset.id
+    ) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val bytes = MediaWorkspaceRepository(context, workspaceId)
+                    .openDecrypted(asset.id).use { it.readBytes() }
+                try {
+                    val bounds = android.graphics.BitmapFactory.Options().apply {
+                        inJustDecodeBounds = true
+                    }
+                    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) null
+                    else {
+                        var sample = 1
+                        while (bounds.outWidth / sample > 512 || bounds.outHeight / sample > 512) {
+                            sample *= 2
+                        }
+                        android.graphics.BitmapFactory.decodeByteArray(
+                            bytes,
+                            0,
+                            bytes.size,
+                            android.graphics.BitmapFactory.Options().apply {
+                                inSampleSize = sample
+                                inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+                            }
+                        )
+                    }
+                } finally {
+                    bytes.fill(0)
+                }
+            }.getOrNull()
+        }
+    }
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap!!.asImageBitmap(),
+            contentDescription = "Anteprima foto allegata",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .widthIn(min = 76.dp, max = 96.dp)
+                .heightIn(min = 76.dp, max = 96.dp)
+                .clickable {
+                    // Tapping the thumbnail opens the image in the system viewer
+                    // through the original user-granted content URI.
+                    runCatching {
+                        val intent = Intent(Intent.ACTION_VIEW).apply {
+                            setDataAndType(Uri.parse(asset.contentUri), asset.mimeType)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        context.startActivity(intent)
+                    }
+                }
+        )
+    } else {
+        Surface(
+            modifier = Modifier.widthIn(min = 76.dp, max = 96.dp).heightIn(min = 76.dp, max = 96.dp),
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant
+        ) {
+            Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                Text("Foto", style = MaterialTheme.typography.labelSmall)
+            }
+        }
+    }
+}
 
 /**
  * Copy Compose state on the caller context before switching to IO. Reading a
