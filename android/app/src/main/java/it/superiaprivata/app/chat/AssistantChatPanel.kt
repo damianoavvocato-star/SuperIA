@@ -3011,7 +3011,6 @@ fun AssistantChatPanel(
                                                 val sourceAssetId = latestImage.id
                                                 val maskAssetId = selectedAiMaskAssetId
                                                 scope.launch {
-                                                    var generatedBitmap: android.graphics.Bitmap? = null
                                                     try {
                                                         val repository = MediaWorkspaceRepository(context, targetWorkspaceId)
                                                         val editRequest = MediaAiRequest(
@@ -3031,18 +3030,6 @@ fun AssistantChatPanel(
                                                         when (outcome) {
                                                             is MediaAiOrchestrationResult.Success -> {
                                                                 val output = outcome.result.outputs.first()
-                                                                generatedBitmap = withContext(Dispatchers.IO) {
-                                                                    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                                                                    android.graphics.BitmapFactory.decodeByteArray(output.bytes, 0, output.bytes.size, bounds)
-                                                                    require(bounds.outWidth > 0 && bounds.outHeight > 0) { "AI Horde ha restituito un'immagine non leggibile." }
-                                                                    var sample = 1
-                                                                    while (bounds.outWidth / sample > 2048 || bounds.outHeight / sample > 2048) sample *= 2
-                                                                    android.graphics.BitmapFactory.decodeByteArray(output.bytes, 0, output.bytes.size,
-                                                                        android.graphics.BitmapFactory.Options().apply {
-                                                                            inSampleSize = sample
-                                                                            inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888
-                                                                        }) ?: error("Impossibile decodificare la foto modificata.")
-                                                                }
                                                                 val savedOutput = repository.importGenerated(output)
                                                                 if (selectedWorkspaceId == targetWorkspaceId) {
                                                                     mediaAssets = withContext(Dispatchers.IO) { repository.list() }
@@ -3065,7 +3052,6 @@ fun AssistantChatPanel(
                                                     } catch (error: Exception) {
                                                         attachmentStatus = error.message ?: "Modifica AI non riuscita."
                                                     } finally {
-                                                        generatedBitmap?.takeIf { !it.isRecycled }?.recycle()
                                                         if (maskAssetId != null) withContext(NonCancellable + Dispatchers.IO) {
                                                             runCatching { MediaWorkspaceRepository(context, targetWorkspaceId).deleteAsset(maskAssetId) }
                                                         }
