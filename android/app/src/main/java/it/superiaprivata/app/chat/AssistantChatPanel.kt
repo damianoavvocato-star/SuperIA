@@ -2730,6 +2730,7 @@ fun AssistantChatPanel(
                                 scope.launch {
                                     try {
                                         withContext(Dispatchers.IO) {
+                                            // Remove the encrypted original and metadata, not just its chat thumbnail.
                                             MediaWorkspaceRepository(context, selectedWorkspaceId).deleteAsset(asset.id)
                                         }
                                         mediaAssets = mediaAssets.filterNot { it.id == asset.id }
