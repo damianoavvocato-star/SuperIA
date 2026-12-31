@@ -2705,15 +2705,15 @@ fun AssistantChatPanel(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            val chatImageAssets = mediaAssets.filter {
+            val chatMediaAssets = mediaAssets.filter {
                 it.workspaceId == selectedWorkspaceId &&
-                    it.mediaKind == MediaKind.IMAGE &&
+                    it.mediaKind in setOf(MediaKind.IMAGE, MediaKind.VIDEO) &&
                     it.state == MediaAssetState.READY &&
                     it.source != MediaAssetSource.AI_MASK
             }.take(8)
-            if (chatImageAssets.isNotEmpty()) {
+            if (chatMediaAssets.isNotEmpty()) {
                 Text(
-                    "Foto nella chat",
+                    "Allegati",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -2721,11 +2721,24 @@ fun AssistantChatPanel(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    chatImageAssets.forEach { asset ->
+                    chatMediaAssets.forEach { asset ->
                         EncryptedChatImagePreview(
                             workspaceId = selectedWorkspaceId,
                             asset = asset,
-                            context = context
+                            context = context,
+                            onRemove = {
+                                scope.launch {
+                                    try {
+                                        withContext(Dispatchers.IO) {
+                                            MediaWorkspaceRepository(context, selectedWorkspaceId).deleteAsset(asset.id)
+                                        }
+                                        mediaAssets = mediaAssets.filterNot { it.id == asset.id }
+                                        attachmentStatus = "Allegato rimosso."
+                                    } catch (error: Exception) {
+                                        attachmentStatus = error.message ?: "Impossibile rimuovere l'allegato."
+                                    }
+                                }
+                            }
                         )
                     }
                 }
@@ -2899,40 +2912,16 @@ fun AssistantChatPanel(
                                 }
                             )
                         }
-                        DropdownMenuItem(text = { Text("Modifica una foto") }, enabled = !importingDocument && !selectingDocument, onClick = {
-                            showAttachmentMenu = false
-                            pendingMediaWorkspaceId = selectedWorkspaceId
-                            selectingDocument = true
-                            photoPicker.launch(arrayOf("image/*"))
-                        })
-                        DropdownMenuItem(text = { Text("Foto e video") }, onClick = {
-                            showAttachmentMenu = false
-                            pendingMediaWorkspaceId = selectedWorkspaceId
-                            selectingDocument = true
-                            visualMediaPicker.launch(
-                                androidx.activity.result.PickVisualMediaRequest(
-                                    androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageAndVideo
-                                )
-                            )
-                        })
-                        DropdownMenuItem(text = { Text("File audio") }, onClick = {
-                            showAttachmentMenu = false
-                            pendingMediaWorkspaceId = selectedWorkspaceId
-                            selectingDocument = true
-                            audioPicker.launch(arrayOf("audio/*"))
-                        })
-                        DropdownMenuItem(text = { Text("Documento") }, onClick = {
-                            showAttachmentMenu = false
-                            pendingDocumentWorkspaceId = selectedWorkspaceId
-                            selectingDocument = true
-                            documentPicker.launch(arrayOf("application/pdf", "text/plain", "text/csv", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"))
-                        })
-                        DropdownMenuItem(text = { Text("Tutti i file") }, onClick = {
-                            showAttachmentMenu = false
-                            pendingMediaWorkspaceId = selectedWorkspaceId
-                            selectingDocument = true
-                            allFilesPicker.launch(arrayOf("*/*"))
-                        })
+                        DropdownMenuItem(
+                            text = { Text("Allega foto, video o file") },
+                            enabled = !importingDocument && !selectingDocument,
+                            onClick = {
+                                showAttachmentMenu = false
+                                pendingMediaWorkspaceId = selectedWorkspaceId
+                                selectingDocument = true
+                                allFilesPicker.launch(arrayOf("*/*"))
+                            }
+                        )
                     }
                 }
                 OutlinedTextField(
@@ -3299,32 +3288,27 @@ fun AssistantChatPanel(
 private fun EncryptedChatImagePreview(
     workspaceId: String,
     asset: MediaAsset,
-    context: android.content.Context
+    context: android.content.Context,
+    onRemove: () -> Unit
 ) {
     val bitmap by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(
         initialValue = null,
         key1 = workspaceId,
         key2 = asset.id
     ) {
-        value = withContext(Dispatchers.IO) {
+        value = if (asset.mediaKind != MediaKind.IMAGE) null else withContext(Dispatchers.IO) {
             runCatching {
                 val bytes = MediaWorkspaceRepository(context, workspaceId)
                     .openDecrypted(asset.id).use { it.readBytes() }
                 try {
-                    val bounds = android.graphics.BitmapFactory.Options().apply {
-                        inJustDecodeBounds = true
-                    }
+                    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
                     android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
                     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) null
                     else {
                         var sample = 1
-                        while (bounds.outWidth / sample > 512 || bounds.outHeight / sample > 512) {
-                            sample *= 2
-                        }
+                        while (bounds.outWidth / sample > 512 || bounds.outHeight / sample > 512) sample *= 2
                         android.graphics.BitmapFactory.decodeByteArray(
-                            bytes,
-                            0,
-                            bytes.size,
+                            bytes, 0, bytes.size,
                             android.graphics.BitmapFactory.Options().apply {
                                 inSampleSize = sample
                                 inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
@@ -3337,16 +3321,13 @@ private fun EncryptedChatImagePreview(
             }.getOrNull()
         }
     }
-    if (bitmap != null) {
-        Image(
-            bitmap = bitmap!!.asImageBitmap(),
-            contentDescription = "Anteprima foto allegata",
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .size(88.dp)
-                .clickable {
-                    // Tapping the thumbnail opens the image in the system viewer
-                    // through the original user-granted content URI.
+    Box(modifier = Modifier.size(88.dp)) {
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap!!.asImageBitmap(),
+                contentDescription = "Anteprima foto allegata",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().clickable {
                     runCatching {
                         val intent = Intent(Intent.ACTION_VIEW).apply {
                             setDataAndType(Uri.parse(asset.contentUri), asset.mimeType)
@@ -3355,15 +3336,28 @@ private fun EncryptedChatImagePreview(
                         context.startActivity(intent)
                     }
                 }
-        )
-    } else {
+            )
+        } else {
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant
+            ) {
+                Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                    Text(if (asset.mediaKind == MediaKind.VIDEO) "Video" else "File",
+                        style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
         Surface(
-            modifier = Modifier.size(88.dp),
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant
+            modifier = Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(3.dp)
+                .size(26.dp).clickable(onClick = onRemove),
+            shape = RoundedCornerShape(50),
+            color = MaterialTheme.colorScheme.errorContainer
         ) {
             Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
-                Text("Foto", style = MaterialTheme.typography.labelSmall)
+                Text("×", color = MaterialTheme.colorScheme.onErrorContainer,
+                    style = MaterialTheme.typography.titleMedium)
             }
         }
     }
