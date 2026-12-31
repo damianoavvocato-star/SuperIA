@@ -3293,6 +3293,7 @@ fun AssistantChatPanel(
 /**
  * Renders a thumbnail from the encrypted workspace copy. The original picker
  * URI is deliberately not reopened, so previews remain available after import.
+ * Decoding runs off the UI thread and downsamples large photos for chat scrolling.
  */
 @Composable
 private fun EncryptedChatImagePreview(
