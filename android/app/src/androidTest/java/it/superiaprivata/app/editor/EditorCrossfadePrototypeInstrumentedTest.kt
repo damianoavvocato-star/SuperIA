@@ -639,7 +639,7 @@ class EditorCrossfadePrototypeInstrumentedTest {
                 composition.sequences.map { it.trackTypes.toSet() }
             )
 
-            exportAndWait(context, composition, output, decoderSelector = null)
+            exportAndWait(context, composition, output)
 
             assertTrue("L'export MP4 video+AAC deve essere non vuoto.", output.isFile && output.length() > 0L)
             assertTrue("La durata video+AAC deve essere vicina a due secondi.",
