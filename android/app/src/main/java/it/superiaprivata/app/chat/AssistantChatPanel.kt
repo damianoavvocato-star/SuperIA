@@ -2959,7 +2959,7 @@ fun AssistantChatPanel(
                                     ChatCapability.IMAGE_EDIT -> if (mediaAssets.any {
                                         it.workspaceId == selectedWorkspaceId &&
                                             it.mediaKind == MediaKind.IMAGE && it.state == MediaAssetState.READY
-                                    }) "Ho individuato la foto allegata. Apri la conferma per inviarla al servizio di modifica AI."
+                                    }) "Ho individuato la foto allegata. Avvio subito la modifica AI."
                                     else "Per modificare una foto, allegala prima a questa chat e poi descrivi la modifica."
                                     ChatCapability.NONE -> ""
                                 }
