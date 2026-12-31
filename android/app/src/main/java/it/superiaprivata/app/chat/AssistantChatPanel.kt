@@ -2949,7 +2949,13 @@ fun AssistantChatPanel(
                             }
                             val capability = ChatCapabilityRouter.route(request)
                             if (capability != ChatCapability.NONE) {
-                                val userLine = ChatLine(nextChatLineId(messages.map { it.id }, System.nanoTime()), request, "user")
+                                val messageAttachmentIds = mediaAssets.filter {
+                                    it.workspaceId == selectedWorkspaceId && it.state == MediaAssetState.READY
+                                }.map { it.id }
+                                val userLine = ChatLine(
+                                    nextChatLineId(messages.map { it.id }, System.nanoTime()),
+                                    request, "user", attachmentAssetIds = messageAttachmentIds
+                                )
                                 val response = when (capability) {
                                     ChatCapability.VIDEO_MONTAGE -> if (mediaAssets.none { it.mediaKind == MediaKind.IMAGE || it.mediaKind == MediaKind.VIDEO }) {
                                         "Ho riconosciuto una richiesta di montaggio video. Allega prima foto o video con il pulsante +: li inserirò automaticamente nella timeline della chat."
@@ -3028,14 +3034,17 @@ fun AssistantChatPanel(
                                                                             inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888
                                                                         }) ?: error("Impossibile decodificare la foto modificata.")
                                                                 }
-                                                                repository.importGenerated(output)
+                                                                val savedOutput = repository.importGenerated(output)
                                                                 if (selectedWorkspaceId == targetWorkspaceId) {
                                                                     mediaAssets = withContext(Dispatchers.IO) { repository.list() }
-                                                                    photoSourceBitmap?.takeIf { !it.isRecycled }?.recycle()
-                                                                    photoSourceBitmap = generatedBitmap
-                                                                    generatedBitmap = null
-                                                                    showPhotoEditor = true
-                                                                    attachmentStatus = "Modifica AI completata: originale conservato, nuova foto salvata."
+                                                                    val assistantIndex = messages.indexOfFirst { it.id == assistantLine.id }
+                                                                    if (assistantIndex >= 0) {
+                                                                        messages[assistantIndex] = messages[assistantIndex].copy(
+                                                                            attachmentAssetIds = listOf(savedOutput.id)
+                                                                        )
+                                                                        persistChatHistory(historyStore, messages)
+                                                                    }
+                                                                    attachmentStatus = "Modifica AI completata: originale conservato, nuova foto mostrata nella chat e salvata."
                                                                 }
                                                             }
                                                             is MediaAiOrchestrationResult.NoCompatibleProvider -> attachmentStatus = outcome.reason
@@ -3067,7 +3076,15 @@ fun AssistantChatPanel(
                                 }
                             } else {
                                 val contextHistory = messages.toList()
-                                val userLine = ChatLine(nextChatLineId(messages.map { it.id }, System.nanoTime()), request, "user", pending = true, requestId = java.util.UUID.randomUUID().toString())
+                                val messageAttachmentIds = mediaAssets.filter {
+                                    it.workspaceId == selectedWorkspaceId && it.state == MediaAssetState.READY
+                                }.map { it.id }
+                                val userLine = ChatLine(
+                                    nextChatLineId(messages.map { it.id }, System.nanoTime()),
+                                    request, "user", pending = true,
+                                    requestId = java.util.UUID.randomUUID().toString(),
+                                    attachmentAssetIds = messageAttachmentIds
+                                )
                                 messages.add(userLine)
                                 draft = ""
                                 scope.launch {
