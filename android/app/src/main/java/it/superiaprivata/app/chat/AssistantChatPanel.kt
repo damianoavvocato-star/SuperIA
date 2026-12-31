@@ -2642,6 +2642,15 @@ fun AssistantChatPanel(
                                         }
                                     }
                                 }
+                                line.attachmentAssetIds.mapNotNull { assetId ->
+                                    mediaAssets.firstOrNull { it.id == assetId && it.workspaceId == selectedWorkspaceId }
+                                }.forEach { asset ->
+                                    ChatMessageAttachmentPreview(
+                                        workspaceId = selectedWorkspaceId,
+                                        asset = asset,
+                                        context = context
+                                    )
+                                }
                                 val expanded = remember(line.id) { mutableStateOf(false) }
                                 SelectionContainer {
                                     MarkdownMessageText(
@@ -3379,6 +3388,95 @@ fun AssistantChatPanel(
     }
 }
 
+
+
+
+/** Displays the encrypted media files associated with one persisted chat message. */
+@Composable
+private fun ChatMessageAttachmentPreview(
+    workspaceId: String,
+    asset: MediaAsset,
+    context: android.content.Context
+) {
+    val bitmap by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(
+        initialValue = null,
+        key1 = workspaceId,
+        key2 = asset.id
+    ) {
+        value = if (asset.mediaKind != MediaKind.IMAGE) null else withContext(Dispatchers.IO) {
+            runCatching {
+                val bytes = MediaWorkspaceRepository(context, workspaceId)
+                    .openDecrypted(asset.id).use { it.readBytes() }
+                try {
+                    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) null
+                    else {
+                        var sample = 1
+                        while (bounds.outWidth / sample > 960 || bounds.outHeight / sample > 960) sample *= 2
+                        android.graphics.BitmapFactory.decodeByteArray(
+                            bytes, 0, bytes.size,
+                            android.graphics.BitmapFactory.Options().apply {
+                                inSampleSize = sample
+                                inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+                            }
+                        )
+                    }
+                } finally {
+                    bytes.fill(0)
+                }
+            }.getOrNull()
+        }
+    }
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        if (asset.mediaKind == MediaKind.IMAGE && bitmap != null) {
+            Image(
+                bitmap = bitmap!!.asImageBitmap(),
+                contentDescription = "Foto allegata al messaggio",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp).clickable {
+                    runCatching {
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW).apply {
+                                setDataAndType(Uri.parse(asset.contentUri), asset.mimeType)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                        )
+                    }
+                }
+            )
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                Text(
+                    when (asset.mediaKind) {
+                        MediaKind.VIDEO -> "▶"
+                        MediaKind.IMAGE -> "▧"
+                        else -> "📎"
+                    },
+                    style = MaterialTheme.typography.titleLarge
+                )
+                Column {
+                    Text(
+                        when (asset.mediaKind) {
+                            MediaKind.VIDEO -> "Video allegato"
+                            MediaKind.IMAGE -> "Foto allegata"
+                            else -> "File allegato"
+                        },
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(asset.mimeType, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+    }
+}
 
 /**
  * Renders a thumbnail from the encrypted workspace copy. The original picker
