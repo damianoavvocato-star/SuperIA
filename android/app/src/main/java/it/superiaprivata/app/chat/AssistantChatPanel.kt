@@ -2956,6 +2956,11 @@ fun AssistantChatPanel(
                                     } else "Ho riconosciuto la richiesta di montaggio. Sto preparando la timeline con i file allegati a questa chat."
                                     ChatCapability.VIDEO_GENERATION -> "Ho riconosciuto che vuoi generare un video da un testo. La generazione video tramite IA non è ancora collegata a un provider verificato e gratuito in SuperIA; non ti mostrerò un video finto. Posso invece montare foto e video che alleghi qui."
                                     ChatCapability.IMAGE_GENERATION -> "Ho riconosciuto che vuoi generare un'immagine. La generazione immagini tramite IA non è ancora collegata a un provider verificato e gratuito in SuperIA; non ti mostrerò un'immagine finta."
+                                    ChatCapability.IMAGE_EDIT -> if (mediaAssets.any {
+                                        it.workspaceId == selectedWorkspaceId &&
+                                            it.mediaKind == MediaKind.IMAGE && it.state == MediaAssetState.READY
+                                    }) "Ho individuato la foto allegata. Apri la conferma per inviarla al servizio di modifica AI."
+                                    else "Per modificare una foto, allegala prima a questa chat e poi descrivi la modifica."
                                     ChatCapability.NONE -> ""
                                 }
                                 val assistantLine = ChatLine(nextChatLineId(listOf(userLine.id), System.nanoTime()), response, "assistant")
@@ -2973,6 +2978,19 @@ fun AssistantChatPanel(
                                             showTimelineEditor = true
                                             val index = messages.indexOfFirst { it.id == assistantLine.id }
                                             if (index >= 0) messages[index] = assistantLine.copy(text = "Ho preparato la timeline con ${project.tracks.sumOf { it.clips.size }} clip. Puoi regolare ordine e durata e usare Esporta per creare il file MP4.")
+                                        } else if (capability == ChatCapability.IMAGE_EDIT) {
+                                            val latestImage = mediaAssets.lastOrNull {
+                                                it.workspaceId == selectedWorkspaceId &&
+                                                    it.mediaKind == MediaKind.IMAGE &&
+                                                    it.state == MediaAssetState.READY
+                                            }
+                                            if (latestImage != null) {
+                                                selectedAiSourceAssetId = latestImage.id
+                                                selectedAiMaskAssetId = null
+                                                imageEditPrompt = request
+                                                imageEditTransferConsent = false
+                                                showImageEditDialog = true
+                                            }
                                         }
                                         persistChatHistory(historyStore, messages)
                                         storageError = null
