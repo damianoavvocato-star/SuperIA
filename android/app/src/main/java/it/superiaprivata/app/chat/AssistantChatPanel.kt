@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -3341,8 +3342,7 @@ private fun EncryptedChatImagePreview(
             contentDescription = "Anteprima foto allegata",
             contentScale = ContentScale.Crop,
             modifier = Modifier
-                .widthIn(min = 76.dp, max = 96.dp)
-                .heightIn(min = 76.dp, max = 96.dp)
+                .size(88.dp)
                 .clickable {
                     // Tapping the thumbnail opens the image in the system viewer
                     // through the original user-granted content URI.
@@ -3357,7 +3357,7 @@ private fun EncryptedChatImagePreview(
         )
     } else {
         Surface(
-            modifier = Modifier.widthIn(min = 76.dp, max = 96.dp).heightIn(min = 76.dp, max = 96.dp),
+            modifier = Modifier.size(88.dp),
             shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.surfaceVariant
         ) {
