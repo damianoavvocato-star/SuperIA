@@ -2950,11 +2950,32 @@ fun AssistantChatPanel(
                             val currentWorkspace = activeWorkspace
                             if (currentWorkspace != null && messages.none { it.role == "user" } &&
                                 currentWorkspace.title in setOf("Nuovo progetto", "Nuova chat", "Nuova conversazione")) {
-                                val suggestedTitle = generatedChatTitle(request)
+                                val titleWorkspaceId = selectedWorkspaceId
+                                val fallbackTitle = generatedChatTitle(request)
                                 runCatching {
-                                    workspaceStore.rename(selectedWorkspaceId, suggestedTitle)
+                                    workspaceStore.rename(titleWorkspaceId, fallbackTitle)
                                     workspaces = workspaceStore.list(includeArchived = true)
-                                }.onFailure { storageError = it.message ?: "Titolo automatico non salvato." }
+                                }.onFailure { storageError = it.message ?: "Titolo provvisorio non salvato." }
+                                scope.launch {
+                                    try {
+                                        val suggestedTitle = OnlineAssistantClient.suggestConversationTitle(
+                                            OnlineConnectionConfig(pairedEndpoint, backendToken)
+                                                .takeIf { it.isConfigured },
+                                            request
+                                        )
+                                        val latestWorkspace = workspaceStore.list(includeArchived = true)
+                                            .firstOrNull { it.id == titleWorkspaceId }
+                                        if (selectedWorkspaceId == titleWorkspaceId &&
+                                            latestWorkspace?.title == fallbackTitle) {
+                                            workspaceStore.rename(titleWorkspaceId, suggestedTitle)
+                                            workspaces = workspaceStore.list(includeArchived = true)
+                                        }
+                                    } catch (error: CancellationException) {
+                                        throw error
+                                    } catch (error: Exception) {
+                                        // Keep the readable local fallback if the free AI title request fails.
+                                    }
+                                }
                             }
                             val capability = ChatCapabilityRouter.route(request)
                             if (capability != ChatCapability.NONE) {
