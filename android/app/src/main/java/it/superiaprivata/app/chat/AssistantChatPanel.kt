@@ -2948,7 +2948,7 @@ fun AssistantChatPanel(
                         val request = draft.trim()
                         if (request.isNotEmpty()) {
                             val currentWorkspace = activeWorkspace
-                            if (currentWorkspace != null && messages.isEmpty() &&
+                            if (currentWorkspace != null && messages.none { it.role == "user" } &&
                                 currentWorkspace.title in setOf("Nuovo progetto", "Nuova chat", "Nuova conversazione")) {
                                 val suggestedTitle = generatedChatTitle(request)
                                 runCatching {
