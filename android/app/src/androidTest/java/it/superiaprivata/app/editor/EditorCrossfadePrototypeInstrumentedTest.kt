@@ -639,7 +639,10 @@ class EditorCrossfadePrototypeInstrumentedTest {
                 composition.sequences.map { it.trackTypes.toSet() }
             )
 
-            exportAndWait(context, composition, output)
+            // Use the platform decoder for this AAC integration case. The forced software
+            // decoder selector is retained for the H.264 compositor fixtures, but on the
+            // hosted emulator it can stall the mixed AAC/video muxer before its first sample.
+            exportAndWait(context, composition, output, decoderSelector = null)
 
             assertTrue("L'export MP4 video+AAC deve essere non vuoto.", output.isFile && output.length() > 0L)
             assertTrue("La durata video+AAC deve essere vicina a due secondi.",
