@@ -88,3 +88,4 @@ jobs:
 
 # Manual release trigger is also supported through workflow_dispatch.
 # SuperIA UI verification: 006991387058df3c6cc84a0d2100ac6eb3e549f0
+# Chat title regression verification: 37a4fafd23754f80cce08fa59a215d7a8b00c47d
