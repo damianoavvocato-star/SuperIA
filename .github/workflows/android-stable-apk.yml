@@ -85,3 +85,5 @@ jobs:
             ${{ runner.temp }}/superia-apk/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14
+
+# Manual release trigger is also supported through workflow_dispatch.
