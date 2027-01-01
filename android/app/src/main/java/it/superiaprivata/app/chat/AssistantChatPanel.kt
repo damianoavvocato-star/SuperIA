@@ -3363,7 +3363,7 @@ fun AssistantChatPanel(
             }
             if (!onlineConfigured) {
                 Text(
-                    "Chat gratuita anonima AI Horde attiva: le richieste sono elaborate da volontari. Evita password e dati sensibili. Le altre funzioni online richiedono il backend SuperIA.",
+                    "Chat gratuita tramite un servizio AI esterno: le richieste possono essere elaborate da volontari. Evita password e dati sensibili. Le altre funzioni online richiedono il backend SuperIA.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 4,
