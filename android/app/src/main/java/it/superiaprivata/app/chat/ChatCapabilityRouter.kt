@@ -11,7 +11,7 @@ import it.superiaprivata.app.multimedia.MultimediaIntentRouter
 import it.superiaprivata.app.multimedia.MultimediaTaskIntent
 import it.superiaprivata.app.multimedia.MultimediaTaskType
 
-enum class ChatCapability { NONE, VIDEO_MONTAGE, VIDEO_GENERATION, IMAGE_GENERATION }
+enum class ChatCapability { NONE, VIDEO_MONTAGE, VIDEO_GENERATION, IMAGE_GENERATION, IMAGE_EDIT }
 
 /** Main-chat bridge: task detection is shared with the multimedia workspace. */
 object ChatCapabilityRouter {
@@ -22,6 +22,7 @@ object ChatCapabilityRouter {
         MultimediaTaskType.VIDEO_EDITING -> ChatCapability.VIDEO_MONTAGE
         MultimediaTaskType.VIDEO_GENERATION -> ChatCapability.VIDEO_GENERATION
         MultimediaTaskType.IMAGE_GENERATION -> ChatCapability.IMAGE_GENERATION
+        MultimediaTaskType.IMAGE_EDITING, MultimediaTaskType.PHOTO_RESTORATION -> ChatCapability.IMAGE_EDIT
         else -> ChatCapability.NONE
     }
 }

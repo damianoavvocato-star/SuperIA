@@ -466,6 +466,43 @@ object OnlineAssistantClient {
      * The server can replay its stored result, so retries never create a second chat request.
      * The Boolean passed to onDelta is true for the first chunk of each replay attempt.
      */
+    /**
+     * Ask the same currently selected free chat route for a concise, semantic conversation title.
+     * This is a separate lightweight request; failure leaves the local fallback title in place.
+     */
+    suspend fun suggestConversationTitle(
+        config: OnlineConnectionConfig?,
+        firstUserMessage: String
+    ): String {
+        val prompt = listOf(
+            ChatPromptMessage(
+                "system",
+                "Crea un titolo breve e descrittivo per questa conversazione. " +
+                    "Deve riassumere l'argomento, come il titolo di una chat in ChatGPT o Gemini. " +
+                    "Rispondi esclusivamente con il titolo, senza virgolette, spiegazioni o punteggiatura finale. " +
+                    "Massimo 6 parole e 60 caratteri. Usa la lingua del messaggio."
+            ),
+            ChatPromptMessage("user", firstUserMessage.take(4000))
+        )
+        val result = StringBuilder()
+        if (config?.isConfigured == true) {
+            streamWithRecovery(config, prompt, UUID.randomUUID().toString()) { piece, _ ->
+                if (result.length < 240) result.append(piece.take(240 - result.length))
+            }
+        } else {
+            streamAnonymousHorde(prompt) { piece ->
+                if (result.length < 240) result.append(piece.take(240 - result.length))
+            }
+        }
+        val title = result.toString()
+            .replace(Regex("(?is)^\\s*(titolo|title)\\s*[:：-]\\s*"), "")
+            .trim().trim('"', '“', '”', '‘', '’', '*')
+            .replace(Regex("\\s+"), " ")
+            .trimEnd('.', ':', ';', ',')
+        require(title.isNotBlank()) { "Il servizio AI non ha restituito un titolo." }
+        return if (title.length > 60) title.take(57).trimEnd() + "…" else title
+    }
+
     suspend fun streamWithRecovery(
         config: OnlineConnectionConfig,
         messages: List<ChatPromptMessage>,

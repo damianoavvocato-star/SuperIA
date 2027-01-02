@@ -589,6 +589,74 @@ class EditorCrossfadePrototypeInstrumentedTest {
     }
 
     @Test
+    fun exportsClippedAacAudioWithDirectMedia3SequencesUsingPlatformDecoder() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val directory = File(context.cacheDir, "direct-clipped-video-aac-control").apply {
+            check(exists() || mkdirs()) { "Impossibile creare la cartella di controllo AAC ritagliato." }
+        }
+        val videoFile = File(directory, "video.mp4")
+        val audioFile = File(directory, "audio.m4a")
+        val output = File(directory, "direct-clipped-video-aac-output.mp4")
+        listOf(videoFile, audioFile, output).forEach(File::delete)
+
+        try {
+            copyTestAsset(instrumentation.context, "crossfade/outgoing-red.mp4", videoFile)
+            copyTestAsset(instrumentation.context, "crossfade/audio-only-aac.m4a", audioFile)
+            fun clippedItem(file: File, removeVideo: Boolean, removeAudio: Boolean): EditedMediaItem {
+                val mediaItem = MediaItem.Builder()
+                    .setUri(file.toURI().toString())
+                    .setClippingConfiguration(
+                        MediaItem.ClippingConfiguration.Builder()
+                            .setStartPositionMs(0L)
+                            .setEndPositionMs(2_000L)
+                            .build()
+                    )
+                    .build()
+                val builder = EditedMediaItem.Builder(mediaItem)
+                    .setRemoveVideo(removeVideo)
+                    .setRemoveAudio(removeAudio)
+                if (removeVideo) {
+                    builder.setEffects(
+                        Effects(
+                            listOf(androidx.media3.common.audio.ToInt16PcmAudioProcessor()),
+                            emptyList()
+                        )
+                    )
+                }
+                return builder.build()
+            }
+            val videoSequence = androidx.media3.transformer.EditedMediaItemSequence.Builder(
+                setOf(C.TRACK_TYPE_VIDEO)
+            ).addItem(clippedItem(videoFile, removeVideo = false, removeAudio = true)).build()
+            val audioSequence = androidx.media3.transformer.EditedMediaItemSequence.Builder(
+                setOf(C.TRACK_TYPE_AUDIO)
+            ).addItem(clippedItem(audioFile, removeVideo = true, removeAudio = false)).build()
+            val composition = Composition.Builder(listOf(videoSequence, audioSequence)).build()
+
+            // Isolate clipping + PCM normalization from the production builder while
+            // keeping the platform decoder used by the failing production AAC case.
+            exportAndWait(context, composition, output, decoderSelector = null)
+
+            assertTrue("Il controllo diretto AAC ritagliato deve produrre un MP4.", output.isFile && output.length() > 0L)
+            val extractor = android.media.MediaExtractor()
+            try {
+                extractor.setDataSource(output.absolutePath)
+                val mimeTypes = (0 until extractor.trackCount).mapNotNull { index ->
+                    extractor.getTrackFormat(index).getString(android.media.MediaFormat.KEY_MIME)
+                }
+                assertTrue("Il controllo deve contenere video: $mimeTypes", mimeTypes.any { it.startsWith("video/") })
+                assertTrue("Il controllo deve contenere AAC: $mimeTypes", mimeTypes.any { it == "audio/mp4a-latm" })
+            } finally {
+                extractor.release()
+            }
+        } finally {
+            listOf(videoFile, audioFile, output).forEach(File::delete)
+            directory.delete()
+        }
+    }
+
+    @Test
     fun productionBuilderExportsSingleVideoWithEmbeddedAacAudioTrack() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
@@ -639,6 +707,9 @@ class EditorCrossfadePrototypeInstrumentedTest {
                 composition.sequences.map { it.trackTypes.toSet() }
             )
 
+            // Use the platform decoder for this AAC integration case. The forced software
+            // decoder selector is retained for the H.264 compositor fixtures, but on the
+            // hosted emulator it can stall the mixed AAC/video muxer before its first sample.
             exportAndWait(context, composition, output, decoderSelector = null)
 
             assertTrue("L'export MP4 video+AAC deve essere non vuoto.", output.isFile && output.length() > 0L)

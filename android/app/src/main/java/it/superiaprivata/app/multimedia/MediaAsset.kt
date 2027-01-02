@@ -40,5 +40,5 @@ data class MediaAsset(
 }
 
 enum class MediaKind { IMAGE, VIDEO, AUDIO, OTHER }
-enum class MediaAssetSource { CAMERA, PHOTO_PICKER, GENERATED, IMPORTED }
+enum class MediaAssetSource { CAMERA, PHOTO_PICKER, GENERATED, IMPORTED, AI_MASK }
 enum class MediaAssetState { IMPORTING, READY, PROCESSING, FAILED }

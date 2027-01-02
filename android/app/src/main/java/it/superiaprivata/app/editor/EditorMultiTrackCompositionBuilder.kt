@@ -13,7 +13,6 @@ import androidx.media3.common.C
 import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
 import androidx.media3.common.audio.SpeedProvider
-import androidx.media3.common.audio.ToInt16PcmAudioProcessor
 import androidx.media3.common.OverlaySettings
 import androidx.media3.common.VideoCompositorSettings
 import androidx.media3.common.util.Size
@@ -111,10 +110,16 @@ internal fun buildMultiTrackMedia3Composition(
                         )?.let(::setEffects)
                     } else {
                         setRemoveVideo(true)
-                        // Media3 multi-sequence compositions require every audio
-                        // input to provide 16-bit PCM with a consistent channel count.
-                        // Normalize decoded AAC/other PCM encodings before mixing.
-                        setEffects(Effects(listOf(ToInt16PcmAudioProcessor()), emptyList()))
+                        // Normalize every decoded audio input to the PCM format required
+                        // by Media3's composition mixer. The direct AAC integration test
+                        // verifies this conversion path; without it the production AAC
+                        // sequence can stall before the muxer receives its first sample.
+                        setEffects(
+                            Effects(
+                                listOf(androidx.media3.common.audio.ToInt16PcmAudioProcessor()),
+                                emptyList()
+                            )
+                        )
                     }
                 }
                 .build()

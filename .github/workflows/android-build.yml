@@ -1,5 +1,9 @@
 name: Android fast checks
 
+concurrency:
+  group: android-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [main]
@@ -30,3 +34,70 @@ jobs:
       - name: Run Android unit tests
         working-directory: android
         run: gradle --no-daemon testDebugUnitTest compileDebugAndroidTestKotlin
+
+  android-instrumented-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - name: Prepare deterministic media fixtures
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          mkdir -p android/app/src/androidTest/assets/crossfade
+          python3 - <<'PY'
+          from pathlib import Path
+          width, height, frames = 160, 90, 60
+          for name, background, reverse in (
+              ("red", (255, 0, 0), False),
+              ("blue", (0, 0, 255), True),
+          ):
+              folder = Path("/tmp/superia-crossfade") / name
+              folder.mkdir(parents=True, exist_ok=True)
+              for n in range(frames):
+                  pixels = bytearray(background * (width * height))
+                  x = (width - 20 - n * 2) if reverse else (n * 2)
+                  x = max(0, min(width - 20, x))
+                  for y in range(30, 60):
+                      for px in range(x, x + 20):
+                          offset = (y * width + px) * 3
+                          pixels[offset:offset + 3] = bytes((255, 255, 255))
+                  header = b"P6" + bytes((10,)) + f"{width} {height}".encode() + bytes((10,)) + b"255" + bytes((10,))
+                  (folder / f"frame-{n:03d}.ppm").write_bytes(header + pixels)
+          PY
+          ffmpeg -hide_banner -loglevel error -y -framerate 30 -i /tmp/superia-crossfade/red/frame-%03d.ppm -frames:v 60 -an -c:v libx264 -pix_fmt yuv420p -movflags +faststart android/app/src/androidTest/assets/crossfade/outgoing-red.mp4
+          ffmpeg -hide_banner -loglevel error -y -framerate 30 -i /tmp/superia-crossfade/blue/frame-%03d.ppm -frames:v 60 -an -c:v libx264 -pix_fmt yuv420p -movflags +faststart android/app/src/androidTest/assets/crossfade/incoming-blue.mp4
+          ffmpeg -hide_banner -loglevel error -y -f lavfi -i "sine=frequency=440:sample_rate=44100" -t 2 -vn -c:a aac -b:a 96k -movflags +faststart android/app/src/androidTest/assets/crossfade/audio-only-aac.m4a
+          test -s android/app/src/androidTest/assets/crossfade/outgoing-red.mp4
+          test -s android/app/src/androidTest/assets/crossfade/incoming-blue.mp4
+          test -s android/app/src/androidTest/assets/crossfade/audio-only-aac.m4a
+      - name: Enable KVM group permissions
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run Android instrumented tests on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
+        with:
+          api-level: 30
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          ram-size: 2048M
+          heap-size: 512M
+          disable-animations: true
+          emulator-boot-timeout: 900
+          disable-linux-hw-accel: auto
+          script: cd android && gradle --no-daemon connectedDebugAndroidTest

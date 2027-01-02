@@ -76,7 +76,8 @@ data class ChatLine(
     val role: String = "user",
     val pending: Boolean = false,
     val requestId: String? = null,
-    val requestMessages: List<ChatPromptMessage>? = null
+    val requestMessages: List<ChatPromptMessage>? = null,
+    val attachmentAssetIds: List<String> = emptyList()
 )
 
 /** Reject malformed transcript entries before they can be persisted or shown to the prompt builder. */
@@ -283,6 +284,9 @@ class ChatHistoryStore(context: Context, workspaceId: String? = null) {
                 .put("role", line.role)
                 .put("pending", line.pending)
                 .put("requestId", line.requestId)
+            if (line.attachmentAssetIds.isNotEmpty()) {
+                item.put("attachmentAssetIds", JSONArray().apply { line.attachmentAssetIds.forEach { put(it) } })
+            }
             line.requestMessages?.let { requestMessages ->
                 val payload = JSONArray()
                 requestMessages.forEach { message ->
@@ -443,7 +447,10 @@ class ChatHistoryStore(context: Context, workspaceId: String? = null) {
                 item.optString("role", "user"),
                 item.optBoolean("pending", false),
                 item.optString("requestId").takeIf { it.isNotBlank() },
-                requestMessages
+                requestMessages,
+                item.optJSONArray("attachmentAssetIds")?.let { ids ->
+                    (0 until ids.length()).map { ids.getString(it) }
+                } ?: emptyList()
             )
         }
         validatePersistedChatLines(messages)

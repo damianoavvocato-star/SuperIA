@@ -17,6 +17,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,8 +26,10 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -40,6 +43,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.TextButton
@@ -65,6 +69,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import it.superiaprivata.app.agent.AgentPersistentStore
@@ -76,12 +82,19 @@ import it.superiaprivata.app.multimedia.MediaAsset
 import it.superiaprivata.app.multimedia.MediaAssetState
 import it.superiaprivata.app.multimedia.MediaKind
 import it.superiaprivata.app.multimedia.MediaWorkspaceRepository
+import it.superiaprivata.app.multimedia.AiHordeRoutedProvider
+import it.superiaprivata.app.multimedia.AiHordeImageProvider
+import it.superiaprivata.app.multimedia.MediaAiOperation
+import it.superiaprivata.app.multimedia.MediaAiOrchestrator
+import it.superiaprivata.app.multimedia.MediaAiOrchestrationResult
+import it.superiaprivata.app.multimedia.MediaAiRequest
 import it.superiaprivata.app.editor.EditorClip
 import it.superiaprivata.app.editor.EditorMediaKind
 import it.superiaprivata.app.editor.EditorProject
 import it.superiaprivata.app.editor.EditorTrack
 import it.superiaprivata.app.editor.EditorTimelineScreen
 import it.superiaprivata.app.editor.PhotoEditorScreen
+import it.superiaprivata.app.editor.InpaintingMaskEditor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Dispatchers
@@ -403,6 +416,17 @@ fun AssistantChatPanel(
     var showAttachmentMenu by remember { mutableStateOf(false) }
     var showTimelineEditor by rememberSaveable { mutableStateOf(false) }
     var showPhotoEditor by rememberSaveable { mutableStateOf(false) }
+    var showImageGenerationDialog by rememberSaveable { mutableStateOf(false) }
+    var imageGenerationPrompt by rememberSaveable { mutableStateOf("") }
+    var imageGenerationDatasetConsent by rememberSaveable { mutableStateOf(false) }
+    var showImageEditDialog by rememberSaveable { mutableStateOf(false) }
+    var showInpaintingMaskEditor by remember { mutableStateOf(false) }
+    var inpaintingSourceBitmap by remember(selectedWorkspaceId) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var selectedAiMaskAssetId by rememberSaveable { mutableStateOf<String?>(null) }
+    var imageEditPrompt by rememberSaveable { mutableStateOf("") }
+    var selectedAiSourceAssetId by rememberSaveable { mutableStateOf<String?>(null) }
+    var imageEditTransferConsent by rememberSaveable { mutableStateOf(false) }
+    var imageGenerationBusy by remember { mutableStateOf(false) }
     var photoSourceBitmap by remember(selectedWorkspaceId) { mutableStateOf<android.graphics.Bitmap?>(null) }
     var pendingPhotoExportBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     var mediaAssets by remember(selectedWorkspaceId) { mutableStateOf<List<MediaAsset>>(emptyList()) }
@@ -418,12 +442,15 @@ fun AssistantChatPanel(
 
     // Handle Android Back inside SuperIA before allowing the activity to close.
     BackHandler(
-        enabled = showPhotoEditor || showTimelineEditor || showSettings || showResearchTools ||
+        enabled = showPhotoEditor || showImageGenerationDialog || showImageEditDialog || showInpaintingMaskEditor || showTimelineEditor || showSettings || showResearchTools ||
             showArchivedWorkspaces || showWorkspaceActions || renameWorkspace ||
             showProjects || showMainMenu || showAttachmentMenu
     ) {
         when {
             showAttachmentMenu -> showAttachmentMenu = false
+            showImageGenerationDialog -> if (!imageGenerationBusy) showImageGenerationDialog = false
+            showImageEditDialog -> if (!imageGenerationBusy) { showImageEditDialog = false; selectedAiMaskAssetId = null }
+            showInpaintingMaskEditor -> { showInpaintingMaskEditor = false; inpaintingSourceBitmap?.recycle(); inpaintingSourceBitmap = null }
             showPhotoEditor -> showPhotoEditor = false
             showMainMenu -> showMainMenu = false
             showProjects -> showProjects = false
@@ -825,6 +852,396 @@ fun AssistantChatPanel(
     }
 
 
+
+    if (showImageGenerationDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                if (!imageGenerationBusy) showImageGenerationDialog = false
+            },
+            title = { Text("Genera immagine con AI") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "La descrizione che inserisci viene inviata ad AI Horde. Con accesso anonimo, sia il prompt sia l'immagine generata sono condivisi con LAION per contribuire al dataset. " +
+                            "Il servizio è comunitario: tempi e disponibilità dipendono dai volontari."
+                    )
+                    OutlinedTextField(
+                        value = imageGenerationPrompt,
+                        onValueChange = { imageGenerationPrompt = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Descrivi l'immagine") },
+                        minLines = 3,
+                        maxLines = 6,
+                        enabled = !imageGenerationBusy
+                    )
+                    Text(
+                        "Informativa: https://aihorde.net/api/v2/documents/privacy · " +
+                            "Condizioni: https://aihorde.net/api/v2/documents/terms",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = imageGenerationDatasetConsent,
+                            onCheckedChange = { imageGenerationDatasetConsent = it },
+                            enabled = !imageGenerationBusy
+                        )
+                        Text(
+                            "Acconsento alla condivisione del prompt e dell'immagine generata con LAION.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = imageGenerationPrompt.isNotBlank() &&
+                        imageGenerationDatasetConsent && !imageGenerationBusy,
+                    onClick = {
+                        val prompt = imageGenerationPrompt.trim()
+                        if (prompt.isNotEmpty()) {
+                            val targetWorkspaceId = selectedWorkspaceId
+                            showImageGenerationDialog = false
+                            imageGenerationBusy = true
+                            attachmentStatus = "Invio della descrizione ad AI Horde e attesa della generazione…"
+                            scope.launch {
+                                var generatedBitmap: android.graphics.Bitmap? = null
+                                try {
+                                    val request = MediaAiRequest(
+                                        requestId = java.util.UUID.randomUUID().toString(),
+                                        operation = MediaAiOperation.TEXT_TO_IMAGE,
+                                        prompt = prompt,
+                                        userApprovedOnlineTransfer = true
+                                    )
+                                    val outcome = withContext(Dispatchers.IO) {
+                                        MediaAiOrchestrator(
+                                            listOf(AiHordeRoutedProvider())
+                                        ).execute(request)
+                                    }
+                                    when (outcome) {
+                                        is MediaAiOrchestrationResult.Success -> {
+                                            val output = outcome.result.outputs.first()
+                                            generatedBitmap = withContext(Dispatchers.IO) {
+                                                val bounds = android.graphics.BitmapFactory.Options().apply {
+                                                    inJustDecodeBounds = true
+                                                }
+                                                android.graphics.BitmapFactory.decodeByteArray(
+                                                    output.bytes, 0, output.bytes.size, bounds
+                                                )
+                                                require(bounds.outWidth > 0 && bounds.outHeight > 0) {
+                                                    "AI Horde ha restituito un'immagine non leggibile."
+                                                }
+                                                var sample = 1
+                                                while (bounds.outWidth / sample > 2048 ||
+                                                    bounds.outHeight / sample > 2048
+                                                ) sample *= 2
+                                                android.graphics.BitmapFactory.decodeByteArray(
+                                                    output.bytes,
+                                                    0,
+                                                    output.bytes.size,
+                                                    android.graphics.BitmapFactory.Options().apply {
+                                                        inSampleSize = sample
+                                                        inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888
+                                                    }
+                                                ) ?: error("Impossibile decodificare l'immagine generata.")
+                                            }
+                                            val repository = MediaWorkspaceRepository(context, targetWorkspaceId)
+                                            val saved = withContext(Dispatchers.IO) {
+                                                repository.importGenerated(output)
+                                            }
+                                            if (selectedWorkspaceId == targetWorkspaceId) {
+                                                mediaAssets = withContext(Dispatchers.IO) { repository.list() }
+                                                photoSourceBitmap?.takeIf { !it.isRecycled }?.recycle()
+                                                photoSourceBitmap = generatedBitmap
+                                                generatedBitmap = null
+                                                showPhotoEditor = true
+                                                selectedAiMaskAssetId = null
+                                                inpaintingSourceBitmap?.takeIf { !it.isRecycled }?.recycle()
+                                                inpaintingSourceBitmap = null
+                                                attachmentStatus =
+                                                    "Immagine generata da ${outcome.result.modelLabel ?: "AI Horde"} " +
+                                                        "e salvata nell'archivio cifrato della chat (${saved.mimeType})."
+                                            } else {
+                                                attachmentStatus =
+                                                    "Immagine generata e salvata nella chat di origine; workspace attuale diverso."
+                                            }
+                                        }
+                                        is MediaAiOrchestrationResult.NoCompatibleProvider -> {
+                                            attachmentStatus = outcome.reason
+                                        }
+                                        is MediaAiOrchestrationResult.AllProvidersFailed -> {
+                                            attachmentStatus = outcome.failures.joinToString("; ") { it.message }
+                                                .ifBlank { "Il servizio AI non è riuscito a generare l'immagine." }
+                                        }
+                                    }
+                                } catch (error: CancellationException) {
+                                    throw error
+                                } catch (error: Exception) {
+                                    attachmentStatus = error.message ?: "Generazione immagine non riuscita."
+                                } finally {
+                                    generatedBitmap?.takeIf { !it.isRecycled }?.recycle()
+                                    selectedAiMaskAssetId = null
+                                    inpaintingSourceBitmap?.takeIf { !it.isRecycled }?.recycle()
+                                    inpaintingSourceBitmap = null
+                                    imageGenerationBusy = false
+                                }
+                            }
+                        }
+                    }
+                ) { Text("Accetto e genera") }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !imageGenerationBusy,
+                    onClick = { showImageGenerationDialog = false }
+                ) { Text("Annulla") }
+            }
+        )
+    }
+
+    if (showInpaintingMaskEditor && inpaintingSourceBitmap != null) {
+        InpaintingMaskEditor(
+            sourceBitmap = inpaintingSourceBitmap!!,
+            modifier = modifier.fillMaxSize(),
+            onClose = {
+                showInpaintingMaskEditor = false
+                inpaintingSourceBitmap?.takeIf { !it.isRecycled }?.recycle()
+                inpaintingSourceBitmap = null
+            },
+            onMaskReady = { maskBitmap ->
+                val targetWorkspaceId = selectedWorkspaceId
+                scope.launch {
+                    try {
+                        val maskAsset = withContext(Dispatchers.IO) {
+                            MediaWorkspaceRepository(context, targetWorkspaceId).importAiMask(maskBitmap)
+                        }
+                        selectedAiMaskAssetId = maskAsset.id
+                        imageEditPrompt = ""
+                        imageEditTransferConsent = false
+                        showInpaintingMaskEditor = false
+                        inpaintingSourceBitmap?.takeIf { !it.isRecycled }?.recycle()
+                        inpaintingSourceBitmap = null
+                        showImageEditDialog = true
+                    } catch (error: Exception) {
+                        attachmentStatus = error.message ?: "Salvataggio maschera non riuscito."
+                    } finally {
+                        maskBitmap.takeIf { !it.isRecycled }?.recycle()
+                    }
+                }
+            }
+        )
+        return
+    }
+
+    if (showImageEditDialog) {
+        val editableImages = mediaAssets.filter {
+            it.mediaKind == MediaKind.IMAGE && it.state == MediaAssetState.READY
+        }
+        AlertDialog(
+            onDismissRequest = {
+                if (!imageGenerationBusy) {
+                    val maskAssetId = selectedAiMaskAssetId
+                    val targetWorkspaceId = selectedWorkspaceId
+                    showImageEditDialog = false
+                    selectedAiMaskAssetId = null
+                    inpaintingSourceBitmap?.takeIf { !it.isRecycled }?.recycle()
+                    inpaintingSourceBitmap = null
+                    if (maskAssetId != null) {
+                        scope.launch(Dispatchers.IO) {
+                            runCatching {
+                                MediaWorkspaceRepository(context, targetWorkspaceId).deleteAsset(maskAssetId)
+                            }
+                        }
+                    }
+                }
+            },
+            title = { Text(if (selectedAiMaskAssetId != null) "Modifica la zona selezionata con AI" else "Modifica una foto con AI") },
+            text = {
+                Column(
+                    modifier = Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        "Scegli una foto già conservata nell'archivio cifrato e descrivi la modifica. " +
+                            (if (selectedAiMaskAssetId != null) "Verrà rigenerata la zona dipinta in bianco; il resto viene preservato." else "La foto selezionata e il testo saranno inviati ad AI Horde per l'elaborazione.")
+                    )
+                    editableImages.take(10).forEachIndexed { index, asset ->
+                        TextButton(
+                            enabled = !imageGenerationBusy && selectedAiMaskAssetId == null,
+                            onClick = { selectedAiSourceAssetId = asset.id }
+                        ) {
+                            Text(
+                                (if (selectedAiSourceAssetId == asset.id) "✓ " else "") +
+                                    "Foto ${index + 1} · ${asset.mimeType} · ${asset.sizeBytes / 1024} KB"
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = imageEditPrompt,
+                        onValueChange = { imageEditPrompt = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Come vuoi modificare la foto?") },
+                        minLines = 3,
+                        maxLines = 6,
+                        enabled = !imageGenerationBusy
+                    )
+                    Text(
+                        "AI Horde usa elaborazione comunitaria. La foto selezionata e il prompt vengono inviati ad AI Horde e inoltrati ai worker volontari per l'elaborazione. La richiesta non viene pubblicata nella galleria condivisa di AI Horde. Secondo le condizioni pubblicate per l'accesso anonimo, la condivisione con LAION riguarda le generazioni text-to-image, non le richieste di modifica img2img o inpainting. " +
+                            "La foto originale resta nell'archivio SuperIA e non viene sovrascritta. " +
+                            "Informativa: https://aihorde.net/api/v2/documents/privacy · " +
+                            "Condizioni: https://aihorde.net/api/v2/documents/terms",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = imageEditTransferConsent,
+                            onCheckedChange = { imageEditTransferConsent = it },
+                            enabled = !imageGenerationBusy
+                        )
+                        Text(
+                            "Acconsento all'invio della foto selezionata e del prompt ad AI Horde per l'elaborazione.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = selectedAiSourceAssetId != null &&
+                        imageEditPrompt.isNotBlank() && imageEditTransferConsent && !imageGenerationBusy,
+                    onClick = {
+                        val prompt = imageEditPrompt.trim()
+                        val sourceAssetId = selectedAiSourceAssetId
+                        val maskAssetId = selectedAiMaskAssetId
+                        if (prompt.isNotEmpty() && sourceAssetId != null) {
+                            val targetWorkspaceId = selectedWorkspaceId
+                            showImageEditDialog = false
+                            imageGenerationBusy = true
+                            attachmentStatus = "Invio della foto selezionata ad AI Horde per la modifica…"
+                            scope.launch {
+                                var generatedBitmap: android.graphics.Bitmap? = null
+                                try {
+                                    val repository = MediaWorkspaceRepository(context, targetWorkspaceId)
+                                    val request = MediaAiRequest(
+                                        requestId = java.util.UUID.randomUUID().toString(),
+                                        operation = if (maskAssetId != null) MediaAiOperation.IMAGE_INPAINT else MediaAiOperation.IMAGE_EDIT,
+                                        prompt = prompt,
+                                        inputAssetIds = listOf(sourceAssetId),
+                                        maskAssetId = maskAssetId,
+                                        userApprovedOnlineTransfer = true
+                                    )
+                                    val outcome = withContext(Dispatchers.IO) {
+                                        MediaAiOrchestrator(
+                                            listOf(
+                                                AiHordeRoutedProvider(
+                                                    AiHordeImageProvider(
+                                                        sourceAssetReader = { assetId ->
+                                                            repository.readImageForAi(assetId)
+                                                        },
+                                                        sourceMaskReader = { maskId ->
+                                                            repository.readMaskForAi(maskId)
+                                                        }
+                                                    )
+                                                )
+                                            )
+                                        ).execute(request)
+                                    }
+                                    when (outcome) {
+                                        is MediaAiOrchestrationResult.Success -> {
+                                            val output = outcome.result.outputs.first()
+                                            generatedBitmap = withContext(Dispatchers.IO) {
+                                                val bounds = android.graphics.BitmapFactory.Options().apply {
+                                                    inJustDecodeBounds = true
+                                                }
+                                                android.graphics.BitmapFactory.decodeByteArray(
+                                                    output.bytes, 0, output.bytes.size, bounds
+                                                )
+                                                require(bounds.outWidth > 0 && bounds.outHeight > 0) {
+                                                    "AI Horde ha restituito un'immagine non leggibile."
+                                                }
+                                                var sample = 1
+                                                while (bounds.outWidth / sample > 2048 ||
+                                                    bounds.outHeight / sample > 2048
+                                                ) sample *= 2
+                                                android.graphics.BitmapFactory.decodeByteArray(
+                                                    output.bytes,
+                                                    0,
+                                                    output.bytes.size,
+                                                    android.graphics.BitmapFactory.Options().apply {
+                                                        inSampleSize = sample
+                                                        inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888
+                                                    }
+                                                ) ?: error("Impossibile decodificare la foto modificata.")
+                                            }
+                                            val saved = withContext(Dispatchers.IO) {
+                                                repository.importGenerated(output)
+                                            }
+                                            if (selectedWorkspaceId == targetWorkspaceId) {
+                                                mediaAssets = withContext(Dispatchers.IO) { repository.list() }
+                                                photoSourceBitmap?.takeIf { !it.isRecycled }?.recycle()
+                                                photoSourceBitmap = generatedBitmap
+                                                generatedBitmap = null
+                                                showPhotoEditor = true
+                                                selectedAiMaskAssetId = null
+                                                inpaintingSourceBitmap?.takeIf { !it.isRecycled }?.recycle()
+                                                inpaintingSourceBitmap = null
+                                                attachmentStatus =
+                                                    "Modifica AI completata: originale conservato, nuova foto salvata nell'archivio cifrato (${saved.mimeType})."
+                                            } else {
+                                                attachmentStatus =
+                                                    "Foto modificata e salvata nella chat di origine; workspace attuale diverso."
+                                            }
+                                        }
+                                        is MediaAiOrchestrationResult.NoCompatibleProvider ->
+                                            attachmentStatus = outcome.reason
+                                        is MediaAiOrchestrationResult.AllProvidersFailed ->
+                                            attachmentStatus = outcome.failures.joinToString("; ") { it.message }
+                                                .ifBlank { "La modifica AI non è riuscita." }
+                                    }
+                                } catch (error: CancellationException) {
+                                    throw error
+                                } catch (error: Exception) {
+                                    attachmentStatus = error.message ?: "Modifica AI non riuscita."
+                                } finally {
+                                    generatedBitmap?.takeIf { !it.isRecycled }?.recycle()
+                                    if (maskAssetId != null) {
+                                        withContext(NonCancellable + Dispatchers.IO) {
+                                            runCatching {
+                                                MediaWorkspaceRepository(context, targetWorkspaceId).deleteAsset(maskAssetId)
+                                            }
+                                        }
+                                    }
+                                    selectedAiMaskAssetId = null
+                                    inpaintingSourceBitmap?.takeIf { !it.isRecycled }?.recycle()
+                                    inpaintingSourceBitmap = null
+                                    imageGenerationBusy = false
+                                }
+                            }
+                        }
+                    }
+                ) { Text(if (selectedAiMaskAssetId != null) "Accetto e modifica zona" else "Accetto e invia foto") }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !imageGenerationBusy,
+                    onClick = {
+                        val maskAssetId = selectedAiMaskAssetId
+                        val targetWorkspaceId = selectedWorkspaceId
+                        showImageEditDialog = false
+                        selectedAiMaskAssetId = null
+                        inpaintingSourceBitmap?.takeIf { !it.isRecycled }?.recycle()
+                        inpaintingSourceBitmap = null
+                        if (maskAssetId != null) {
+                            scope.launch(Dispatchers.IO) {
+                                runCatching {
+                                    MediaWorkspaceRepository(context, targetWorkspaceId).deleteAsset(maskAssetId)
+                                }
+                            }
+                        }
+                    }
+                ) { Text("Annulla") }
+            }
+        )
+    }
 
     if (showPhotoEditor && photoSourceBitmap != null) {
         PhotoEditorScreen(
@@ -2225,6 +2642,15 @@ fun AssistantChatPanel(
                                         }
                                     }
                                 }
+                                line.attachmentAssetIds.mapNotNull { assetId ->
+                                    mediaAssets.firstOrNull { it.id == assetId && it.workspaceId == selectedWorkspaceId }
+                                }.forEach { asset ->
+                                    ChatMessageAttachmentPreview(
+                                        workspaceId = selectedWorkspaceId,
+                                        asset = asset,
+                                        context = context
+                                    )
+                                }
                                 val expanded = remember(line.id) { mutableStateOf(false) }
                                 SelectionContainer {
                                     MarkdownMessageText(
@@ -2287,6 +2713,45 @@ fun AssistantChatPanel(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+            val chatMediaAssets = mediaAssets.filter {
+                it.workspaceId == selectedWorkspaceId &&
+                    it.mediaKind in setOf(MediaKind.IMAGE, MediaKind.VIDEO) &&
+                    it.state == MediaAssetState.READY &&
+                    it.source != MediaAssetSource.AI_MASK
+            }.take(8)
+            if (chatMediaAssets.isNotEmpty()) {
+                Text(
+                    "Allegati",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    chatMediaAssets.forEach { asset ->
+                        EncryptedChatImagePreview(
+                            workspaceId = selectedWorkspaceId,
+                            asset = asset,
+                            context = context,
+                            onRemove = {
+                                scope.launch {
+                                    try {
+                                        withContext(Dispatchers.IO) {
+                                            // Remove the encrypted original and metadata, not just its chat thumbnail.
+                                            MediaWorkspaceRepository(context, selectedWorkspaceId).deleteAsset(asset.id)
+                                        }
+                                        mediaAssets = mediaAssets.filterNot { it.id == asset.id }
+                                        attachmentStatus = "Allegato rimosso."
+                                    } catch (error: Exception) {
+                                        attachmentStatus = error.message ?: "Impossibile rimuovere l'allegato."
+                                    }
+                                }
+                            }
+                        )
+                    }
+                }
             }
             Surface(
                 modifier = Modifier.fillMaxWidth(),
@@ -2385,40 +2850,88 @@ fun AssistantChatPanel(
                                 }
                             }
                         )
-                        DropdownMenuItem(text = { Text("Modifica una foto") }, enabled = !importingDocument && !selectingDocument, onClick = {
-                            showAttachmentMenu = false
-                            pendingMediaWorkspaceId = selectedWorkspaceId
-                            selectingDocument = true
-                            photoPicker.launch(arrayOf("image/*"))
-                        })
-                        DropdownMenuItem(text = { Text("Foto e video") }, onClick = {
-                            showAttachmentMenu = false
-                            pendingMediaWorkspaceId = selectedWorkspaceId
-                            selectingDocument = true
-                            visualMediaPicker.launch(
-                                androidx.activity.result.PickVisualMediaRequest(
-                                    androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageAndVideo
-                                )
+                        DropdownMenuItem(
+                            text = { Text("Genera immagine con AI") },
+                            enabled = !importingDocument && !selectingDocument && !imageGenerationBusy,
+                            onClick = {
+                                showAttachmentMenu = false
+                                imageGenerationPrompt = ""
+                                imageGenerationDatasetConsent = false
+                                showImageGenerationDialog = true
+                            }
+                        )
+                        if (mediaAssets.any { it.mediaKind == MediaKind.IMAGE && it.state == MediaAssetState.READY }) {
+                            DropdownMenuItem(
+                                text = { Text("Modifica una foto con AI") },
+                                enabled = !importingDocument && !selectingDocument && !imageGenerationBusy,
+                                onClick = {
+                                    showAttachmentMenu = false
+                                    val latestImage = mediaAssets.firstOrNull {
+                                        it.mediaKind == MediaKind.IMAGE && it.state == MediaAssetState.READY
+                                    }
+                                    selectedAiSourceAssetId = latestImage?.id
+                                    selectedAiMaskAssetId = null
+                                    imageEditPrompt = ""
+                                    imageEditTransferConsent = false
+                                    showImageEditDialog = latestImage != null
+                                }
                             )
-                        })
-                        DropdownMenuItem(text = { Text("File audio") }, onClick = {
-                            showAttachmentMenu = false
-                            pendingMediaWorkspaceId = selectedWorkspaceId
-                            selectingDocument = true
-                            audioPicker.launch(arrayOf("audio/*"))
-                        })
-                        DropdownMenuItem(text = { Text("Documento") }, onClick = {
-                            showAttachmentMenu = false
-                            pendingDocumentWorkspaceId = selectedWorkspaceId
-                            selectingDocument = true
-                            documentPicker.launch(arrayOf("application/pdf", "text/plain", "text/csv", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"))
-                        })
-                        DropdownMenuItem(text = { Text("Tutti i file") }, onClick = {
-                            showAttachmentMenu = false
-                            pendingMediaWorkspaceId = selectedWorkspaceId
-                            selectingDocument = true
-                            allFilesPicker.launch(arrayOf("*/*"))
-                        })
+                        }
+                        if (mediaAssets.any { it.mediaKind == MediaKind.IMAGE && it.state == MediaAssetState.READY && it.source != MediaAssetSource.AI_MASK }) {
+                            DropdownMenuItem(
+                                text = { Text("Modifica una zona con AI") },
+                                enabled = !importingDocument && !selectingDocument && !imageGenerationBusy,
+                                onClick = {
+                                    showAttachmentMenu = false
+                                    val sourceAsset = mediaAssets.firstOrNull {
+                                        it.mediaKind == MediaKind.IMAGE && it.state == MediaAssetState.READY && it.source != MediaAssetSource.AI_MASK
+                                    }
+                                    if (sourceAsset != null) {
+                                        selectedAiSourceAssetId = sourceAsset.id
+                                        selectedAiMaskAssetId = null
+                                        val targetWorkspaceId = selectedWorkspaceId
+                                        scope.launch {
+                                            try {
+                                                val bitmap = withContext(Dispatchers.IO) {
+                                                    val repository = MediaWorkspaceRepository(context, targetWorkspaceId)
+                                                    val bytes = repository.readImageForAi(sourceAsset.id)
+                                                    try {
+                                                        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                                                        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                                                        require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Foto sorgente non leggibile." }
+                                                        var sample = 1
+                                                        while (bounds.outWidth / sample > 3072 || bounds.outHeight / sample > 3072) sample *= 2
+                                                        android.graphics.BitmapFactory.decodeByteArray(
+                                                            bytes, 0, bytes.size,
+                                                            android.graphics.BitmapFactory.Options().apply {
+                                                                inSampleSize = sample
+                                                                inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888
+                                                            }
+                                                        ) ?: error("Impossibile aprire la foto per la maschera.")
+                                                    } finally {
+                                                        bytes.fill(0)
+                                                    }
+                                                }
+                                                inpaintingSourceBitmap = bitmap
+                                                showInpaintingMaskEditor = true
+                                            } catch (error: Exception) {
+                                                attachmentStatus = error.message ?: "Impossibile preparare la foto per la maschera."
+                                            }
+                                        }
+                                    }
+                                }
+                            )
+                        }
+                        DropdownMenuItem(
+                            text = { Text("Allega foto, video o file") },
+                            enabled = !importingDocument && !selectingDocument,
+                            onClick = {
+                                showAttachmentMenu = false
+                                pendingMediaWorkspaceId = selectedWorkspaceId
+                                selectingDocument = true
+                                allFilesPicker.launch(arrayOf("*/*"))
+                            }
+                        )
                     }
                 }
                 OutlinedTextField(
@@ -2435,23 +2948,55 @@ fun AssistantChatPanel(
                         val request = draft.trim()
                         if (request.isNotEmpty()) {
                             val currentWorkspace = activeWorkspace
-                            if (currentWorkspace != null && messages.isEmpty() &&
+                            if (currentWorkspace != null && messages.none { it.role == "user" } &&
                                 currentWorkspace.title in setOf("Nuovo progetto", "Nuova chat", "Nuova conversazione")) {
-                                val suggestedTitle = generatedChatTitle(request)
+                                val titleWorkspaceId = selectedWorkspaceId
+                                val fallbackTitle = generatedChatTitle(request)
                                 runCatching {
-                                    workspaceStore.rename(selectedWorkspaceId, suggestedTitle)
+                                    workspaceStore.rename(titleWorkspaceId, fallbackTitle)
                                     workspaces = workspaceStore.list(includeArchived = true)
-                                }.onFailure { storageError = it.message ?: "Titolo automatico non salvato." }
+                                }.onFailure { storageError = it.message ?: "Titolo provvisorio non salvato." }
+                                scope.launch {
+                                    try {
+                                        val suggestedTitle = OnlineAssistantClient.suggestConversationTitle(
+                                            OnlineConnectionConfig(pairedEndpoint, backendToken)
+                                                .takeIf { it.isConfigured },
+                                            request
+                                        )
+                                        val latestWorkspace = workspaceStore.list(includeArchived = true)
+                                            .firstOrNull { it.id == titleWorkspaceId }
+                                        if (selectedWorkspaceId == titleWorkspaceId &&
+                                            latestWorkspace?.title == fallbackTitle) {
+                                            workspaceStore.rename(titleWorkspaceId, suggestedTitle)
+                                            workspaces = workspaceStore.list(includeArchived = true)
+                                        }
+                                    } catch (error: CancellationException) {
+                                        throw error
+                                    } catch (error: Exception) {
+                                        // Keep the readable local fallback if the free AI title request fails.
+                                    }
+                                }
                             }
                             val capability = ChatCapabilityRouter.route(request)
                             if (capability != ChatCapability.NONE) {
-                                val userLine = ChatLine(nextChatLineId(messages.map { it.id }, System.nanoTime()), request, "user")
+                                val messageAttachmentIds = mediaAssets.filter {
+                                    it.workspaceId == selectedWorkspaceId && it.state == MediaAssetState.READY
+                                }.map { it.id }
+                                val userLine = ChatLine(
+                                    nextChatLineId(messages.map { it.id }, System.nanoTime()),
+                                    request, "user", attachmentAssetIds = messageAttachmentIds
+                                )
                                 val response = when (capability) {
                                     ChatCapability.VIDEO_MONTAGE -> if (mediaAssets.none { it.mediaKind == MediaKind.IMAGE || it.mediaKind == MediaKind.VIDEO }) {
                                         "Ho riconosciuto una richiesta di montaggio video. Allega prima foto o video con il pulsante +: li inserirò automaticamente nella timeline della chat."
                                     } else "Ho riconosciuto la richiesta di montaggio. Sto preparando la timeline con i file allegati a questa chat."
                                     ChatCapability.VIDEO_GENERATION -> "Ho riconosciuto che vuoi generare un video da un testo. La generazione video tramite IA non è ancora collegata a un provider verificato e gratuito in SuperIA; non ti mostrerò un video finto. Posso invece montare foto e video che alleghi qui."
                                     ChatCapability.IMAGE_GENERATION -> "Ho riconosciuto che vuoi generare un'immagine. La generazione immagini tramite IA non è ancora collegata a un provider verificato e gratuito in SuperIA; non ti mostrerò un'immagine finta."
+                                    ChatCapability.IMAGE_EDIT -> if (mediaAssets.any {
+                                        it.workspaceId == selectedWorkspaceId &&
+                                            it.mediaKind == MediaKind.IMAGE && it.state == MediaAssetState.READY
+                                    }) "Ho individuato la foto allegata. Avvio subito la modifica AI."
+                                    else "Per modificare una foto, allegala prima a questa chat e poi descrivi la modifica."
                                     ChatCapability.NONE -> ""
                                 }
                                 val assistantLine = ChatLine(nextChatLineId(listOf(userLine.id), System.nanoTime()), response, "assistant")
@@ -2469,6 +3014,73 @@ fun AssistantChatPanel(
                                             showTimelineEditor = true
                                             val index = messages.indexOfFirst { it.id == assistantLine.id }
                                             if (index >= 0) messages[index] = assistantLine.copy(text = "Ho preparato la timeline con ${project.tracks.sumOf { it.clips.size }} clip. Puoi regolare ordine e durata e usare Esporta per creare il file MP4.")
+                                        } else if (capability == ChatCapability.IMAGE_EDIT) {
+                                            val latestImage = mediaAssets.lastOrNull {
+                                                it.workspaceId == selectedWorkspaceId &&
+                                                    it.mediaKind == MediaKind.IMAGE &&
+                                                    it.state == MediaAssetState.READY
+                                            }
+                                            if (latestImage != null) {
+                                                selectedAiSourceAssetId = latestImage.id
+                                                selectedAiMaskAssetId = null
+                                                imageEditPrompt = request
+                                                imageEditTransferConsent = true
+                                                showImageEditDialog = false
+                                                imageGenerationBusy = true
+                                                attachmentStatus = "Avvio automatico della modifica AI della foto…"
+                                                val targetWorkspaceId = selectedWorkspaceId
+                                                val sourceAssetId = latestImage.id
+                                                val maskAssetId = selectedAiMaskAssetId
+                                                scope.launch {
+                                                    try {
+                                                        val repository = MediaWorkspaceRepository(context, targetWorkspaceId)
+                                                        val editRequest = MediaAiRequest(
+                                                            requestId = java.util.UUID.randomUUID().toString(),
+                                                            operation = if (maskAssetId != null) MediaAiOperation.IMAGE_INPAINT else MediaAiOperation.IMAGE_EDIT,
+                                                            prompt = request,
+                                                            inputAssetIds = listOf(sourceAssetId),
+                                                            maskAssetId = maskAssetId,
+                                                            userApprovedOnlineTransfer = true
+                                                        )
+                                                        val outcome = withContext(Dispatchers.IO) {
+                                                            MediaAiOrchestrator(listOf(AiHordeRoutedProvider(AiHordeImageProvider(
+                                                                sourceAssetReader = { assetId -> repository.readImageForAi(assetId) },
+                                                                sourceMaskReader = { maskId -> repository.readMaskForAi(maskId) }
+                                                            )))).execute(editRequest)
+                                                        }
+                                                        when (outcome) {
+                                                            is MediaAiOrchestrationResult.Success -> {
+                                                                val output = outcome.result.outputs.first()
+                                                                val savedOutput = repository.importGenerated(output)
+                                                                if (selectedWorkspaceId == targetWorkspaceId) {
+                                                                    mediaAssets = withContext(Dispatchers.IO) { repository.list() }
+                                                                    val assistantIndex = messages.indexOfFirst { it.id == assistantLine.id }
+                                                                    if (assistantIndex >= 0) {
+                                                                        messages[assistantIndex] = messages[assistantIndex].copy(
+                                                                            attachmentAssetIds = listOf(savedOutput.id)
+                                                                        )
+                                                                        persistChatHistory(historyStore, messages)
+                                                                    }
+                                                                    attachmentStatus = "Modifica AI completata: originale conservato, nuova foto mostrata nella chat e salvata."
+                                                                }
+                                                            }
+                                                            is MediaAiOrchestrationResult.NoCompatibleProvider -> attachmentStatus = outcome.reason
+                                                            is MediaAiOrchestrationResult.AllProvidersFailed -> attachmentStatus =
+                                                                outcome.failures.joinToString("; ") { it.message }.ifBlank { "La modifica AI non è riuscita." }
+                                                        }
+                                                    } catch (error: CancellationException) {
+                                                        throw error
+                                                    } catch (error: Exception) {
+                                                        attachmentStatus = error.message ?: "Modifica AI non riuscita."
+                                                    } finally {
+                                                        if (maskAssetId != null) withContext(NonCancellable + Dispatchers.IO) {
+                                                            runCatching { MediaWorkspaceRepository(context, targetWorkspaceId).deleteAsset(maskAssetId) }
+                                                        }
+                                                        selectedAiMaskAssetId = null
+                                                        imageGenerationBusy = false
+                                                    }
+                                                }
+                                            }
                                         }
                                         persistChatHistory(historyStore, messages)
                                         storageError = null
@@ -2480,7 +3092,15 @@ fun AssistantChatPanel(
                                 }
                             } else {
                                 val contextHistory = messages.toList()
-                                val userLine = ChatLine(nextChatLineId(messages.map { it.id }, System.nanoTime()), request, "user", pending = true, requestId = java.util.UUID.randomUUID().toString())
+                                val messageAttachmentIds = mediaAssets.filter {
+                                    it.workspaceId == selectedWorkspaceId && it.state == MediaAssetState.READY
+                                }.map { it.id }
+                                val userLine = ChatLine(
+                                    nextChatLineId(messages.map { it.id }, System.nanoTime()),
+                                    request, "user", pending = true,
+                                    requestId = java.util.UUID.randomUUID().toString(),
+                                    attachmentAssetIds = messageAttachmentIds
+                                )
                                 messages.add(userLine)
                                 draft = ""
                                 scope.launch {
@@ -2764,7 +3384,7 @@ fun AssistantChatPanel(
             }
             if (!onlineConfigured) {
                 Text(
-                    "Chat gratuita anonima AI Horde attiva: le richieste sono elaborate da volontari. Evita password e dati sensibili. Le altre funzioni online richiedono il backend SuperIA.",
+                    "Chat gratuita tramite un servizio AI esterno: le richieste possono essere elaborate da volontari. Evita password e dati sensibili. Le altre funzioni online richiedono il backend SuperIA.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 4,
@@ -2775,6 +3395,179 @@ fun AssistantChatPanel(
     }
 }
 
+
+
+
+/** Displays the encrypted media files associated with one persisted chat message. */
+@Composable
+private fun ChatMessageAttachmentPreview(
+    workspaceId: String,
+    asset: MediaAsset,
+    context: android.content.Context
+) {
+    val bitmap by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(
+        initialValue = null,
+        key1 = workspaceId,
+        key2 = asset.id
+    ) {
+        value = if (asset.mediaKind != MediaKind.IMAGE) null else withContext(Dispatchers.IO) {
+            runCatching {
+                val bytes = MediaWorkspaceRepository(context, workspaceId)
+                    .openDecrypted(asset.id).use { it.readBytes() }
+                try {
+                    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) null
+                    else {
+                        var sample = 1
+                        while (bounds.outWidth / sample > 960 || bounds.outHeight / sample > 960) sample *= 2
+                        android.graphics.BitmapFactory.decodeByteArray(
+                            bytes, 0, bytes.size,
+                            android.graphics.BitmapFactory.Options().apply {
+                                inSampleSize = sample
+                                inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+                            }
+                        )
+                    }
+                } finally {
+                    bytes.fill(0)
+                }
+            }.getOrNull()
+        }
+    }
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        if (asset.mediaKind == MediaKind.IMAGE && bitmap != null) {
+            Image(
+                bitmap = bitmap!!.asImageBitmap(),
+                contentDescription = "Foto allegata al messaggio",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp).clickable {
+                    runCatching {
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW).apply {
+                                setDataAndType(Uri.parse(asset.contentUri), asset.mimeType)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                        )
+                    }
+                }
+            )
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                Text(
+                    when (asset.mediaKind) {
+                        MediaKind.VIDEO -> "▶"
+                        MediaKind.IMAGE -> "▧"
+                        else -> "📎"
+                    },
+                    style = MaterialTheme.typography.titleLarge
+                )
+                Column {
+                    Text(
+                        when (asset.mediaKind) {
+                            MediaKind.VIDEO -> "Video allegato"
+                            MediaKind.IMAGE -> "Foto allegata"
+                            else -> "File allegato"
+                        },
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(asset.mimeType, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Renders a thumbnail from the encrypted workspace copy. The original picker
+ * URI is deliberately not reopened, so previews remain available after import.
+ * Decoding runs off the UI thread and downsamples large photos for chat scrolling.
+ */
+@Composable
+private fun EncryptedChatImagePreview(
+    workspaceId: String,
+    asset: MediaAsset,
+    context: android.content.Context,
+    onRemove: () -> Unit
+) {
+    val bitmap by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(
+        initialValue = null,
+        key1 = workspaceId,
+        key2 = asset.id
+    ) {
+        value = if (asset.mediaKind != MediaKind.IMAGE) null else withContext(Dispatchers.IO) {
+            runCatching {
+                val bytes = MediaWorkspaceRepository(context, workspaceId)
+                    .openDecrypted(asset.id).use { it.readBytes() }
+                try {
+                    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) null
+                    else {
+                        var sample = 1
+                        while (bounds.outWidth / sample > 512 || bounds.outHeight / sample > 512) sample *= 2
+                        android.graphics.BitmapFactory.decodeByteArray(
+                            bytes, 0, bytes.size,
+                            android.graphics.BitmapFactory.Options().apply {
+                                inSampleSize = sample
+                                inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+                            }
+                        )
+                    }
+                } finally {
+                    bytes.fill(0)
+                }
+            }.getOrNull()
+        }
+    }
+    Box(modifier = Modifier.size(88.dp)) {
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap!!.asImageBitmap(),
+                contentDescription = "Anteprima foto allegata",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().clickable {
+                    runCatching {
+                        val intent = Intent(Intent.ACTION_VIEW).apply {
+                            setDataAndType(Uri.parse(asset.contentUri), asset.mimeType)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        context.startActivity(intent)
+                    }
+                }
+            )
+        } else {
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant
+            ) {
+                Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                    Text(if (asset.mediaKind == MediaKind.VIDEO) "Video" else "File",
+                        style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+        Surface(
+            modifier = Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(3.dp)
+                .size(26.dp).clickable(onClick = onRemove),
+            shape = RoundedCornerShape(50),
+            color = MaterialTheme.colorScheme.errorContainer
+        ) {
+            Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                Text("×", color = MaterialTheme.colorScheme.onErrorContainer,
+                    style = MaterialTheme.typography.titleMedium)
+            }
+        }
+    }
+}
 
 /**
  * Copy Compose state on the caller context before switching to IO. Reading a
