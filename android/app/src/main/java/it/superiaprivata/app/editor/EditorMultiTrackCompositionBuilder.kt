@@ -110,10 +110,16 @@ internal fun buildMultiTrackMedia3Composition(
                         )?.let(::setEffects)
                     } else {
                         setRemoveVideo(true)
-                        // Media3 decodes supported audio sources to PCM before mixing.
-                        // Keep the decoded samples on the default path: forcing an extra
-                        // PCM conversion here can stall AAC inputs on the CI emulator.
-                        // The composition muxer receives the decoder's PCM output.
+                        // Normalize every decoded audio input to the PCM format required
+                        // by Media3's composition mixer. The direct AAC integration test
+                        // verifies this conversion path; without it the production AAC
+                        // sequence can stall before the muxer receives its first sample.
+                        setEffects(
+                            Effects(
+                                listOf(androidx.media3.common.audio.ToInt16PcmAudioProcessor()),
+                                emptyList()
+                            )
+                        )
                     }
                 }
                 .build()
