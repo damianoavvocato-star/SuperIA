@@ -24,6 +24,16 @@ import org.junit.Test
 
 class OnlineAssistantClientTest {
     @Test
+    fun streamRecoveryScheduleAllowsMoreThanFiveMinutesOfTransientNetworkRecovery() {
+        val delays = OnlineAssistantClient.streamRecoveryDelayScheduleMs()
+        assertEquals(18, delays.size)
+        assertTrue(delays.sum() >= 5 * 60 * 1_000L)
+        assertEquals(2_000L, delays.first())
+        assertEquals(20_000L, delays.last())
+    }
+
+
+    @Test
     fun openRouterLinkStartRejectsPlainHttpBeforeOpeningConnection() {
         assertThrows(IllegalArgumentException::class.java) {
             runBlocking {
@@ -1235,6 +1245,21 @@ data: {}
             ]}"""
         )
         assertEquals(listOf("shared-model", "other-model"), models)
+    }
+
+    @Test
+    fun interruptedAuthenticatedStreamsAreMarkedRecoverable() {
+        assertTrue(OnlineAssistantClient.isRecoverableStreamFailure(java.io.IOException("Connection reset")))
+        assertTrue(OnlineAssistantClient.isRecoverableStreamFailure(IllegalStateException("Questa richiesta è già in elaborazione.")))
+        assertTrue(OnlineAssistantClient.isRecoverableStreamFailure(IllegalStateException("Il flusso si è interrotto. Il testo già ricevuto resta visibile.")))
+        assertTrue(OnlineAssistantClient.isRecoverableStreamFailure(IllegalStateException("Connessione interrotta: il testo parziale è stato conservato.")))
+    }
+
+    @Test
+    fun permanentValidationErrorsAreNotRetried() {
+        assertFalse(OnlineAssistantClient.isRecoverableStreamFailure(IllegalArgumentException("Endpoint HTTPS non valido.")))
+        assertFalse(OnlineAssistantClient.isRecoverableStreamFailure(IllegalStateException("Questo ID richiesta è già associato a un contenuto diverso.")))
+        assertFalse(OnlineAssistantClient.isRecoverableStreamFailure(IllegalStateException("Provider gratuito non disponibile.")))
     }
 
     @Test

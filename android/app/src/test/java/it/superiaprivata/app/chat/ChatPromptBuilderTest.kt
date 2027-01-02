@@ -305,4 +305,19 @@ class ChatPromptBuilderTest {
 
 
 
+    @Test
+    fun projectChatsReceiveExplicitBuildAndHonestyInstructionsAsSystemMessage() {
+        val messages = ChatPromptBuilder.buildMessages(
+            history = emptyList(),
+            newPrompt = "Crea un gioco strategico",
+            systemInstruction = ChatPromptBuilder.PROJECT_BUILDER_SYSTEM_INSTRUCTION
+        )
+
+        assertEquals("system", messages.first().role)
+        assertTrue(messages.first().content.contains("Non dichiarare mai"))
+        assertEquals("user", messages.last().role)
+        assertEquals("Crea un gioco strategico", messages.last().content)
+        assertTrue(messages.sumOf { it.content.length } <= ChatPromptBuilder.MAX_TOTAL_PROMPT_CHARACTERS)
+    }
+
 }

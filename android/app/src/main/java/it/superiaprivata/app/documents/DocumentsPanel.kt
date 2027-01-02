@@ -248,6 +248,30 @@ fun DocumentsPanel(onContextChanged: (String?) -> Unit) {
                 ) { Text("Esporta testo estratto") }
                 OutlinedButton(
                     onClick = {
+                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, document.title)
+                            putExtra(Intent.EXTRA_TEXT, document.text)
+                        }
+                        runCatching {
+                            context.startActivity(
+                                Intent.createChooser(shareIntent, "Condividi il testo estratto")
+                            )
+                        }.onSuccess {
+                            status = "Testo pronto per essere condiviso con un’app compatibile. Nessun account o servizio esterno viene collegato automaticamente."
+                        }.onFailure {
+                            status = "Non è disponibile un'app compatibile per condividere il testo."
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Condividi testo") }
+                Text(
+                    "Si apre il menu di condivisione Android: scegli liberamente un’app compatibile. Questa modalità trasferisce soltanto il testo selezionato e non collega account esterni.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedButton(
+                    onClick = {
                         runCatching { repository.delete(document) }
                             .onSuccess {
                                 documents.remove(document)
